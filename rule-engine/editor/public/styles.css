@@ -2414,3 +2414,8 @@ body[data-phase="overlap"] {
 .discovery-more-btn {
   margin-top: 4px;
 }
+.discovery-lock-note {
+  margin-top: 4px;
+  color: #c7b58a;
+  line-height: 1.55;
+}

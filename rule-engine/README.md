@@ -2,11 +2,11 @@
 
 纯逻辑、零运行时依赖的规则核心 + 本地中文词块规则编辑器 + 第三阶段首关《第六席》可玩逻辑沙盒，对应 `04-rule-engine-and-combination-design.md` 的 §2–§8、§10.1（T01–T19）。规则核心不依赖 Unity、无构建步骤、无第三方依赖；第四阶段在浏览器试玩中接入本地化的 three.js 实时 3D 视图（保留二维降级与高级编辑器，全部判定仍由真实引擎完成）；第五阶段新增独立 C# 规则核心与验证程序（`csharp/`）。
 
-## 当前状态与实测口径（代码版本 `c3ad7df` + 十条路线发现手记，本地未推送）
+## 当前状态与实测口径（`792fa9d` 验收修订后，本地 HEAD 见 `git log -1`，未推送）
 
 - **当前版本与冻结基线**：冻结基准仍是仓库内 v1 跨引擎夹具 `test/fixtures/cross-engine/v1/replay-suite.json`（SHA-256 `63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`）与 `editor/public/runtime/nodes.json`（SHA-256 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`），本次未修改；规则核心与跨端章节未改动。
-- **TS 回归**：`npm test` **105/105 通过**（在 `c3ad7df` 的 92 项基础上新增 `test/discoveries.test.ts` 13 项：A–D 复核、三条隐藏解法 H1–H3、异常路线 X1/X2、破壁者路线 W、规则改名换序与非 06 对象识别、安全结局未变、预演无副作用、分支隔离与重放、HTTP 集成）；`npm run replay:verify` 为初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**。
-- **十条路线发现手记（TS-only）**：`src/discoveries.ts` 只读投影当前分支历史，按公开状态事实识别 A–D、H1–H3、X1–X2、W（不匹配规则文本/规则 ID/标签/槽位顺序，不按固定对象 ID 判定）；`deriveDiscoveries` 分开给出路线发现（`discovered` / `activeInCurrent`）、当前 6/6（`currentSix`）与安全脱身（复用未改动的 `evaluateEndingFacts`）。`/api/state` / `/api/run` 返回 `state.discoveries`；浏览器试玩左侧“桌面手记 · 已发现 x/10”只在发现后展示后果与含义，未发现条目只给轻提示/再看一点，不自动填规则。预演不写发现，回溯按 parent 链重算，分叉不继承旧分支。首关文档扩展章节见 [`../01-first-level-the-sixth-seat.md`](../01-first-level-the-sixth-seat.md) 末尾“十路线复核与浏览器沙盒‘桌面手记’”。
+- **TS 回归**：`npm test` **110/110 通过**（92 项既有回归 + `test/discoveries.test.ts` 修订后 18 项：A–D 复核、三条差异化隐藏解法 H1–H3 三响两段式与“只换入席对象不触发”反例、等价解法、X1/X2/W 全部误报反例、主线无注视不记 B、C 三轮事件证据、H3 有主牌反例、非 06 对象识别、渐进线索与 S0 不泄露、预演/分支/回溯/重置/结局边界、HTTP 集成）；`npm run replay:verify` 为初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**。
+- **十条路线发现手记（TS-only，验收修订）**：`src/discoveries.ts` 只读投影当前分支历史，按本分支真实状态与事件证据识别 A–D、H1–H3、X1–X2、W（不匹配规则文本/规则 ID/标签/槽位顺序，不按固定对象 ID 判定）：H1 要求空席倒影先映出操作者（`reflects → 操作者`）再入席，H2 要求钟入席且存在额外自鸣（`totalRingCount > round`），H3 要求无主空牌先亮操作者名（`name=OperatorName` 且无主）再入席，三者都需第 2 轮换槽补归属、第 3 轮举杯；B 需真实 focus 快照的 `ObserveStarted` 事件且目标席当时为空；C 需已入席宾客自主者 + 一轮 ≥3 次钟响；X1 要求失踪守界员工牌全部显名且其余工牌不显名；X2 只认仍入席的守界员本人；W 只认无主且仍空白的工牌获灰规合法离席（席/杯/钟/倒影、有主牌、显名牌与操作者本人离席都不算）。`deriveDiscoveries` 分开给出路线发现（`discovered` / `activeInCurrent`）、当前 6/6（`currentSix`）与安全脱身（复用未改动的 `evaluateEndingFacts`）。线索分三层随探索渐进解锁（开场只给轻提示；碰过相关机制后解锁第 2 层；已有发现或到第 2 轮后解锁第 3 层），任何一层都不给完整配方；未发现的 `title/categoryLabel/observed/meaning` 与未解锁的 `hint2/hint3` 在 `/api/state` 中为 `null`，开场点“再看一点”只显示“线索还没到”。`/api/state` / `/api/run` 返回 `state.discoveries`；浏览器试玩左侧“桌面手记 · 已发现 x/10”不自动填规则。预演不写发现/线索，回溯按 parent 链重算，分叉不继承旧分支。首关文档扩展章节见 [`../01-first-level-the-sixth-seat.md`](../01-first-level-the-sixth-seat.md) 末尾“十条路线复核与浏览器沙盒‘桌面手记’（验收修订版）”。
 - **C# 独立验证**：`rule-engine/csharp/` 的独立 .NET 10 控制台程序（不调用 Node/TS）已用便携 .NET SDK 10.0.405 在 macOS arm64 编译并运行：**37/37 通过**，其 `verify` 对同一冻结夹具同样为 6 案例 / 27 操作 **24,774 项、0 差异**（config 102、structure 39、initialWorld 292、initialState 291、27 步行为 24050）。详见 [`csharp/README.md`](csharp/README.md)。
 - **明确边界**：C# 结果是 **.NET 10 控制台**与 **netstandard2.1 独立编译/宿主加载验证**实测，**不是 Unity 运行结果**（本机未安装 Unity，未跑 Editor/EditMode/PlayMode/IL2CPP）；第四阶段浏览器 3D 为此前单独在 Orca 内置浏览器 1440px 桌面视口验证的既有记录，本轮文档核查未重跑浏览器 3D；验证仅限 macOS arm64 上的 Node v26.13.0 与 .NET 10.0.405，不宣称 Windows/Linux/移动端/Unity/IL2CPP 全平台等价。历史阶段数字（如 `d865e49` 当时 60 项、第四阶段收尾时 77 项、`c3ad7df` 前 86 项）仅说明各自当时状态。netstandard2.1 多目标与 5 DLL 闭包、Unity 6 文档核对及待测风险见 [`csharp/README.md`](csharp/README.md) §1.3。
 
@@ -40,7 +40,7 @@ npm run replay:generate
 npm run replay:verify
 ```
 
-当前结果：**105 个测试全部通过**（`c3ad7df` 的 92 项 + 新增 13 项 `test/discoveries.test.ts`）：19 个 T 规格（`test/t01-t19-specs.test.ts`）+ 5 个组合/最终谎言（`test/combinations-final-lie.test.ts`）+ 8 个硬上限/条件/静态 SCC（`test/engine-limits.test.ts`）+ 12 个 befc765 审核回归（`test/audit-regressions.test.ts`）+ 7 个 fef05a9 M1 审核回归（`test/m1-regressions.test.ts`）+ 5 个无副作用预演/因果追踪（`test/preview-trace.test.ts`）+ 4 个 d865e49 F1/F2 回归（`test/f1-f2-regressions.test.ts`）+ 4 个第三阶段章节/回溯/预演不推进（`test/chapter.test.ts`）+ 13 个第四阶段 3D/HTTP 同步（`test/view3d-sync.test.ts`）+ 9 个跨引擎夹具/独立校验（`test/cross-engine-replay.test.ts`）+ 6 个第五阶段 Badge Display/focus/组合 B/灰规优先/subject 空值/initialWorld（`test/phase5-focus-badge-validation.test.ts`）+ 13 个十条路线发现手记（`test/discoveries.test.ts`）。`c3ad7df` 时为 92 项（当时新增 6 项）。
+当前结果：**110 个测试全部通过**（92 项既有回归 + 修订后 18 项 `test/discoveries.test.ts`）：19 个 T 规格（`test/t01-t19-specs.test.ts`）+ 5 个组合/最终谎言（`test/combinations-final-lie.test.ts`）+ 8 个硬上限/条件/静态 SCC（`test/engine-limits.test.ts`）+ 12 个 befc765 审核回归（`test/audit-regressions.test.ts`）+ 7 个 fef05a9 M1 审核回归（`test/m1-regressions.test.ts`）+ 5 个无副作用预演/因果追踪（`test/preview-trace.test.ts`）+ 4 个 d865e49 F1/F2 回归（`test/f1-f2-regressions.test.ts`）+ 4 个第三阶段章节/回溯/预演不推进（`test/chapter.test.ts`）+ 13 个第四阶段 3D/HTTP 同步（`test/view3d-sync.test.ts`）+ 9 个跨引擎夹具/独立校验（`test/cross-engine-replay.test.ts`）+ 6 个第五阶段 Badge Display/focus/组合 B/灰规优先/subject 空值/initialWorld（`test/phase5-focus-badge-validation.test.ts`）+ 18 个十条路线发现手记（`test/discoveries.test.ts`，含验收反例与结局/分支边界）。`792fa9d` 时为 105 项（当时新增 13 项）。
 
 ## 跨引擎可重放测试夹具与 C# 移植规格
 
@@ -156,7 +156,7 @@ rule-engine/
     engine.ts       四槽提交、证据保留槽、时间线/分支、回溯、重放
     scenarios.ts    基线、A–D、7.6 最终谎言七轮规则与运行助手
     chapter.ts      第三阶段章节状态、分级提示文本、安全结局事实谓词与黑雾/云海/交叠相位派生
-    discoveries.ts  十条路线（A–D、H1–H3、X1–X2、W）只读发现投影：按分支历史与公开状态事实识别，区分发现 / 6/6 / 安全脱身
+    discoveries.ts  十条路线（A–D、H1–H3、X1–X2、W）只读发现投影：按分支历史状态与事件证据识别，渐进线索不泄露配方，区分发现 / 6/6 / 安全脱身
     cli.ts          demo
   replay/
     README.md       跨引擎夹具说明与 C# 移植规格（数据映射/确定性/容差/首个 Unity 步骤/已测与未测边界）
@@ -180,7 +180,7 @@ rule-engine/
     chapter.test.ts                 第三阶段章节阶段/安全结局/沙盒区分/预演不推进/回溯重开隔离
     view3d-sync.test.ts             第四阶段 3D 位姿/真实事件动画/原位复位/多命中/白名单/HTTP 集成
     phase5-focus-badge-validation.test.ts 第五阶段 Badge Display/focus/组合B/灰规优先/subject 空值/initialWorld 回归
-    discoveries.test.ts             十条路线复核/六条新路线实测/非硬判/预演与分支隔离/HTTP 集成（13 项）
+    discoveries.test.ts             十条路线复核/差异化隐藏解法/误报反例/渐进线索不泄露/预演与分支隔离/结局边界/HTTP 集成（18 项）
   csharp/
     README.md                       独立 C# 规则验证实现、.NET 10 实测与 Unity/平台边界
     src/Mixiang.Rules/              独立 C# 规则核心（只读冻结夹具与 nodes.json）

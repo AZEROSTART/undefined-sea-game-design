@@ -484,7 +484,8 @@ let playHintLevel = 1;
 let playCausalOpen = false;
 let playContinued = false;
 let playDiscoveryOpen = false;
-let playDiscoveryHint2 = new Set();
+let playDiscoveryRevealed = new Map(); // 路线 ID -> 已查看的追加线索层数（0..2）
+let playDiscoveryLockNote = new Set(); // 点了“再看一点”但线索尚未随探索解锁的路线
 let playDiscoveryFreshIds = new Set();
 let lastSeenDiscoveryIds = new Set();
 let playDiscoveryInitialized = false;
@@ -2113,7 +2114,7 @@ async function resetSession() {
       if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
       viewMode = 'effective'; selectedStep = null; evidenceNote = null;
       playContinued = false; playHintLevel = 1; lastPlayStageId = null;
-      playDiscoveryOpen = false; playDiscoveryHint2 = new Set(); playDiscoveryFreshIds = new Set();
+      playDiscoveryOpen = false; playDiscoveryRevealed = new Map(); playDiscoveryLockNote = new Set(); playDiscoveryFreshIds = new Set();
       lastSeenDiscoveryIds = new Set(); playDiscoveryInitialized = false;
       setNotice('ok', '已重置到 S0 初态（第 0 轮，0/6）；时间线、证据槽、灰规与解锁均已重置。');
       renderAll();
@@ -2502,7 +2503,7 @@ function renderDiscoveryLog() {
   const summary = h('summary', {}, '翻看桌面手记（未发现的条目只给轻提示）');
   details.appendChild(summary);
   details.appendChild(h('p', { class: 'small-note discovery-intro' },
-    '世界没有唯一的正确解释。这里只记录真实照做过的后果；未发现的条目不会剧透配方，需要时再点“再看一点”。'));
+    '世界没有唯一的正确解释。这里只记录真实照做过的后果；未发现的条目只有轻提示，追加线索会随你的探索逐层出现，且不会直接给出配方。'));
 
   for (const e of d.entries) {
     const fresh = playDiscoveryFreshIds.has(e.id);
@@ -2511,34 +2512,57 @@ function renderDiscoveryLog() {
       id: `discovery-${e.id}`,
       'data-route': e.id,
       'data-discovered': e.discovered ? 'true' : 'false',
-      'data-category': e.category,
+      ...(e.category ? { 'data-category': e.category } : {}),
     });
     if (e.discovered) {
       card.appendChild(h('div', { class: 'discovery-item-head' },
         h('span', { class: 'discovery-mark', 'aria-hidden': 'true' }, '◆'),
-        h('strong', {}, e.title),
-        h('span', { class: 'discovery-cat' }, e.categoryLabel),
+        h('strong', {}, e.title || '已发现的路线'),
+        h('span', { class: 'discovery-cat' }, e.categoryLabel || '已发现'),
         fresh ? h('span', { class: 'badge badge-effective discovery-new' }, '新发现') : null,
       ));
-      card.appendChild(h('p', { class: 'discovery-observed' }, h('span', { class: 'small-note' }, '看到了：'), e.observed));
-      card.appendChild(h('p', { class: 'discovery-meaning' }, h('span', { class: 'small-note' }, '意味着：'), e.meaning));
+      card.appendChild(h('p', { class: 'discovery-observed' }, h('span', { class: 'small-note' }, '看到了：'), e.observed || ''));
+      card.appendChild(h('p', { class: 'discovery-meaning' }, h('span', { class: 'small-note' }, '意味着：'), e.meaning || ''));
       card.appendChild(h('div', { class: 'discovery-meta small-note' },
         `首次出现：${e.firstSnapshotId}（第 ${e.firstRound} 轮） · ${e.activeInCurrent ? '当前快照仍可见' : '仅留在这条分支的记录里'}`));
     } else {
+      const unlocked = Math.max(1, Math.min(3, e.hintsUnlocked || 1));
+      const revealed = Math.max(0, Math.min(unlocked - 1, playDiscoveryRevealed.get(e.id) || 0));
+      const canRevealMore = revealed < unlocked - 1;
+      const allUnlockedRevealed = revealed >= 2 || (revealed >= unlocked - 1 && unlocked >= 3);
       card.appendChild(h('div', { class: 'discovery-item-head' },
         h('span', { class: 'discovery-mark', 'aria-hidden': 'true' }, '◇'),
         h('strong', {}, '？？？'),
         h('span', { class: 'discovery-cat' }, '未发现'),
       ));
       card.appendChild(h('p', { class: 'discovery-hint' }, h('span', { class: 'small-note' }, '轻提示：'), e.hint1));
-      if (playDiscoveryHint2.has(e.id)) {
+      if (revealed >= 1 && e.hint2) {
         card.appendChild(h('p', { class: 'discovery-hint more' }, h('span', { class: 'small-note' }, '再看一点：'), e.hint2));
-      } else {
+      }
+      if (revealed >= 2 && e.hint3) {
+        card.appendChild(h('p', { class: 'discovery-hint more' }, h('span', { class: 'small-note' }, '再细一点：'), e.hint3));
+      }
+      if (!allUnlockedRevealed) {
         card.appendChild(h('button', {
           type: 'button', class: 'btn btn-tiny btn-ghost discovery-more-btn', id: `discovery-more-${e.id}`,
-          title: '只多给一个方向，不自动填写任何规则',
-          onclick: () => { playDiscoveryHint2.add(e.id); renderPlayStory(); },
+          title: '线索随探索渐进解锁；任何一层都只给方向，不自动填写规则',
+          onclick: () => {
+            const nowRevealed = playDiscoveryRevealed.get(e.id) || 0;
+            if (canRevealMore) {
+              playDiscoveryRevealed.set(e.id, Math.min(unlocked - 1, nowRevealed + 1));
+              playDiscoveryLockNote.delete(e.id);
+            } else {
+              playDiscoveryLockNote.add(e.id);
+            }
+            renderPlayStory();
+          },
         }, '再看一点'));
+      }
+      if (playDiscoveryLockNote.has(e.id) && !canRevealMore) {
+        card.appendChild(h('p', { class: 'discovery-lock-note small-note', id: `discovery-lock-${e.id}` },
+          unlocked >= 3
+            ? '这条的线索已经全部翻完；还是没想通的话，换一种主体或条件再试试。'
+            : '线索还没到：先亲手运行世界，或尝试与它相关的规则；探索越深，再多一点方向。'));
       }
     }
     details.appendChild(card);
