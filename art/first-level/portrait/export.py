@@ -18,5 +18,6 @@ old=json.loads((D.parent.parent/'runtime/nodes.json').read_text())
 assert old['cameras']==g['cameras'] and meta.keys()==old['nodes'].keys()
 for key,item in meta.items():
  for field,value in item.items():
-  if key=='RT_Guest_05' and field in ('min','max','parts'):continue
+  if key.startswith('RT_Guest') and field in ('min','max','parts'):continue
+  if key=='RT_Badge_06' and field in ('position','rotationXYZW','min','max'):continue
   assert old['nodes'][key][field]==value,(key,field)

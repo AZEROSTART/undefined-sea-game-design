@@ -1,6 +1,6 @@
 {
-  "bytes": 2404424,
-  "triangles": 146944,
+  "bytes": 3011828,
+  "triangles": 170616,
   "cameras": [
     {
       "name": "Hero",
@@ -182,9 +182,9 @@
         "ID edge"
       ],
       "position": [
-        1.9243524074554443,
-        1.4459999799728394,
-        2.6407790184020996
+        1.582993745803833,
+        1.7929999828338623,
+        2.790442943572998
       ],
       "rotationXYZW": [
         0,
@@ -193,14 +193,14 @@
         1
       ],
       "min": [
-        -0.16748306155204773,
-        -0.11436396837234497,
-        -0.06988481432199478
+        -0.17663362622261047,
+        -0.11324503272771835,
+        -0.059263888746500015
       ],
       "max": [
-        0.16748306155204773,
-        0.20600000023841858,
-        0.06988481432199478
+        0.17663362622261047,
+        0.20398449897766113,
+        0.059263888746500015
       ]
     },
     "RT_Bell": {
@@ -447,23 +447,30 @@
     "RT_Guest_01": {
       "id": "guest.01",
       "parts": [
+        "Bezel",
         "Bob",
-        "Broken signal",
+        "Bridge",
         "Capelet",
+        "Core",
         "Cuff",
         "Draped lap",
+        "Ear",
         "Elbow",
         "Embroidery",
-        "Face",
-        "Finger",
         "Hair",
         "High collar",
+        "Hinge",
+        "Jaw",
+        "Lens",
+        "Locks",
         "Long coat",
         "Palm",
-        "Piping",
+        "Quiet mouth",
+        "Relaxed fingers",
+        "Rest thumb",
+        "Split light",
         "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Throat"
       ],
       "position": [
         -3.0248005390167236,
@@ -477,35 +484,42 @@
         1
       ],
       "min": [
-        -0.4372996687889099,
+        -0.44657182693481445,
         -0.23133821785449982,
-        -0.6200256943702698
+        -0.6736737489700317
       ],
       "max": [
         1.1215415000915527,
-        3.0874228477478027,
+        3.157635450363159,
         0.7608760595321655
       ]
     },
     "RT_Guest_02": {
       "id": "guest.02",
       "parts": [
-        "Broken signal",
+        "Bezel",
+        "Bridge",
         "Capelet",
+        "Core",
         "Cuff",
         "Draped lap",
+        "Ear",
         "Elbow",
         "Embroidery",
-        "Face",
-        "Finger",
         "Hair",
         "High collar",
+        "Hinge",
+        "Jaw",
+        "Lens",
+        "Locks",
         "Long coat",
         "Palm",
-        "Piping",
+        "Quiet mouth",
+        "Relaxed fingers",
+        "Rest thumb",
+        "Split light",
         "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Throat"
       ],
       "position": [
         -2.553154945373535,
@@ -519,36 +533,45 @@
         1
       ],
       "min": [
-        -0.6195396780967712,
+        -0.6875908970832825,
         -0.23133821785449982,
-        -0.5254366397857666
+        -0.5723273158073425
       ],
       "max": [
         0.9482144117355347,
-        3.217251777648926,
+        3.4664883613586426,
         1.0919692516326904
       ]
     },
     "RT_Guest_03": {
       "id": "guest.03",
       "parts": [
-        "Broken signal",
+        "Bezel",
+        "Bridge",
         "Capelet",
-        "Chignon",
+        "Core",
+        "Crown",
         "Cuff",
+        "Curl",
         "Draped lap",
+        "Ear",
         "Elbow",
         "Embroidery",
-        "Face",
-        "Finger",
         "Hair",
         "High collar",
+        "Hinge",
+        "Jaw",
+        "Knot",
+        "Lens",
+        "Locks",
         "Long coat",
         "Palm",
-        "Piping",
+        "Quiet mouth",
+        "Relaxed fingers",
+        "Rest thumb",
+        "Split light",
         "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Throat"
       ],
       "position": [
         0,
@@ -562,36 +585,44 @@
         1
       ],
       "min": [
-        -0.6991363763809204,
+        -0.7890059351921082,
         -0.23133821785449982,
         -0.41616585850715637
       ],
       "max": [
-        0.6991364359855652,
-        3.277251720428467,
+        0.7615058422088623,
+        3.518446683883667,
         1.133310317993164
       ]
     },
     "RT_Guest_04": {
       "id": "guest.04",
       "parts": [
-        "Broken signal",
+        "Bezel",
+        "Bridge",
         "Capelet",
-        "Chignon",
+        "Core",
         "Cuff",
+        "Curl",
         "Draped lap",
+        "Ear",
         "Elbow",
         "Embroidery",
-        "Face",
-        "Finger",
         "Hair",
         "High collar",
+        "Hinge",
+        "Jaw",
+        "Knot",
+        "Lens",
+        "Locks",
         "Long coat",
         "Palm",
-        "Piping",
+        "Quiet mouth",
+        "Relaxed fingers",
+        "Rest thumb",
+        "Split light",
         "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Throat"
       ],
       "position": [
         2.553154945373535,
@@ -607,11 +638,11 @@
       "min": [
         -0.9395011067390442,
         -0.23133821785449982,
-        -0.4692566394805908
+        -0.4976317286491394
       ],
       "max": [
-        0.5508529543876648,
-        3.296705484390259,
+        0.6080432534217834,
+        3.369223117828369,
         1.0725347995758057
       ]
     },
@@ -626,7 +657,6 @@
         "Core",
         "Crease",
         "Cut sleeve",
-        "Dart",
         "Draped lap",
         "Ear",
         "Hair",
@@ -658,14 +688,14 @@
         1
       ],
       "min": [
-        -1.1140912771224976,
+        -1.4650791883468628,
         -0.2224999964237213,
-        -0.5831595659255981
+        -0.5833923816680908
       ],
       "max": [
         0.31505757570266724,
-        3.199105978012085,
-        1.5498404502868652
+        3.2921059131622314,
+        1.6604807376861572
       ]
     },
     "RT_Saucer_01": {
