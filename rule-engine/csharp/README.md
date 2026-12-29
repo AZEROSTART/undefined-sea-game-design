@@ -70,7 +70,10 @@ npm run replay:verify   # 初态 1 项 + 6 案例 / 27 操作，24774 项字段�
 - `src/Mixiang.Rules/Compare.cs`：`[GeneratedRegex]` 源生成器改为等价的 `static readonly Regex`（`RegexOptions.CultureInvariant`，模式不变），两端目标共用。
 - `src/Mixiang.Rules/CanonicalJson.cs`：仅 `NETSTANDARD2_1` 分支用 `SHA256.Create()/ComputeHash` + 小写 hex；`net10.0` 保留原 `SHA256.HashData`/`Convert.ToHexString`。
 - `tests/Mixiang.Rules.Tests/Program.cs`：新增 `MakeArray(params JsonNode?[] items)` 小助手并把 6 处带参数的 `new JsonArray(...)` 改为 `MakeArray(...)`（参数为空的 `new JsonArray()` 不变）；因为 net10 宿主编译时面向 STJ 10 会选 `JsonArray(ReadOnlySpan<JsonNode>)` 新构造器，在强制加载 STJ 8.0.6 时该调用会 `MissingMethodException`。`MakeArray` 仅使用 STJ 8/10 都有的无参构造 + `Add`，断言与测试语义不变。
-- `tests/Mixiang.Rules.CompatTests/`：新增可重复的 netstandard2.1 成品加载验证入口。net10 宿主进程用自定义 `AssemblyLoadContext` 仅从 `src/Mixiang.Rules/bin/<Configuration>/netstandard2.1` 加载核心与运行时闭包，调用同一份 `Program.cs` 的 37 项测试（含六案例回放/24774 项比对），并断言：闭包 DLL 集合精确等于 5 项、`Mixiang.Rules` 目标为 `.NETStandard,Version=v2.1` 且从该目录加载、`System.Text.Json` 从该目录加载且程序集版本 `8.0.0.0`、默认 ALC 中 `System.Text.Json` 数量为 0；最后打印各程序集实际路径/版本/SHA-256。
+- `tests/Mixiang.Rules.CompatTests/`：可重复的 netstandard2.1 成品加载验证入口（`Launcher.cs` + `MiniJson.cs`；`MiniJson` 仅用于读取锁文件/assets/包缓存元数据，避免启动器自身把 .NET 10 共享框架 `System.Text.Json` 载入默认 ALC）。`BuildNetStandard21Rules` 以 `RestoreLockedMode=true` 锁定还原，并按当前 `$(Configuration)` 解析待测闭包目录（避免 Debug 运行误读旧 Release 输出）。验证分三层：
+  1. **预检（加载前，失败即非零退出并打印具体 FAIL 项）**：读取 `src/Mixiang.Rules/packages.lock.json`、SDK 生成的 `obj/project.assets.json` 与其中 `packageFolders`/`NUGET_PACKAGES` 指向的实际 NuGet 包缓存，断言 `netstandard2.1` 运行时包精确为 4 个、`net10.0` 依赖组/target 为空、lock 的 `resolved`/`contentHash` 与 assets 的版本/`sha512` 一致、4 个 runtime 资产路径精确为 `lib/netstandard2.0|2.1/...`；**预期哈希/TFM 来自锁文件 + assets 解析出的 NuGet 包资产（待测目录之外），不从待测目录自身推导**；闭包 DLL 集合必须精确等于 `Mixiang.Rules.dll` + 4 个包资产（夹带 `System.Memory` 等框架提供项直接失败）；逐项断言 4 个依赖的 SHA-256 与 NuGet 缓存资产一致、TFM 分别为 `.NETStandard,Version=v2.0`（STJ/Encodings.Web）、`.NETStandard,Version=v2.1`（Bcl.AsyncInterfaces）、无 TFM 属性（Unsafe，按哈希/版本核对），核心 `Mixiang.Rules` 为 `.NETStandard,Version=v2.1`。
+  2. **加载后断言**：自定义 `AssemblyLoadContext` 仅从待测闭包加载 5 DLL + 测试程序集，调用同一份 `Program.cs` 的 37 项测试（含六案例回放/24774 项比对）；断言 `System.Text.Json` 从闭包加载且 asmVersion 8.0.0.0、默认 ALC `System.Text.Json count=0`、自定义 ALC 精确加载集合无框架提供项副本；对 5 个框架提供项（`netstandard`/`System.Buffers`/`System.Memory`/`System.Numerics.Vectors`/`System.Threading.Tasks.Extensions`）逐一断言默认上下文 count=1、路径位于当前共享框架目录、版本为 `2.1.0.0` 或 `{hostMajor}.0.0.0`、TFM 为 `.NETCoreApp,Version=v{hostMajor}.0`，且自定义 ALC 无副本。
+  3. **可重复负例（默认随入口运行，也可单独 `--validate-only` 复现）**：在临时目录复制闭包后分别替换为同版本 `lib/net8.0/` 的 `System.Text.Json.dll` 与 `System.Text.Encodings.Web.dll`（同包、asmVersion 均为 8.0.0.0），以及额外夹带共享框架 `System.Memory.dll`；以子进程运行 `--closure <temp> --validate-only`，断言非零退出且输出明确指出 `FAIL closure-tfm:<name>`（expected `.NETStandard,Version=v2.0` actual `.NETCoreApp,Version=v8.0`）、`FAIL closure-sha256:<name>` 与 `FAIL closure-dll-set-exact ... 夹带框架提供项`。
 - 实跑命令（隔离环境同上；首次还原需访问 NuGet 或已预热的隔离 `NUGET_PACKAGES`，本次使用隔离临时缓存，未写系统/用户全局目录）：
 
 ```sh
@@ -78,6 +81,9 @@ cd rule-engine/csharp
 dotnet restore src/Mixiang.Rules/Mixiang.Rules.csproj --locked-mode
 dotnet run --project tests/Mixiang.Rules.Tests/Mixiang.Rules.Tests.csproj -c Release
 dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release
+# 仅做闭包/锁文件/资产预检（不跑 37 项测试；可用于替换模拟）：
+dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release -- \
+  --closure <待测闭包目录> --validate-only
 # 可选显式夹具/清单：
 dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release -- \
   --fixture ../test/fixtures/cross-engine/v1/replay-suite.json \
@@ -99,7 +105,7 @@ dotnet list src/Mixiang.Rules/Mixiang.Rules.csproj package --vulnerable --includ
 | `Microsoft.Bcl.AsyncInterfaces.dll` | Microsoft.Bcl.AsyncInterfaces 8.0.0 | `lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll` | 8.0.0.0 / 8.0.23.53103；TFM `.NETStandard,Version=v2.1` | `136d5965cf4768e8420b547a8bddea882921f426c371833d558a858a2f0c235a` |
 | `System.Runtime.CompilerServices.Unsafe.dll` | System.Runtime.CompilerServices.Unsafe 6.0.0 | `lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll` | 6.0.0.0 / 6.0.21.52210 | `01748200f2400c742aa689f1f5101bd6298efdfd92c00c18f4fa473847235ba9` |
 
-（核心为 `Deterministic=true`，SHA-256 随源码/构建环境变化；以每次运行 `compat-load` 实打输出为准。）
+（4 个 NuGet 依赖的 SHA-256 由预检从当前包缓存的实际 `lib/netstandard2.0|2.1` 资产重算并逐字节比对；核心 `Mixiang.Rules.dll` 的 SHA-256 会随源码与构建目录（PE debug 目录含 PDB 路径）变化，故表中核心哈希仅为本机某次构建值，以每次运行预检/`compat-load` 实打输出为准；预检不把该哈希当跨机器常量。）
 
 - **程序集引用闭包**：`Mixiang.Rules` 仅引用 `netstandard 2.1.0.0` 与 `System.Text.Json 8.0.0.0`。`System.Text.Json` 的 netstandard2.0 资产引用 `netstandard 2.0.0.0`、`System.Memory 4.0.1.2`、`System.Text.Encodings.Web 8.0.0.0`、`System.Numerics.Vectors 4.1.3.0`、`System.Threading.Tasks.Extensions 4.2.0.1`、`Microsoft.Bcl.AsyncInterfaces 8.0.0.0`、`System.Buffers 4.0.2.0`、`System.Runtime.CompilerServices.Unsafe 6.0.0.0`；`System.Text.Encodings.Web` 引用 `System.Memory`、`Unsafe`、`System.Buffers`；`Microsoft.Bcl.AsyncInterfaces` 仅引用 `netstandard 2.1.0.0`；`Unsafe` 仅引用 `netstandard 2.0.0.0`。
 - **框架已提供项（不是 NuGet 运行时闭包的一部分，勿从旧 NuGet 包复制覆盖）**：`System.Text.Json` 的 nuspec 声明 `System.Buffers 4.5.1`、`System.Memory 4.5.5`、`System.Numerics.Vectors 4.4.0`、`System.Threading.Tasks.Extensions 4.5.4`，但 `NETStandard.Library.Ref 2.1.0` 的 `ref/netstandard2.1` 已包含 `System.Buffers.dll`、`System.Memory.dll`、`System.Numerics.Vectors.dll`、`System.Threading.Tasks.Extensions.dll` 等程序集；SDK 10 多目标包裁剪因此把 4 个包从 `netstandard2.1` 运行时图移出（`project.assets.json` 实际运行时列表只有上表 4 个 NuGet 包）。在本次 net10 测试宿主中，这 4 个程序集与 `netstandard` 由共享框架 `dotnet/shared/Microsoft.NETCore.App/10.0.16/` 实际加载提供：`netstandard 2.1.0.0`、`System.Buffers 10.0.0.0`、`System.Memory 10.0.0.0`、`System.Numerics.Vectors 10.0.0.0`、`System.Threading.Tasks.Extensions 10.0.0.0`（均 `tfm=.NETCoreApp,Version=v10.0`，`fileVersion=10.0.1626.57010`）。Unity 侧必须由 Unity 的 .NET Standard 2.1 profile 提供这些类型；**是否与 Unity 6 自带 profile 完全匹配尚未在 Unity 验证**。
@@ -111,10 +117,20 @@ dotnet list src/Mixiang.Rules/Mixiang.Rules.csproj package --vulnerable --includ
   - `Mixiang.Rules`：asmVersion 1.0.0.0，TFM `.NETStandard,Version=v2.1`，路径 `src/Mixiang.Rules/bin/Release/netstandard2.1/Mixiang.Rules.dll`；
   - `System.Text.Json`：asmVersion 8.0.0.0，fileVersion 8.0.1825.31117，TFM `.NETStandard,Version=v2.0`，路径 `src/Mixiang.Rules/bin/Release/netstandard2.1/System.Text.Json.dll`；
   - `default-context System.Text.Json count=0`；另一侧 `System.Text.Encodings.Web 8.0.0.0`、`Microsoft.Bcl.AsyncInterfaces 8.0.0.0`、`System.Runtime.CompilerServices.Unsafe 6.0.0.0` 均从产物目录加载；
-  - `compat-checks` 6 项全部 PASS：`closure-dll-set-exact`、`rules-loaded-from-closure`、`rules-targets-netstandard2.1`、`json-loaded-from-closure`、`json-assembly-version-8.0.0.0`、`default-context-json-not-loaded`。
+  - 加载前 `compat-preflight` 12 项 PASS（锁文件/assets 图、4 个 runtime 资产路径、闭包 DLL 集合、核心 TFM、4 个依赖各自的 SHA-256 与 TFM）；加载后 `compat-checks` 11 项 PASS（路径/目标/版本/默认 ALC 未加载 JSON、5 个框架提供项断言、自定义 ALC 加载集合精确）；`compat-negative-checks` 3 项 PASS（两条 net8.0 同版本错误资产替换与一条夹带 `System.Memory.dll` 均使子进程非零退出并指出对应 FAIL 项）。
 - 原有 net10 测试仍用原命令、走 net10 目标（`tests/Mixiang.Rules.Tests` 引用多目标库时选 `net10.0` 目标；输出目录无 JSON DLL，使用共享框架 STJ 10.0.16），`37 passed, 0 failed` 且六案例 `24774` 项 0 差异；`CompatTests` 强制加载 netstandard2.1 产物与 STJ 8.0.6，同样 `37 passed, 0 failed`、`24774` 项 0 差异。两个宿主验证的是同一套源码/同一份冻结夹具；测试程序在 net10 编译、在自定义 ALC 运行时绑定 8.0.6，因此已改用 STJ 8 也存在的构造 API，避免把 STJ 10 新 API 混入验证。TS 侧 `npm test` 92/92、`npm run replay:verify` 24774 项 0 差异，夹具与 `nodes.json` 未改。
 - **NuGet 审计**：2026-12-29 对 `Mixiang.Rules.csproj`（含传递依赖）执行 `dotnet list ... package --vulnerable --include-transitive`，源 `https://api.nuget.org/v3/index.json`，结果“没有易受攻击的包”。限制：审计仅反映执行时 NuGet 源已知漏洞公告对直接/传递 NuGet 包的匹配，不等同完整安全审计，不覆盖 Unity/IL2CPP/BCL 运行问题、未公开漏洞、许可证、体积或性能；离线或源不同会得到不同结果；本次使用 `System.Text.Json` 8.0.6（8.0 线最新补丁），锁定文件记录此图。
 - **仍待 Unity 实测的风险**：Unity 6 Editor/Player（Mono 与 IL2CPP/AOT）加载 5 DLL 闭包、Unity .NET Standard 2.1 profile 对 `System.Memory`/`Buffers`/`Numerics.Vectors`/`Tasks.Extensions` 的提供与版本、`System.Text.Json` 在 IL2CPP/AOT 裁剪/stripping 下的反射与运行时行为、与 Unity 自带或其他插件 `System.*` DLL 的冲突、C# 9 脚本消费 `init`/`required` 元数据与内部 polyfill 属性是否正常；Unity 官方对第三方库/AOT 有明确警告，本机无 Unity 未安装，未做实机验证。回退方案：撤销本次多目标与 CompatTests 改动即可回到纯 `net10.0` 零 NuGet 核心（规则核心/夹具未改）。
+
+#### 1.3.5 复审缺口修复（独立复验报告 `REPORT.md`；基线 `435b24d`）
+
+- **修复前缺口（复验实测）**：`435b24d` 的 `CompatTests` 只断言核心 TFM 与 `System.Text.Json` 的程序集版本 8.0.0.0，未断言 4 个依赖的 TFM/资产来源/文件哈希，框架提供项只打印不断言；把闭包中 `System.Text.Json.dll` 或 `System.Text.Encodings.Web.dll` 替换为同包同版本 8.0.0.0 的 `lib/net8.0/` 资产（TFM `.NETCoreApp,Version=v8.0`）时，复验入口仍退出 0、37/37 与 compat 检查全 PASS（假阴性）。修复后：预检在运行测试前失败并返回非零，错误行同时指出 `FAIL closure-tfm:<name>`（`expected=.NETStandard,Version=v2.0 actual=.NETCoreApp,Version=v8.0`）与 `FAIL closure-sha256:<name>`（缓存资产哈希 vs 替换文件哈希）。
+- **修复后本机实测（临时副本替换模拟，均只改临时目录，原仓库零写入）**：
+  - 替换 `System.Text.Json.dll` 为 `lib/net8.0/` 同版本资产：退出码 1；`FAIL closure-sha256:System.Text.Json expected(cache)=f80c939b… actual(closure)=34d351d2370926d0867812457d4b548b90b55d8513ce4ee1e0e3d42f6113eab8`、`FAIL closure-tfm:System.Text.Json expected=.NETStandard,Version=v2.0 actual=.NETCoreApp,Version=v8.0`、`compat-preflight-ok=False`（未进入 37 项测试）。
+  - 替换 `System.Text.Encodings.Web.dll` 为 `lib/net8.0/` 同版本资产：退出码 1；`FAIL closure-sha256:System.Text.Encodings.Web expected(cache)=5ad1f348… actual(closure)=b39ed102d8e348241638ab73ff8789667e9a207882b0c482c313c3196a0bfeb5`、`FAIL closure-tfm:System.Text.Encodings.Web expected=.NETStandard,Version=v2.0 actual=.NETCoreApp,Version=v8.0`、`compat-preflight-ok=False`。
+  - 额外夹带共享框架 `System.Memory.dll`：退出码 2；`FAIL closure-dll-set-exact ... 夹带框架提供项=[System.Memory.dll]`。
+  - 正常锁定重建（`RestoreLockedMode=true`）后：`Mixiang.Rules.Tests` 37/37、24774 项 0 差异；`CompatTests` 预检 12 项 + 加载后 11 项 + 负例 3 项全部 PASS，37/37、24774 项 0 差异；TS `npm test` 92/92、`npm run replay:verify` 24774 项 0 差异。
+- **跨机器与局限**：启动器只使用相对自身位置的仓库根目录、`project.assets.json` 的 `packageFolders` 与 `NUGET_PACKAGES`，无硬编码用户/临时绝对路径；负例依赖包缓存中存在同包 `lib/net8.0/` 资产（`System.Text.Json 8.0.6` 与 `System.Text.Encodings.Web 8.0.0` 包均自带），需要正常还原后的缓存；若未来升级包不再带 net8.0 资产，负例会明确 FAIL 而非静默跳过。核心 `Mixiang.Rules.dll` 哈希随源码/构建路径变化，不作为跨机器常量；框架提供项在 net10 宿主的版本/路径不代表 Unity profile；Unity Editor/IL2CPP 实跑、Unity profile 匹配与程序集冲突仍待 Unity 工程实测；NuGet 漏洞审计仍仅代表执行时 `nuget.org` 已知公告匹配（不覆盖运行时/AOT/未公开问题）。
 
 ## 2. 本轮实测结果（代码版本 `c3ad7df`；便携 .NET SDK 10.0.405；Unity 未实跑）
 
@@ -261,7 +277,7 @@ note: C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链
 | `tests/Mixiang.Rules.Tests/Program.cs` | 零依赖控制台测试套件（37 项，含六案例/27 操作校验、回溯分叉与证据隔离、危险/安全结局、手动离席/绕过证明链负例、Badge Display 正反例、focus/组合 B/回溯、灰规优先正反例、initialWorld 全树/未知字段/畸形结构负例、草稿校验边界、既有组合 A/C/ResidualSeat/排序/回滚负例）；`MakeArray` 助手使构造 API 兼容 STJ 8/10。 |
 | `src/Mixiang.Rules/NetStandard21Polyfills.cs` | 仅 netstandard2.1 编译的内部编译器属性 polyfill（`IsExternalInit`/`RequiredMemberAttribute`/`CompilerFeatureRequiredAttribute`/`SetsRequiredMembersAttribute`）。 |
 | `src/Mixiang.Rules/packages.lock.json` | `netstandard2.1` 目标 NuGet 还原锁定图（`System.Text.Json 8.0.6` + 3 个传递包；`net10.0` 为空）。 |
-| `tests/Mixiang.Rules.CompatTests/` | net10 测试宿主 + 自定义 `AssemblyLoadContext`：仅从 netstandard2.1 产物目录加载核心与 5 DLL 闭包，复用同一份 37 项测试并断言加载路径/目标框架/STJ 版本/默认 ALC 未加载 STJ。 |
+| `tests/Mixiang.Rules.CompatTests/` | net10 测试宿主 + 自定义 `AssemblyLoadContext`：按 `packages.lock.json`/`project.assets.json`/NuGet 缓存预检 4 个依赖的 TFM、来源与 SHA-256，精确断言 5 DLL 闭包（排除框架提供项），复用同一份 37 项测试，并含 net8.0 同版本资产替换与夹带框架 DLL 的可重复负例。`MiniJson.cs` 为不引入 System.Text.Json 的元数据 JSON 读取器。 |
 
 确定性要点：所有字典使用 `StringComparer.Ordinal`；仅 TS 使用 `localeCompare` 的排序位点改用 `JsCollation`（其余 TS 默认 `.sort()` 保持码元序）；事件 `serial` 单次输入内单调递增；同批事件按 `RoundStarted=0/ObserveStarted=0/BellRung=1/RaiseSucceeded=2/AllSeatedRaised=3/Leave=4` 排序并稳定排序；`sum/round` 用 JS 风格 `floor(x+0.5)`；不使用时间、随机数、环境 locale 或哈希集合迭代顺序；引擎不读取夹具 `expect`。
 

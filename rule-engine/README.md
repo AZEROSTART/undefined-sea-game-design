@@ -182,7 +182,7 @@ rule-engine/
     README.md                       独立 C# 规则验证实现、.NET 10 实测与 Unity/平台边界
     src/Mixiang.Rules/              独立 C# 规则核心（只读冻结夹具与 nodes.json）
     tests/Mixiang.Rules.Tests/      零依赖控制台测试套件（37 项）
-    tests/Mixiang.Rules.CompatTests/ netstandard2.1 成品加载验证（自定义 ALC，强制 STJ 8.0.6）
+    tests/Mixiang.Rules.CompatTests/ netstandard2.1 成品加载验证（自定义 ALC，锁文件/资产哈希/TFM 预检，强制 STJ 8.0.6，含负例）
   editor/
     server.ts                       本地 HTTP 服务（127.0.0.1），直接复用 src 真实引擎
     static-routes.ts                静态资源精确白名单（页面/本地 three/GLB/清单）
