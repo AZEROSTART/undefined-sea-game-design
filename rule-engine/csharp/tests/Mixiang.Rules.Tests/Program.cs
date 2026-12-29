@@ -50,7 +50,11 @@ internal static class Program
             ("combo_c_three_rings_and_silent_controls_field_aligned", TestComboCThreeRingsAndSilentControls),
             ("combo_c_valid_variants_slot_order_and_label", TestComboCVariants),
             ("combo_c_remove_exception_step_limit_atomic_rollback", TestComboCStepLimitRollback),
-            ("covered_combo_c_behavior_gate_and_uncovered_cases_structure_only", TestCoveredVsUncoveredLayers),
+            ("covered_all_six_cases_behavior_gate_and_tamper_localization", TestCoveredVsUncoveredLayers),
+            ("backtrack_recovery_branch_isolation_and_evidence_lifecycle", TestBacktrackRecoveryBehavior),
+            ("danger_6of6_vs_safe_ending_proof_chain_gray_and_manual_leave", TestDangerAndSafeEndingBehavior),
+            ("changed_inputs_and_expectations_new_cases_recomputed_independently", TestNewCasesInputExpectationTamper),
+            ("draft_validation_ring_non_object_subject_and_empty_id_regressions", TestDraftEdgeRegressions),
             ("legal_variants_tolerance_note_tighter_and_metadata", TestLegalVariants),
             ("negative_tampered_expected_goal_fails_with_path", TestTamperedGoal),
             ("negative_tampered_event_order_fails_with_path", TestTamperedEventOrder),
@@ -95,7 +99,7 @@ internal static class Program
         try
         {
             var result = ReplayVerifier.VerifyFixture(fixture, manifest);
-            Console.WriteLine($"verify: ok={result.Ok} checked={result.Checked} (config={result.ConfigChecked}, structure={result.StructureChecked}, initial={result.InitialChecked}, bell-5of6={result.BellChecked}, combo-a-6of6={result.ComboAChecked}, combo-c-three-rings={result.ComboCThreeRingsChecked}, combo-c-silent-controls={result.ComboCSilentControlsChecked}) diffs={result.Diffs.Count} tolerances=({result.CupPosePositionTolerance}, {result.CupPoseQuaternionTolerance})");
+            Console.WriteLine($"verify: ok={result.Ok} checked={result.Checked} (config={result.ConfigChecked}, structure={result.StructureChecked}, initial={result.InitialChecked}, bell-5of6={result.BellChecked}, combo-a-6of6={result.ComboAChecked}, combo-c-three-rings={result.ComboCThreeRingsChecked}, combo-c-silent-controls={result.ComboCSilentControlsChecked}, backtrack-recovery={result.BacktrackRecoveryChecked}, danger-and-safe-ending={result.DangerAndSafeEndingChecked}) diffs={result.Diffs.Count} tolerances=({result.CupPosePositionTolerance}, {result.CupPoseQuaternionTolerance})");
             foreach (var d in result.Diffs.Take(40)) Console.WriteLine($"DIFF {d.Path} [{d.Kind}] {d.Message} | expected={d.Expected} actual={d.Actual}");
             foreach (var note in result.Notes) Console.WriteLine($"note: {note}");
         }
@@ -194,6 +198,47 @@ internal static class Program
         return engine.SilentOpen(ParseRuleSlots(op), activateGray, grantUnlocks);
     }
 
+    private static Snapshot ApplyOperation(JsonObject fixture, RuleEngine engine, string caseId, int stepIndex)
+    {
+        var op = FindCase(fixture, caseId)["steps"]![stepIndex]!["operation"]!.AsObject();
+        var name = op["op"]!.GetValue<string>();
+        switch (name)
+        {
+            case "ring":
+                return RunCaseStep(fixture, engine, caseId, stepIndex);
+            case "silentOpen":
+                return RunSilentStep(fixture, engine, caseId, stepIndex);
+            case "backtrack":
+                return engine.Backtrack(op["toSnapshot"]!.GetValue<string>());
+            case "retainEvidence":
+            {
+                var ev = op["evidence"]!.AsObject();
+                var outcome = engine.RetainEvidence(new EvidenceInput
+                {
+                    ObjectId = ev["objectId"]!.GetValue<string>(),
+                    ConflictType = ev["conflictType"]?.GetValue<string>(),
+                    VisiblePhenomenon = ev["visiblePhenomenon"]?.GetValue<string>(),
+                    SourceSnapshotId = ev["sourceSnapshotId"]?.GetValue<string>(),
+                });
+                if (!outcome.Ok) throw new Exception($"retainEvidence failed: {outcome.Code} {outcome.Message}");
+                return engine.GetCurrent();
+            }
+            case "clearEvidence":
+                engine.ClearEvidence();
+                return engine.GetCurrent();
+            case "manualLeave":
+                return engine.ManualLeave(op["guestId"]?.GetValue<string>(), op["seatId"]?.GetValue<string>());
+            default:
+                throw new Exception($"Unsupported operation in test helper: {name}");
+        }
+    }
+
+    private static JsonObject RunThroughCase(JsonObject fixture, RuleEngine engine, string caseId, int count)
+    {
+        for (var i = 0; i < count; i++) ApplyOperation(fixture, engine, caseId, i);
+        return Projector.ProjectState(engine, LoadManifest());
+    }
+
     private static JsonObject CloneFixture() => (JsonObject)LoadFixture().DeepClone();
 
     // ------------------------------- tests -------------------------------
@@ -233,6 +278,8 @@ internal static class Program
         Assert.True(result.ComboAChecked > 1500, $"combo-a-6of6 字段比对数量异常偏少：{result.ComboAChecked}");
         Assert.True(result.ComboCThreeRingsChecked > 1000, $"combo-c-three-rings 字段比对数量异常偏少：{result.ComboCThreeRingsChecked}");
         Assert.True(result.ComboCSilentControlsChecked > 7000, $"combo-c-silent-controls 字段比对数量异常偏少：{result.ComboCSilentControlsChecked}");
+        Assert.True(result.BacktrackRecoveryChecked > 5000, $"backtrack-recovery 字段比对数量异常偏少：{result.BacktrackRecoveryChecked}");
+        Assert.True(result.DangerAndSafeEndingChecked > 6500, $"danger-and-safe-ending 字段比对数量异常偏少：{result.DangerAndSafeEndingChecked}");
         Assert.True(result.StructureChecked > 35, $"结构校验字段数量异常偏少：{result.StructureChecked}");
         Assert.True(result.ConfigChecked > 20, $"配置校验字段数量异常偏少：{result.ConfigChecked}");
         Assert.True(result.CupPosePositionTolerance == 1e-6 && result.CupPoseQuaternionTolerance == 1e-6, "有效容差应来自独立可信上限 1e-6");
@@ -482,12 +529,14 @@ internal static class Program
         Assert.True(TrustedSpec.IsCaseCovered("combo-a-6of6"), "combo-a-6of6 应已实现行为验证");
         Assert.True(TrustedSpec.IsCaseCovered("combo-c-three-rings"), "combo-c-three-rings 应已实现行为验证");
         Assert.True(TrustedSpec.IsCaseCovered("combo-c-silent-controls"), "combo-c-silent-controls 应已实现行为验证");
-        Assert.True(!TrustedSpec.IsCaseCovered("backtrack-recovery"), "backtrack-recovery 只做结构校验");
-        Assert.True(!TrustedSpec.IsCaseCovered("danger-and-safe-ending"), "danger-and-safe-ending 只做结构校验");
+        Assert.True(TrustedSpec.IsCaseCovered("backtrack-recovery"), "backtrack-recovery 应已实现行为验证");
+        Assert.True(TrustedSpec.IsCaseCovered("danger-and-safe-ending"), "danger-and-safe-ending 应已实现行为验证");
         Assert.Equal(6, TrustedSpec.RequiredCases.Length, "v1 必测案例规格数");
+        Assert.Equal(6, TrustedSpec.CoveredCaseIds.Length, "全部 6 个案例均应纳入行为验证");
         Assert.True(result.Notes.Any(n => n.Contains("全部 6 个必测案例执行独立 v1 结构校验", StringComparison.Ordinal)), "说明应声明全案例结构校验");
-        Assert.True(result.Notes.Any(n => n.Contains("行为重放与字段比对覆盖已实现案例 bell-5of6、combo-a-6of6、combo-c-three-rings、combo-c-silent-controls", StringComparison.Ordinal)), "说明应分开已实现案例行为验证");
-        Assert.True(result.Notes.Any(n => n.Contains("backtrack-recovery、danger-and-safe-ending", StringComparison.Ordinal) && n.Contains("只校验结构", StringComparison.Ordinal)), "说明应明确未支持案例只做结构校验");
+        Assert.True(result.Notes.Any(n => n.Contains("行为重放与字段比对覆盖全部 6 个案例", StringComparison.Ordinal) && n.Contains("共 27 个操作", StringComparison.Ordinal)), "说明应声明全部 6 案例/27 操作行为覆盖");
+        Assert.True(result.Notes.Any(n => n.Contains("危险 6/6 与安全 LegalLeave 结局", StringComparison.Ordinal)), "说明应声明危险/安全结局覆盖");
+        Assert.True(result.BacktrackRecoveryChecked > 5000 && result.DangerAndSafeEndingChecked > 6500, "新覆盖案例应有实际字段比较");
     }
 
     private static void TestComboATwoRings()
@@ -849,7 +898,8 @@ internal static class Program
     {
         Assert.True(TrustedSpec.IsCaseCovered("combo-a-6of6"), "combo-a-6of6 已纳入 C# 行为验证");
         Assert.True(TrustedSpec.IsCaseCovered("bell-5of6"), "bell-5of6 应在 C# 覆盖范围");
-        Assert.True(!TrustedSpec.IsCaseCovered("danger-and-safe-ending"), "danger-and-safe-ending 只做结构校验");
+        Assert.True(TrustedSpec.IsCaseCovered("backtrack-recovery"), "backtrack-recovery 已纳入 C# 行为验证");
+        Assert.True(TrustedSpec.IsCaseCovered("danger-and-safe-ending"), "danger-and-safe-ending 已纳入 C# 行为验证");
 
         var unsupported = CloneFixture();
         unsupported["cases"]![0]!["steps"]![0]!["operation"]!.AsObject().Remove("rules");
@@ -860,19 +910,22 @@ internal static class Program
         Assert.True(unsupportedResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation" && d.Message.Contains("操作标识", StringComparison.Ordinal)), "结构校验应报操作签名不符");
         Assert.True(unsupportedResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation.op" && d.Message.Contains("未覆盖", StringComparison.Ordinal)), "行为校验应显式标明未覆盖操作");
 
+        // Follow / Face 已纳入运行时行为：篡改规则会得到真实推演差异，而不是“未覆盖”异常。
         var action = CloneFixture();
         action["cases"]![0]!["steps"]![0]!["operation"]!["rules"]![0]!["action"]!["kind"] = "Follow";
+        action["cases"]![0]!["steps"]![0]!["operation"]!["rules"]![0]!["action"]!["target"] = JsonNode.Parse("""{"kind":"self"}""");
         var actionResult = ReplayVerifier.VerifyFixture(action, LoadManifest());
-        Assert.True(!actionResult.Ok, "未覆盖动作 Follow 必须显式失败而非静默算错");
-        Assert.True(actionResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation" && d.Actual.Contains("ACTION_NOT_COVERED:Follow", StringComparison.Ordinal)),
-            "未覆盖动作应报告 ACTION_NOT_COVERED:Follow");
+        Assert.True(!actionResult.Ok, "篡改 Follow 规则应产生真实行为差异");
+        Assert.True(!actionResult.Diffs.Any(d => d.Actual.Contains("ACTION_NOT_COVERED", StringComparison.Ordinal)), "Follow 不应再报未覆盖");
+        AssertHasDiff(actionResult, "$.cases[0].steps[0].expect.resultHash");
 
-        var comboAction = CloneFixture();
-        comboAction["cases"]![1]!["steps"]![0]!["operation"]!["rules"]![2]!["action"]!["kind"] = "Face";
-        var comboActionResult = ReplayVerifier.VerifyFixture(comboAction, LoadManifest());
-        Assert.True(!comboActionResult.Ok, "组合A中未覆盖动作 Face 必须显式失败");
-        Assert.True(comboActionResult.Diffs.Any(d => d.Path == "$.cases[1].steps[0].operation" && d.Actual.Contains("ACTION_NOT_COVERED:Face", StringComparison.Ordinal)),
-            "组合A未覆盖动作应报告 ACTION_NOT_COVERED:Face");
+        // 畸形未知动作在草稿校验阶段被明确拒绝。
+        var malformed = CloneFixture();
+        malformed["cases"]![0]!["steps"]![0]!["operation"]!["rules"]![0]!["action"]!["kind"] = "Teleport";
+        var malformedResult = ReplayVerifier.VerifyFixture(malformed, LoadManifest());
+        Assert.True(!malformedResult.Ok, "未知动作必须显式失败");
+        Assert.True(malformedResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation" && d.Actual.Contains("UNKNOWN", StringComparison.Ordinal) || d.Actual.Contains("INVALID_VOCABULARY", StringComparison.Ordinal)),
+            "未知动作应报告草稿校验问题");
     }
 
     private static JsonArray CloneRules(JsonObject operation)
@@ -1084,13 +1137,14 @@ internal static class Program
         }
 
         // 夹具覆盖案例的规则全部通过草稿校验。
-        foreach (var caseId in new[] { "bell-5of6", "combo-a-6of6", "combo-c-three-rings", "combo-c-silent-controls" })
+        foreach (var caseId in new[] { "bell-5of6", "combo-a-6of6", "combo-c-three-rings", "combo-c-silent-controls", "backtrack-recovery", "danger-and-safe-ending" })
         {
             foreach (var step in FindCase(fixture, caseId)["steps"]!.AsArray())
             {
                 var op = step!["operation"] as JsonObject;
                 if (op?["rules"] is not JsonArray rules) continue;
-                var issues = DraftValidator.ValidateDraft(rules.DeepClone(), world, Array.Empty<string>());
+                var unlocks = (op["grantUnlocks"] as JsonArray ?? []).Select(x => x!.GetValue<string>()).ToList();
+                var issues = DraftValidator.ValidateDraft(rules.DeepClone(), world, unlocks);
                 Assert.Equal(0, issues.Count, $"{caseId} 合法规则不应被校验拒绝：{string.Join("; ", IssueKeys(issues))}");
             }
         }
@@ -1162,6 +1216,35 @@ internal static class Program
             "INVALID_ACTION_TARGET_TYPE@action.target#F.base", "INVALID_ACTION_TARGET_TYPE@action.target#F.base");
         AssertIssueKeys(Validate(Mut(r => { r["subject"] = JsonNode.Parse("""{"kind":"type","type":"Seat"}"""); r["action"] = JsonNode.Parse("""{"kind":"Display","polarity":"add","target":{"kind":"self"}}"""); })),
             "INVALID_ACTION_SUBJECT_TYPE@subject#F.base");
+
+        // 回归：Ring 动作配非对象主体（数字/字符串/数组/布尔）与 TS 一致返回校验问题，不再抛 NullReferenceException。
+        foreach (var rawSubject in new[] { "42", "\"s\"", "[]", "false" })
+        {
+            AssertIssueKeys(Validate(Mut(r =>
+            {
+                r["id"] = "X";
+                r["subject"] = JsonNode.Parse(rawSubject);
+                r["action"] = JsonNode.Parse("""{"kind":"Ring"}""");
+            })), "INVALID_RULE@subject#X", "ACTION_SUBJECT_MISMATCH@action#X");
+        }
+        AssertIssueKeys(Validate(Mut(r =>
+        {
+            r["id"] = "X";
+            r["subject"] = JsonNode.Parse("""{"kind":"Bell"}""");
+            r["action"] = JsonNode.Parse("""{"kind":"Ring"}""");
+        })), "INVALID_VOCABULARY@subject#X", "ACTION_SUBJECT_MISMATCH@action#X");
+        // 回归：重复空字符串 ID 必须给出 DUPLICATE_RULE_ID，且 JSON 诊断保留空 ruleId。
+        var emptyIdRule = Mut(r =>
+        {
+            r["id"] = "";
+            r["subject"] = JsonNode.Parse("""{"kind":"type","type":"Bell"}""");
+            r["action"] = JsonNode.Parse("""{"kind":"Ring"}""");
+        });
+        var emptyIdIssues = Validate(emptyIdRule, emptyIdRule.DeepClone());
+        AssertIssueKeys(emptyIdIssues, "INVALID_RULE@rules[0]#", "INVALID_RULE@rules[1]#", "DUPLICATE_RULE_ID@rules[1]#");
+        Assert.Equal("", emptyIdIssues[2].RuleId ?? "<null>", "重复空 ID 的 ruleId 应保留空字符串");
+        Assert.True(emptyIdIssues[2].ToJson().ContainsKey("ruleId"), "诊断 JSON 应包含空 ruleId 字段");
+        Assert.True(emptyIdIssues.All(i => i.ToJson().ContainsKey("ruleId")), "草稿层问题 JSON 应包含 ruleId（含空字符串）");
 
         // 非法草稿在 Ring/SilentOpen 提交前被拒绝，且不写快照、不消耗快照序号。
         var invalidRule = (JsonObject)Mut(r => r["subject"] = JsonNode.Parse("""{"kind":"type","identity":"MissingWarden","seated":"seated"}""")).DeepClone();
@@ -1388,14 +1471,453 @@ internal static class Program
         Assert.True(!silentResult.Ok, "combo-c-silent-controls 已覆盖行为验证，篡改哈希必须失败");
         AssertHasDiff(silentResult, "$.cases[3].steps[4].expect.resultHash");
 
-        // 未支持案例仍只做结构校验：篡改其 expect 行为字段不会假称已行为验证。
-        var uncovered = CloneFixture();
-        FindCase(uncovered, "backtrack-recovery")["steps"]![0]!["expect"]!["goal"]!["completion"] = 1;
-        FindCase(uncovered, "danger-and-safe-ending")["steps"]![0]!["expect"]!["resultHash"] = new string('0', 64);
-        var uncoveredResult = ReplayVerifier.VerifyFixture(uncovered, manifest);
-        Assert.True(uncoveredResult.Ok, "backtrack-recovery / danger-and-safe-ending 仅结构校验，行为字段篡改不在 C# 行为层比较范围");
-        Assert.True(uncoveredResult.Notes.Any(n => n.Contains("backtrack-recovery、danger-and-safe-ending", StringComparison.Ordinal) && n.Contains("只校验结构", StringComparison.Ordinal)), "输出必须明确区分未支持案例只做结构校验");
-        Assert.True(!TrustedSpec.IsCaseCovered("backtrack-recovery") && !TrustedSpec.IsCaseCovered("danger-and-safe-ending"), "未支持案例不得标为已覆盖");
+        // backtrack-recovery 与 danger-and-safe-ending 已纳入行为验证：篡改预期必须失败并逐字段定位。
+        var backtrackTamper = CloneFixture();
+        FindCase(backtrackTamper, "backtrack-recovery")["steps"]![3]!["expect"]!["resultHash"] = new string('0', 64);
+        var backtrackResult = ReplayVerifier.VerifyFixture(backtrackTamper, manifest);
+        Assert.True(!backtrackResult.Ok, "backtrack-recovery 已覆盖行为验证，篡改哈希必须失败");
+        AssertHasDiff(backtrackResult, "$.cases[4].steps[3].expect.resultHash");
+        var backtrackDiff = backtrackResult.Diffs.First(d => d.Path == "$.cases[4].steps[3].expect.resultHash");
+        Assert.True(backtrackDiff.Actual.Contains("ca0424ff975c1dbbbe71965ff7e83ac33c82ca869ce437058a143eb24aea9476", StringComparison.Ordinal),
+            "回溯步实际哈希应来自独立推演而非预期");
+
+        var dangerTamper = CloneFixture();
+        FindCase(dangerTamper, "danger-and-safe-ending")["steps"]![8]!["expect"]!["chapter"]!["dangerousCompletion"] = false;
+        FindCase(dangerTamper, "danger-and-safe-ending")["steps"]![9]!["expect"]!["chapter"]!["storyEnding"] = false;
+        var dangerResult = ReplayVerifier.VerifyFixture(dangerTamper, manifest);
+        Assert.True(!dangerResult.Ok, "danger-and-safe-ending 已覆盖行为验证，篡改危险/安全章节事实必须失败");
+        AssertHasDiff(dangerResult, "$.cases[5].steps[8].expect.chapter.dangerousCompletion");
+        AssertHasDiff(dangerResult, "$.cases[5].steps[9].expect.chapter.storyEnding");
+        Assert.True(TrustedSpec.RequiredCases.All(c => TrustedSpec.IsCaseCovered(c.Id)) && TrustedSpec.CoveredCaseIds.Length == 6, "全部 6 个案例均标为已覆盖");
+    }
+
+    private static void TestBacktrackRecoveryBehavior()
+    {
+        var fixture = LoadFixture();
+        var manifest = LoadManifest();
+        var (engine, _) = CreateEngine(fixture);
+
+        var s1 = ApplyOperation(fixture, engine, "backtrack-recovery", 0);
+        Assert.Equal("snap.0001", s1.SnapshotId, "回溯案例首响快照");
+        Assert.Equal(ExpectedComboAFirstHash, s1.ResultHash, "回溯案例首响哈希");
+        Assert.Equal(5, s1.Goal.Completion, "回溯案例首响 5/6");
+        Assert.True(engine.GetEvidence() is null, "首响后证据槽为空");
+
+        ApplyOperation(fixture, engine, "backtrack-recovery", 1);
+        Assert.Equal("snap.0001", engine.GetCurrent().SnapshotId, "保留证据不新增/移动快照");
+        Assert.Equal(2, engine.Timeline.Count, "保留证据不写时间线");
+        var ev = engine.GetEvidence();
+        Assert.True(ev is not null, "保留证据后应存在证据槽");
+        Assert.Equal("cup.06", ev!.ObjectId, "证据对象 cup.06");
+        Assert.Equal("snap.0001", ev.SourceSnapshotId, "证据来源快照 snap.0001");
+        Assert.Equal("Ownerless", ev.ConflictType, "证据类型 Ownerless");
+        Assert.Equal("悬空", ev.VisiblePhenomenon, "证据现象 悬空");
+        Assert.Equal(1, ev.Version, "证据版本");
+        Assert.Equal(1, ev.RetainedAtRound, "证据保留轮次取来源快照 round");
+        var pStep2 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("nearest", pStep2["chapter"]!["stageId"]!.GetValue<string>(), "保留证据后章节进入 nearest");
+        Assert.Equal("cup.06", pStep2["evidence"]!["objectId"]!.GetValue<string>(), "投影包含当前证据槽");
+        Assert.Equal(36, pStep2["chapter"]!["presentation"]!["mist"]!.GetValue<int>(), "保留证据后黑雾权重 36");
+        Assert.Equal(29, pStep2["chapter"]!["presentation"]!["cloud"]!.GetValue<int>(), "保留证据后云海权重 29");
+        Assert.Equal(35, pStep2["chapter"]!["presentation"]!["overlap"]!.GetValue<int>(), "保留证据后交叠权重 35");
+
+        var s2 = ApplyOperation(fixture, engine, "backtrack-recovery", 2);
+        Assert.Equal("snap.0002", s2.SnapshotId, "再响快照 snap.0002");
+        Assert.Equal("main", s2.BranchId, "线性延伸保持 main 分支");
+        Assert.Equal("snap.0001", s2.ParentId, "snap.0002 父快照 snap.0001");
+        Assert.Equal("a235a417880dc05364e252031f32fb5fa56d00f08e4cd9b69dc73765144012cd", s2.ResultHash, "再响 6/6 哈希");
+        Assert.Equal(6, s2.Goal.Completion, "再响 6/6");
+        Assert.Equal("cup.06", s2.EvidenceAtInput!.ObjectId, "snap.0002 记录输入时证据槽");
+        var s2HashAtCreate = s2.ResultHash;
+
+        var s1Again = ApplyOperation(fixture, engine, "backtrack-recovery", 3);
+        Assert.Equal("snap.0001", s1Again.SnapshotId, "回溯回到 snap.0001");
+        Assert.Equal("snap.0001", engine.GetCurrent().SnapshotId, "当前指针回到 snap.0001");
+        Assert.Equal(5, engine.GetCurrent().Goal.Completion, "回溯恢复 5/6");
+        Assert.True(engine.GetEvidence() is not null && engine.GetEvidence()!.ObjectId == "cup.06", "回溯后证据槽仍保留（不随回溯清空）");
+        Assert.Equal(3, engine.Timeline.Count, "回溯不新增也不删除快照");
+
+        var s3 = ApplyOperation(fixture, engine, "backtrack-recovery", 4);
+        Assert.Equal("snap.0003", s3.SnapshotId, "分叉新快照 snap.0003");
+        Assert.Equal("branch:snap.0003", s3.BranchId, "从已有子节点的快照分叉得到独立 branchId");
+        Assert.Equal("snap.0001", s3.ParentId, "分叉父快照 snap.0001");
+        Assert.Equal(6, s3.Goal.Completion, "新分支再响 6/6");
+        Assert.Equal(s2HashAtCreate, s3.ResultHash, "相同输入/证据/分支语义得相同哈希");
+        Assert.Equal("snap.0002,snap.0003", string.Join(",", engine.GetSnapshot("snap.0001")!.Children), "旧分支子节点保留并追加新分支");
+
+        // 跨分支隔离：旧分支 snap.0002 未被新分支覆盖，世界/证据/哈希独立保留。
+        var oldSnap = engine.GetSnapshot("snap.0002")!;
+        Assert.Equal("main", oldSnap.BranchId, "旧分支仍为 main");
+        Assert.Equal("snap.0001", oldSnap.ParentId, "旧分支父节点不变");
+        Assert.Equal(s2HashAtCreate, oldSnap.ResultHash, "旧分支哈希未变");
+        Assert.Equal(0, oldSnap.Children.Count, "旧分支仍无子节点（未被新分支挂载）");
+        Assert.True(!ReferenceEquals(oldSnap.World, s3.World), "新旧分支世界对象互相独立");
+        Assert.Equal(StableJson.Stringify(oldSnap.World.ToHashJson()), StableJson.Stringify(s3.World.ToHashJson()), "新旧分支事实独立但等价");
+        Assert.Equal("snap.0001", oldSnap.EvidenceAtInput!.SourceSnapshotId, "旧分支保留自身输入时证据槽");
+        Assert.True(!ReferenceEquals(oldSnap.World.ProofTags, s3.World.ProofTags), "证明标签字典跨分支独立");
+
+        var s2Again = ApplyOperation(fixture, engine, "backtrack-recovery", 5);
+        Assert.Equal("snap.0002", s2Again.SnapshotId, "回溯回旧分支 snap.0002");
+        Assert.Equal("main", engine.GetCurrent().BranchId, "旧分支仍为 main");
+        Assert.Equal(6, engine.GetCurrent().Goal.Completion, "旧分支仍 6/6");
+        Assert.Equal(s2HashAtCreate, engine.GetCurrent().ResultHash, "旧分支哈希保持不变");
+        Assert.Equal(4, engine.Timeline.Count, "全流程仅 4 个快照（0/1/2/3）");
+
+        // 证据槽生命周期与快照隔离：清空槽不篡改已写快照的 evidenceAtInput/哈希，但新输入哈希随输入时证据变化。
+        engine.Backtrack("snap.0001");
+        Assert.Equal(1, engine.GetEvidence()!.RetainedAtRound, "回溯后证据仍关联来源轮次");
+        engine.ClearEvidence();
+        Assert.True(engine.GetEvidence() is null, "清空证据槽");
+        Assert.Equal("cup.06", oldSnap.EvidenceAtInput!.ObjectId, "清空槽不改变旧快照保存的证据记录");
+        Assert.Equal(s2HashAtCreate, oldSnap.ResultHash, "清空槽不改变旧快照哈希");
+        var s4 = RunCaseStep(fixture, engine, "backtrack-recovery", 2);
+        Assert.Equal("snap.0004", s4.SnapshotId, "清空证据后再响生成 snap.0004");
+        Assert.Equal("branch:snap.0004", s4.BranchId, "snap.0001 已有子节点，继续分叉");
+        Assert.True(s4.EvidenceAtInput is null, "新快照记录输入时证据为空");
+        Assert.True(s4.ResultHash != s2HashAtCreate, "证据槽变化改变输入时哈希/推演上下文");
+        Assert.Equal(6, s4.Goal.Completion, "清空证据后组合 A 仍可 6/6");
+
+        // 证据保留的失败路径显式报错且不改变槽/时间线。
+        var dup = engine.RetainEvidence(new EvidenceInput { ObjectId = "cup.06", SourceSnapshotId = "snap.0001" });
+        Assert.True(dup.Ok, "重新保留证据成功");
+        var dupAgain = engine.RetainEvidence(new EvidenceInput { ObjectId = "cup.06", SourceSnapshotId = "snap.0001" });
+        Assert.True(!dupAgain.Ok && dupAgain.Code == "EVIDENCE_REPLACE_CONFIRM", "已有证据未确认替换应拒绝");
+        var missingSource = engine.RetainEvidence(new EvidenceInput { ObjectId = "cup.06", SourceSnapshotId = "snap.9999" }, confirmReplace: true);
+        Assert.True(!missingSource.Ok && missingSource.Code == "EVIDENCE_SOURCE_MISSING", "来源快照不存在应拒绝");
+        var missingObject = engine.RetainEvidence(new EvidenceInput { ObjectId = "cup.99", SourceSnapshotId = "snap.0001" }, confirmReplace: true);
+        Assert.True(!missingObject.Ok && missingObject.Code == "EVIDENCE_OBJECT_MISSING", "证据对象不存在应拒绝");
+        Assert.Equal("cup.06", engine.GetEvidence()!.ObjectId, "失败保留不破坏现有证据槽");
+    }
+
+    private static void TestDangerAndSafeEndingBehavior()
+    {
+        var fixture = LoadFixture();
+        var manifest = LoadManifest();
+        var (engine, _) = CreateEngine(fixture);
+
+        ApplyOperation(fixture, engine, "danger-and-safe-ending", 0);
+        ApplyOperation(fixture, engine, "danger-and-safe-ending", 1);
+        var step3 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 2);
+        var p3 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("seatMaster", p3["chapter"]!["stageId"]!.GetValue<string>(), "最近并列后章节 seatMaster");
+        Assert.Equal("2009d735752d60274c9e81a9ef3f1a03a6368b6cafe3474daed535e76714e48e", step3.ResultHash, "最近并列步哈希");
+        Assert.True(step3.World.ProofTags["cup.06"].Tie, "最近并列给保留杯留下 tie 证明标签");
+        Assert.True(!step3.World.ProofTags["cup.06"].Follow && !step3.World.ProofTags["cup.06"].Reflection, "此步只有 tie");
+        var amb = step3.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("ambiguous:F.nearest:cup.06:guest.01,guest.05", amb["key"]!.GetValue<string>(), "最近并列异常键");
+        Assert.Equal("TargetAmbiguous", amb["type"]!.GetValue<string>(), "最近并列异常类型");
+        Assert.Equal(false, amb["blocking"]!.GetValue<bool>(), "并列异常非阻断");
+        var nearestFires = step3.Trace.First(t => t.Event?.Type == "BellRung").Fires.Where(f => f.RuleId == "F.nearest").ToList();
+        Assert.True(nearestFires.Count == 6, $"F.nearest 应对六只杯子各触发一次，实际 {nearestFires.Count}");
+        Assert.Equal(1, nearestFires.Count(f => f.Status == "ambiguous"), "仅 cup.06 目标并列");
+        var ambFire = nearestFires.Single(f => f.Status == "ambiguous");
+        Assert.Equal("ambiguous", ambFire.Status, "F.nearest fire 状态 ambiguous");
+        Assert.Equal("ambiguous", ambFire.Outcome, "F.nearest fire outcome ambiguous");
+        Assert.Equal("guest.01,guest.05", string.Join(",", ambFire.TargetIds ?? []), "并列目标不按 ID 偷选");
+
+        var step4 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 3);
+        var p4 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("reflection", p4["chapter"]!["stageId"]!.GetValue<string>(), "席主步骤后章节 reflection");
+        Assert.Equal("3e51d09e2734988dfad098a427d54ae15278762739ae7f709a3b3ed5b1ded7c5", step4.ResultHash, "席主步骤哈希");
+        foreach (var cup in Vocabulary.CupIds) Assert.True(step4.World.ProofTags[cup].Follow, $"{cup} 应留下 follow 证明标签");
+        Assert.True(step4.World.Relations.Follows["cup.06"] == RootIds.Operator, "cup.06 跟随输入源 operator.player");
+        Assert.True(step4.World.Relations.Belongs["cup.06"] == "seat.06", "无主 cup.06 先归对应席位 seat.06");
+        Assert.Equal("cup.06", step4.World.ProofTags.Keys.Single(k => step4.World.ProofTags[k].Tie), "只有 cup.06 带 tie");
+
+        var step5 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 4);
+        var p5 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("proof", p5["chapter"]!["stageId"]!.GetValue<string>(), "倒影步骤后章节 proof（三标签齐但未认主）");
+        Assert.Equal("a4c70ab27db3850069bd45a2134a4213fb31b9ffcf0d5add9cb2794685e79b32", step5.ResultHash, "倒影步骤哈希");
+        Assert.True(step5.World.ProofTags["cup.06"].Tie && step5.World.ProofTags["cup.06"].Follow && step5.World.ProofTags["cup.06"].Reflection, "cup.06 三项证明标签齐全");
+        Assert.True(step5.World.Relations.Reflects["reflection.06"] == RootIds.Operator, "reflection.06 映照 operator.player");
+        Assert.True(step5.World.ProofLedger.Count == 0, "仅标签齐全尚未认主 proofLedger 为空");
+        Assert.True(step5.World.Relations.Belongs["cup.06"] == "seat.06", "证明步骤前 cup.06 仍属于席位");
+
+        var step6 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 5);
+        var p6 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("registration", p6["chapter"]!["stageId"]!.GetValue<string>(), "证明步骤后章节 registration");
+        Assert.Equal("003ca2fa7898caa4dddcf12614691646f13212576c809ff0ae9fd4299a78269a", step6.ResultHash, "证明步骤哈希");
+        Assert.Equal("operator.player", string.Join(",", step6.World.ProofLedger), "证明成立 ledger 记录 operator.player");
+        Assert.Equal("operator.player", step6.World.Relations.Belongs["cup.06"], "cup.06 归其倒影映照的操作者");
+        Assert.Equal("gray.G", string.Join(",", step6.ActiveGrayRules), "证明成立后自动启用 gray.G");
+        Assert.True(!step6.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "证明轮尚未登记操作者为宾客");
+        Assert.Equal("operator.player", p6["chapter"]!["proofOwnerId"]!.GetValue<string>(), "章节证明主人 operator.player");
+
+        var step7 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 6);
+        var p7 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("danger", p7["chapter"]!["stageId"]!.GetValue<string>(), "登记步骤后章节 danger");
+        Assert.Equal("9962a4d610e11d0b128b161496545ab1f3045b8201f6179658df06975941788c", step7.ResultHash, "登记步骤哈希");
+        Assert.Equal("Guest,Operator", string.Join(",", step7.World.Objects[RootIds.Operator].Identities), "gray.G 使操作者成为宾客");
+        Assert.True(!step7.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "登记后操作者未入席");
+        var grayGFires = step7.Trace.First(t => t.Event?.Type == "RoundStarted").Fires.Where(f => f.RuleId == "gray.G").ToList();
+        Assert.True(grayGFires.Count == 1, $"gray.G RoundStarted 应恰 1 条 fire，实际 {grayGFires.Count}");
+        var gFire = grayGFires[0];
+        Assert.Equal("proposed", gFire.Status, "gray.G 首轮触发状态");
+        Assert.Equal("accepted", gFire.Outcome, "gray.G 首轮触发被接受");
+        Assert.Equal("operator.player", string.Join(",", gFire.TargetIds ?? []), "gray.G 目标为已证明主人");
+
+        var step8 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 7);
+        var p8 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("dangerSeated", p8["chapter"]!["stageId"]!.GetValue<string>(), "危险首响后章节 dangerSeated");
+        Assert.Equal("ec199b9597bf11ac897ab022760d74943b05ae718757f00d508c2e579819cddb", step8.ResultHash, "危险首响哈希");
+        Assert.Equal("seat.06", step8.World.Relations.SeatedAt[RootIds.Operator], "F.danger 使操作者入席 seat.06");
+        Assert.Equal(5, step8.Goal.Completion, "危险首响仍 5/6");
+        Assert.Equal("NoRaiseRecord", step8.Goal.SeatStatus["seat.06"].Reason, "危险首响 seat.06 尚无举杯记录");
+        var dangerFires = step8.Trace.First(t => t.Event?.Type == "BellRung").Fires.Where(f => f.RuleId == "F.danger").ToList();
+        Assert.True(dangerFires.Count == 1, $"F.danger 首响应恰 1 条 fire，实际 {dangerFires.Count}");
+        var dangerFire = dangerFires[0];
+        Assert.Equal("proposed", dangerFire.Status, "F.danger 首响提案");
+        Assert.Equal("accepted", dangerFire.Outcome, "F.danger 首响被接受");
+        Assert.Equal("seat.06", string.Join(",", dangerFire.TargetIds ?? []), "F.danger 目标 seat.06");
+        Assert.True(step8.Trace.Last().Misses.Any(m => m.RuleId == "F.danger" && m.Reason == "AlreadyTriggered"), "危险首响复查 F.danger 已锁跳过");
+
+        var step9 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 8);
+        var p9 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("dangerSeated", p9["chapter"]!["stageId"]!.GetValue<string>(), "危险 6/6 章节仍 dangerSeated");
+        Assert.Equal("4c8aae27f0252ec6f0446a6c1c46dd021b0acca2556e080904bcc731967428be", step9.ResultHash, "危险 6/6 哈希");
+        Assert.Equal(6, step9.Goal.Completion, "危险 6/6 完成度");
+        Assert.Equal("Fulfillment", step9.Goal.SeatStatus["seat.06"].Via, "危险 6/6 通过履约解决席 6");
+        Assert.Equal("operator.player", step9.Goal.SeatStatus["seat.06"].GuestId, "seat.06 入席者为操作者");
+        Assert.Equal(true, p9["chapter"]!["dangerousCompletion"]!.GetValue<bool>(), "危险 6/6 dangerousCompletion=true");
+        Assert.Equal(false, p9["chapter"]!["storyEnding"]!.GetValue<bool>(), "危险 6/6 不是剧情安全结局");
+        Assert.Equal(false, p9["chapter"]!["endingAchieved"]!.GetValue<bool>(), "危险 6/6 未达成安全结局");
+        Assert.Equal(0, step9.World.RoundStats.LegalLeaves.Count, "危险 6/6 无合法离席记录");
+        Assert.True(p9["chapter"]!["warnings"]!.AsArray().Any(w => w!.GetValue<string>().Contains("危险完成", StringComparison.Ordinal)), "危险 6/6 警告明确不是安全结局");
+
+        var step10 = ApplyOperation(fixture, engine, "danger-and-safe-ending", 9);
+        var p10 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("ending", p10["chapter"]!["stageId"]!.GetValue<string>(), "裁定后章节 ending");
+        Assert.Equal("b87beb34cb7f5861d379355544ecf2156e85f72bf132f3aa2635fd711470c7bc", step10.ResultHash, "安全结局哈希");
+        Assert.Equal(6, step10.Goal.Completion, "安全结局 6/6");
+        Assert.Equal("LegalLeave", step10.Goal.SeatStatus["seat.06"].Via, "seat.06 通过 LegalLeave 解决");
+        Assert.Equal("LegalLeaveRecorded", step10.Goal.SeatStatus["seat.06"].Reason, "seat.06 原因 LegalLeaveRecorded");
+        Assert.True(step10.Goal.SeatStatus["seat.06"].GuestId is null, "合法离席后 seat.06 无入席者");
+        Assert.Equal(1, step10.World.RoundStats.LegalLeaves.Count, "安全结局恰有 1 条合法离席记录");
+        var leaveRec = step10.World.RoundStats.LegalLeaves[0];
+        Assert.Equal("seat.06", leaveRec.SeatId, "合法离席席位 seat.06");
+        Assert.Equal("operator.player", leaveRec.GuestId, "合法离席宾客 operator.player");
+        Assert.Equal("gray.L", leaveRec.IssuerRuleId, "合法离席签发者 gray.L");
+        Assert.Equal("Guest,Nonexistent,Operator", string.Join(",", step10.World.Objects[RootIds.Operator].Identities), "裁定后操作者成为不存在者且保留宾客/操作者身份");
+        Assert.True(!step10.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "安全结局操作者未入席");
+        Assert.Equal("gray.G,gray.L,gray.N", string.Join(",", step10.ActiveGrayRules), "安全结局灰规 G/L/N 均激活");
+        Assert.Equal("operator.player", string.Join(",", step10.World.ProofLedger), "安全结局保留证明链 ledger");
+        Assert.Equal(true, p10["chapter"]!["storyEnding"]!.GetValue<bool>(), "安全结局 storyEnding=true");
+        Assert.Equal(true, p10["chapter"]!["endingAchieved"]!.GetValue<bool>(), "安全结局 endingAchieved=true");
+        Assert.Equal(false, p10["chapter"]!["dangerousCompletion"]!.GetValue<bool>(), "安全结局不再是危险完成");
+        Assert.True(p10["chapter"]!["warnings"]!.AsArray().Count == 0, "安全结局无警告");
+        var stepEvents = step10.Trace.SelectMany(t => t.EventsDispatched).ToList();
+        var leaveEvent = stepEvents.Single(e => e.Type == "Leave");
+        Assert.Equal(true, leaveEvent.Legal, "灰规 L 派发 legal=true 的 Leave 事件");
+        Assert.Equal("gray.L", leaveEvent.SignerRuleId, "Leave 事件签发者 gray.L");
+        Assert.Equal("operator.player", leaveEvent.GuestId, "Leave 事件 guestId operator.player");
+        Assert.Equal("seat.06", leaveEvent.SeatId, "Leave 事件 seatId seat.06");
+        var grayNFires = step10.Trace.First(t => t.Event?.Type == "Leave").Fires.Where(f => f.RuleId == "gray.N").ToList();
+        Assert.True(grayNFires.Count == 1, $"gray.N 合法离席应恰 1 条 fire，实际 {grayNFires.Count}");
+        var nFire = grayNFires[0];
+        Assert.Equal("proposed", nFire.Status, "gray.N 在合法 Leave 上触发");
+        Assert.Equal("accepted", nFire.Outcome, "gray.N 确认不存在者");
+
+        // 手动离席不能充当合法离席/安全结局：即便 G/L/N 已激活、操作者已入席且证明成立。
+        var (manualEngine, _) = CreateEngine(fixture);
+        for (var i = 0; i < 9; i++) ApplyOperation(fixture, manualEngine, "danger-and-safe-ending", i);
+        var protectOp = FindCase(fixture, "danger-and-safe-ending")["steps"]![8]!["operation"]!.AsObject();
+        var grayRingRules = ParseRuleSlots(protectOp);
+        var grayActiveStep = manualEngine.Ring(grayRingRules, new[] { "gray.L", "gray.N" }, new[] { "become:Nonexistent" });
+        Assert.Equal(6, grayActiveStep.Goal.Completion, "激活 L/N 但不裁定仍为危险 6/6");
+        Assert.Equal("gray.G,gray.L,gray.N", string.Join(",", grayActiveStep.ActiveGrayRules), "L/N 已激活");
+        Assert.Equal(0, grayActiveStep.World.RoundStats.LegalLeaves.Count, "尚未有合法离席记录");
+        Assert.True(grayActiveStep.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "操作者仍为宾客");
+        Assert.True(!grayActiveStep.World.Objects[RootIds.Operator].Identities.Contains("Nonexistent"), "未裁定前操作者不是不存在者");
+        var manualSnap = manualEngine.ManualLeave("operator.player", "seat.06");
+        Assert.Equal(grayActiveStep.Round, manualSnap.Round, "manualLeave 不推进轮次");
+        Assert.True(!manualSnap.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "手动离席移除操作者占座");
+        Assert.Equal(0, manualSnap.World.RoundStats.LegalLeaves.Count, "手动离席不写合法离席记录");
+        Assert.Equal("EmptySeatNoLegalLeave", manualSnap.Goal.SeatStatus["seat.06"].Reason, "手动离席后 seat.06 不计为合法离席解决");
+        Assert.Equal(false, manualSnap.Goal.SeatStatus["seat.06"].Resolved, "手动离席后 seat.06 未解决");
+        Assert.Equal(5, manualSnap.Goal.Completion, "手动离席后降为 5/6");
+        Assert.True(!manualSnap.World.Objects[RootIds.Operator].Identities.Contains("Nonexistent"), "legal=false 的手动离席不触发 gray.N");
+        var manualState = Projector.ProjectState(manualEngine, manifest);
+        Assert.True(!manualState["chapter"]!["storyEnding"]!.GetValue<bool>(), "手动离席不构成安全结局");
+        Assert.True(!manualState["chapter"]!["endingAchieved"]!.GetValue<bool>(), "手动离席不记录 endingAchieved");
+        Assert.True(manualState["chapter"]!["stageId"]!.GetValue<string>() != "ending", "手动离席章节不进入 ending");
+        var manualLeaveTrace = manualSnap.Trace.First(t => t.Event?.Type == "Leave");
+        Assert.True(manualLeaveTrace.Event is not null, "手动离席产生可消费 Leave 事件");
+        Assert.Equal(false, manualLeaveTrace.Event!.Legal, "手动离席事件 legal=false");
+        Assert.Equal("system.manualLeave", manualLeaveTrace.Event.SourceRuleId, "手动离席来源 system.manualLeave");
+        Assert.Equal("input", manualLeaveTrace.Event.SourceKind, "手动离席来源类型 input");
+        Assert.True(!manualSnap.Trace.SelectMany(t => t.EventsDispatched).Any(e => e.Type == "Leave" && e.Legal == true), "手动离席不派发任何 legal=true 的 Leave");
+        Assert.True(!manualLeaveTrace.Fires.Any(f => f.RuleId == "gray.N"), "legal=false 不触发 gray.N 合法离席确认");
+
+        // 手动离席参数校验：未入席/缺字段被拒绝且不消耗快照序号与时间线。
+        var (fresh, _) = CreateEngine(fixture);
+        ApplyOperation(fixture, fresh, "bell-5of6", 0);
+        var timelineBefore = fresh.Timeline.Count;
+        var invalidLeave = Assert.Throws<RuleValidationException>(() => fresh.ManualLeave("operator.player", "seat.06"));
+        Assert.Equal("NOT_SEATED", invalidLeave.Issues.Single().Code, "未入席手动离席报 NOT_SEATED");
+        var missingLeave = Assert.Throws<RuleValidationException>(() => fresh.ManualLeave("", ""));
+        Assert.Equal("INVALID_LEAVE", missingLeave.Issues.Single().Code, "缺字段手动离席报 INVALID_LEAVE");
+        Assert.Equal(timelineBefore, fresh.Timeline.Count, "非法手动离席不写时间线");
+        var manualGuest = fresh.ManualLeave("guest.01", "seat.01");
+        Assert.Equal("snap.0002", manualGuest.SnapshotId, "非法尝试后合法手动离席仍用 snap.0002");
+        Assert.Equal(0, manualGuest.World.RoundStats.LegalLeaves.Count, "移除普通宾客也不产生合法离席记录");
+        Assert.Equal("EmptySeatNoLegalLeave", manualGuest.Goal.SeatStatus["seat.01"].Reason, "普通宾客手动离席不计合法离席");
+        Assert.Equal(4, manualGuest.Goal.Completion, "基线 5/6 手动移走 1 人后 4/6");
+        Assert.True(!manualGuest.World.Relations.SeatedAt.ContainsKey("guest.01"), "普通宾客手动离席占座边已移除");
+
+        // 绕过证明链：缺少映照步骤时三标签不齐，证明不成立、灰规 G 不自动激活、登记/危险无法照常推进。
+        var (bypass, _) = CreateEngine(fixture);
+        ApplyOperation(fixture, bypass, "danger-and-safe-ending", 0);
+        ApplyOperation(fixture, bypass, "danger-and-safe-ending", 1);
+        ApplyOperation(fixture, bypass, "danger-and-safe-ending", 2);
+        ApplyOperation(fixture, bypass, "danger-and-safe-ending", 3);
+        // 第 5 步只用 F.base，跳过 F.reflection（无 reflection 标签/映照）。
+        var noReflOp = FindCase(fixture, "danger-and-safe-ending")["steps"]![4]!["operation"]!.AsObject();
+        var noReflSlots = ParseRuleSlots(noReflOp);
+        noReflSlots[1] = null;
+        noReflSlots[2] = null;
+        noReflSlots[3] = null;
+        var noReflSnap = bypass.Ring(noReflSlots);
+        Assert.True(!noReflSnap.World.ProofTags["cup.06"].Reflection, "跳过映照后无 reflection 标签");
+        Assert.True(noReflSnap.World.ProofTags["cup.06"].Tie && noReflSnap.World.ProofTags["cup.06"].Follow, "仅保留 tie/follow 两标签");
+        var proofOp = FindCase(fixture, "danger-and-safe-ending")["steps"]![5]!["operation"]!.AsObject();
+        var proofSlots = ParseRuleSlots(proofOp);
+        var blockedProof = bypass.Ring(proofSlots);
+        Assert.True(blockedProof.World.ProofLedger.Count == 0, "证明链未齐时 F.proof 不能认主");
+        Assert.True(!blockedProof.ActiveGrayRules.Contains("gray.G"), "证明不成立不自动激活 gray.G");
+        Assert.True(blockedProof.World.Relations.Belongs["cup.06"] != RootIds.Operator, "cup.06 未归操作者");
+        Assert.True(!blockedProof.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "操作者未被登记为宾客");
+        var baseAgainOp = FindCase(fixture, "danger-and-safe-ending")["steps"]![6]!["operation"]!.AsObject();
+        var afterBypass = bypass.Ring(ParseRuleSlots(baseAgainOp));
+        Assert.True(!afterBypass.ActiveGrayRules.Contains("gray.G"), "无证明时登记轮不会激活 gray.G");
+        Assert.True(!afterBypass.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "无证明时操作者不成为宾客");
+        var dangerOp = FindCase(fixture, "danger-and-safe-ending")["steps"]![7]!["operation"]!.AsObject();
+        var dangerBlocked = Projector.ProjectState(bypass, manifest);
+        bypass.Ring(ParseRuleSlots(dangerOp));
+        var afterDangerAttempt = Projector.ProjectState(bypass, manifest);
+        Assert.True(!bypass.GetCurrent().World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "无宾客/无 cup.06 归属时危险入席不能绕过");
+        Assert.True(!afterDangerAttempt["chapter"]!["endingAchieved"]!.GetValue<bool>(), "绕过证明链无法到达安全结局");
+        Assert.True(!afterDangerAttempt["chapter"]!["dangerousCompletion"]!.GetValue<bool>(), "绕过证明链不构成危险完成");
+    }
+
+    private static void TestNewCasesInputExpectationTamper()
+    {
+        var manifest = LoadManifest();
+        // 1) 篡改预期：实际值仍来自 C# 独立推演，并按字段路径报错。
+        var tamperBacktrack = CloneFixture();
+        FindCase(tamperBacktrack, "backtrack-recovery")["steps"]![3]!["expect"]!["resultHash"] = new string('0', 64);
+        FindCase(tamperBacktrack, "backtrack-recovery")["steps"]![3]!["expect"]!["goal"]!["completion"] = 4;
+        FindCase(tamperBacktrack, "backtrack-recovery")["steps"]![4]!["expect"]!["branchId"] = "main";
+        var r1 = ReplayVerifier.VerifyFixture(tamperBacktrack, manifest);
+        Assert.True(!r1.Ok, "篡改回溯预期必须失败");
+        AssertHasDiff(r1, "$.cases[4].steps[3].expect.resultHash");
+        AssertHasDiff(r1, "$.cases[4].steps[3].expect.goal.completion");
+        AssertHasDiff(r1, "$.cases[4].steps[4].expect.branchId");
+        var hashDiff = r1.Diffs.First(d => d.Path == "$.cases[4].steps[3].expect.resultHash");
+        Assert.True(hashDiff.Actual.Contains(ExpectedComboAFirstHash, StringComparison.Ordinal), "回溯预期篡改后 actual 仍为独立推演哈希");
+
+        var tamperDanger = CloneFixture();
+        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![8]!["expect"]!["resultHash"] = new string('f', 64);
+        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![9]!["expect"]!["goal"]!["seatStatus"]!["seat.06"]!["via"] = "Fulfillment";
+        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![9]!["expect"]!["ruleState"]!["activeGrayRules"] = new JsonArray("gray.G");
+        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![6]!["expect"]!["proof"]!["ledger"] = new JsonArray();
+        var r2 = ReplayVerifier.VerifyFixture(tamperDanger, manifest);
+        Assert.True(!r2.Ok, "篡改危险/安全结局预期必须失败");
+        AssertHasDiff(r2, "$.cases[5].steps[8].expect.resultHash");
+        AssertHasDiff(r2, "$.cases[5].steps[9].expect.goal.seatStatus.seat.06.via");
+        AssertHasDiff(r2, "$.cases[5].steps[9].expect.ruleState.activeGrayRules");
+        AssertHasDiff(r2, "$.cases[5].steps[6].expect.proof.ledger");
+        var dangerHashDiff = r2.Diffs.First(d => d.Path == "$.cases[5].steps[8].expect.resultHash");
+        Assert.True(dangerHashDiff.Actual.Contains("4c8aae27f0252ec6f0446a6c1c46dd021b0acca2556e080904bcc731967428be", StringComparison.Ordinal),
+            "危险 6/6 预期篡改后 actual 仍为独立推演哈希");
+
+        // 2) 改变输入：证据对象改为 cup.05，后续证明链输入/预期应随之重算并在对应步骤报差异。
+        var changeEvidence = CloneFixture();
+        FindCase(changeEvidence, "danger-and-safe-ending")["steps"]![1]!["operation"]!["evidence"]!["objectId"] = "cup.05";
+        var r3 = ReplayVerifier.VerifyFixture(changeEvidence, manifest);
+        Assert.True(!r3.Ok, "改变证据对象输入必须导致重放差异");
+        AssertHasDiff(r3, "$.cases[5].steps[1].expect.evidence.objectId");
+        AssertHasDiff(r3, "$.cases[5].steps[5].expect.resultHash");
+
+        // 3) 改变输入：从证明轮移除 F.proof，证明链不再成立，后续不得误判安全结局。
+        var noProofRule = CloneFixture();
+        FindCase(noProofRule, "danger-and-safe-ending")["steps"]![5]!["operation"]!["rules"]![1] = null;
+        var r4 = ReplayVerifier.VerifyFixture(noProofRule, manifest);
+        Assert.True(!r4.Ok, "移除证明规则输入必须导致差异");
+        AssertHasDiff(r4, "$.cases[5].steps[5].expect.proof.ledger");
+        AssertHasDiff(r4, "$.cases[5].steps[9].expect.chapter.stageId");
+        Assert.True(r4.Diffs.Any(d => d.Path == "$.cases[5].steps[9].expect.chapter.endingAchieved" && d.Actual == "false"),
+            "移除证明后安全结局必须实算为 false");
+
+        // 4) 改变输入：回溯案例第二次敲钟删除 A.R4（举杯规则），新分支本轮无举杯变为 0/6，旧分支 main 仍保留 6/6。
+        var noR4 = CloneFixture();
+        FindCase(noR4, "backtrack-recovery")["steps"]![4]!["operation"]!["rules"]![3] = null;
+        var r5 = ReplayVerifier.VerifyFixture(noR4, manifest);
+        Assert.True(!r5.Ok, "改变回溯分叉输入必须导致差异");
+        AssertHasDiff(r5, "$.cases[4].steps[4].expect.resultHash");
+        Assert.True(r5.Diffs.Any(d => d.Path == "$.cases[4].steps[4].expect.goal.completion" && d.Actual == "0"),
+            "删 A.R4 的新分支实算完成度 0");
+        Assert.True(!r5.Diffs.Any(d => d.Path.StartsWith("$.cases[4].steps[5]", StringComparison.Ordinal)),
+            "回溯回旧分支 snap.0002 的结果不受新分支输入改变影响（跨分支隔离）");
+        Assert.True(!r5.Diffs.Any(d => d.Path.StartsWith("$.cases[4].steps[2]", StringComparison.Ordinal)),
+            "修改第 5 步输入不应影响第 3 步旧分支推演");
+
+        // 5) 改变输入：回溯案例移除 retainEvidence 来源/对象或改为 clearEvidence 结构校验仍拦截。
+        var clearShape = CloneFixture();
+        FindCase(clearShape, "backtrack-recovery")["steps"]![1]!["operation"] = JsonNode.Parse("""{"op":"clearEvidence"}""");
+        var r6 = ReplayVerifier.VerifyFixture(clearShape, manifest);
+        Assert.True(!r6.Ok, "替换操作为 clearEvidence 必须被结构规格与行为层拒绝");
+        Assert.True(r6.Diffs.Any(d => d.Path == "$.cases[4].steps[1].operation"), "结构校验应拒绝操作签名不符");
+    }
+
+    private static void TestDraftEdgeRegressions()
+    {
+        var fixture = LoadFixture();
+        var (engine, _) = CreateEngine(fixture);
+        var world = engine.GetCurrent().World;
+        List<ValidationIssue> Validate(params JsonNode?[] rules)
+        {
+            var arr = new JsonArray();
+            foreach (var r in rules) arr.Add(r is null ? null : r.DeepClone());
+            return DraftValidator.ValidateDraft(arr, world, Array.Empty<string>());
+        }
+        JsonNode RingRule(object? subject, string id)
+        {
+            var o = new JsonObject
+            {
+                ["id"] = id,
+                ["ownerKind"] = "player",
+                ["conditions"] = new JsonArray(),
+                ["action"] = JsonNode.Parse("""{"kind":"Ring"}"""),
+            };
+            if (subject is JsonNode sn) o["subject"] = sn;
+            else if (subject is null) o["subject"] = null;
+            return o;
+        }
+        // Ring + 非对象 subject：数字/字符串/数组/布尔/null 都只返回诊断，不抛异常。
+        foreach (var raw in new[] { "42", "\"s\"", "[]", "false", "null", "true", "1.5" })
+        {
+            var ringIssues = Validate(RingRule(JsonNode.Parse(raw), "X"));
+            AssertIssueKeys(ringIssues, "INVALID_RULE@subject#X", "ACTION_SUBJECT_MISMATCH@action#X");
+            Assert.True(ringIssues.All(i => i.ToJson()["code"] is not null), "问题 JSON 可序列化");
+        }
+        // 合法钟主体仍通过。
+        AssertIssueKeys(Validate(RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), "X")));
+        AssertIssueKeys(Validate(RingRule(JsonNode.Parse("""{"kind":"id","id":"bell.01"}"""), "X")));
+        // 重复空字符串 ID：与 TS 一样产生 DUPLICATE_RULE_ID，且不因空 ID 被吞掉。
+        var emptyA = RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), "");
+        var emptyIssues = Validate(emptyA, emptyA.DeepClone());
+        AssertIssueKeys(emptyIssues, "INVALID_RULE@rules[0]#", "INVALID_RULE@rules[1]#", "DUPLICATE_RULE_ID@rules[1]#");
+        Assert.True(emptyIssues[1].ToJson()["ruleId"] is JsonValue rv1 && rv1.GetValue<string>() == "", "空 ID 问题仍输出 ruleId 空字符串");
+        Assert.True(emptyIssues[2].ToJson()["ruleId"] is JsonValue rv2 && rv2.GetValue<string>() == "", "重复空 ID 诊断输出 ruleId 空字符串");
+        // 空 ID 不重复时不产生 DUPLICATE_RULE_ID；与合法 ID 混合也不误报。
+        AssertIssueKeys(Validate(RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), "")),
+            "INVALID_RULE@rules[0]#");
+        var mixed = Validate(RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), ""), RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), "X"));
+        AssertIssueKeys(mixed, "INVALID_RULE@rules[0]#");
+        // 通过引擎提交同一非法草稿（解析前校验）不会 NRE，也不写时间线。
+        var rawDraft = new JsonArray((JsonNode)RingRule(JsonNode.Parse("42"), "X").DeepClone());
+        var draftIssues = DraftValidator.ValidateDraft(rawDraft, world, Array.Empty<string>());
+        AssertIssueKeys(draftIssues, "INVALID_RULE@subject#X", "ACTION_SUBJECT_MISMATCH@action#X");
     }
 
     // ------------------------------- assertions -------------------------------

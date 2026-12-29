@@ -28,6 +28,22 @@ public sealed class SimulationAbortException : Exception
     }
 }
 
+public sealed class EvidenceInput
+{
+    public required string ObjectId { get; init; }
+    public string? ConflictType { get; init; }
+    public string? VisiblePhenomenon { get; init; }
+    public string? SourceSnapshotId { get; init; }
+}
+
+public sealed class EvidenceOutcome
+{
+    public bool Ok { get; init; }
+    public EvidenceSlot? Evidence { get; init; }
+    public string? Code { get; init; }
+    public string? Message { get; init; }
+}
+
 public sealed class RuleEngine
 {
     public Dictionary<string, Snapshot> Timeline { get; } = new(StringComparer.Ordinal);
@@ -37,12 +53,24 @@ public sealed class RuleEngine
     private string _currentSnapshotId = "snap.0000";
     private int _snapshotSeq = 0;
     private readonly Dictionary<string, RuleDef> _grayRules;
+    private EvidenceSlot? _evidenceSlot;
+    private static readonly HashSet<string> KnownUnlocks = new(StringComparer.Ordinal) { "become:Nonexistent" };
+
+    public static Dictionary<string, RuleDef> LoadDefaultGrayRules()
+    {
+        var dict = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
+        foreach (var (id, node) in TrustedSpec.TrustedGrayRules())
+        {
+            if (node is not null) dict[id] = RuleParser.Parse(node);
+        }
+        return dict;
+    }
 
     public RuleEngine(WorldState rootWorld, EngineConfig config, IReadOnlyDictionary<string, RuleDef>? grayRules = null)
     {
         Config = config;
         _grayRules = grayRules is null
-            ? new Dictionary<string, RuleDef>(StringComparer.Ordinal)
+            ? LoadDefaultGrayRules()
             : new Dictionary<string, RuleDef>(grayRules, StringComparer.Ordinal);
         var world = rootWorld.Clone();
         var activePlayerRules = new RuleDef?[4];
@@ -84,7 +112,71 @@ public sealed class RuleEngine
 
     public Snapshot GetCurrent() => Timeline[_currentSnapshotId];
     public Snapshot? GetSnapshot(string id) => Timeline.TryGetValue(id, out var snap) ? snap : null;
-    public EvidenceSlot? GetEvidence() => null;
+    public EvidenceSlot? GetEvidence() => CloneEvidence(_evidenceSlot);
+
+    public static EvidenceSlot? CloneEvidence(EvidenceSlot? ev)
+    {
+        if (ev is null) return null;
+        return new EvidenceSlot
+        {
+            SourceSnapshotId = ev.SourceSnapshotId,
+            ObjectId = ev.ObjectId,
+            ConflictType = ev.ConflictType,
+            VisiblePhenomenon = ev.VisiblePhenomenon,
+            Version = ev.Version,
+            RetainedAtRound = ev.RetainedAtRound,
+        };
+    }
+
+    public EvidenceOutcome RetainEvidence(EvidenceInput input, bool confirmReplace = false)
+    {
+        if (_evidenceSlot is not null && !confirmReplace)
+        {
+            return new EvidenceOutcome
+            {
+                Ok = false,
+                Code = "EVIDENCE_REPLACE_CONFIRM",
+                Message = "异常保留槽已有证据；替换需显式确认",
+            };
+        }
+        var sourceId = input.SourceSnapshotId ?? _currentSnapshotId;
+        if (!Timeline.TryGetValue(sourceId, out var source))
+        {
+            return new EvidenceOutcome
+            {
+                Ok = false,
+                Code = "EVIDENCE_SOURCE_MISSING",
+                Message = $"来源快照不存在：{sourceId}",
+            };
+        }
+        if (!source.World.Objects.TryGetValue(input.ObjectId, out var obj) || !obj.Exists)
+        {
+            return new EvidenceOutcome
+            {
+                Ok = false,
+                Code = "EVIDENCE_OBJECT_MISSING",
+                Message = $"对象不存在：{input.ObjectId}",
+            };
+        }
+        var evidence = new EvidenceSlot
+        {
+            SourceSnapshotId = sourceId,
+            ObjectId = input.ObjectId,
+            ConflictType = input.ConflictType ?? "Ownerless",
+            VisiblePhenomenon = input.VisiblePhenomenon ?? "悬空",
+            Version = Version,
+            RetainedAtRound = source.Round,
+        };
+        _evidenceSlot = evidence;
+        return new EvidenceOutcome { Ok = true, Evidence = CloneEvidence(evidence) };
+    }
+
+    public bool ClearEvidence()
+    {
+        var cleared = _evidenceSlot is not null;
+        _evidenceSlot = null;
+        return cleared;
+    }
 
     public List<Snapshot> GetHistory(Snapshot snapshot)
     {
@@ -172,12 +264,25 @@ public sealed class RuleEngine
 
     private Snapshot OpenRound(RuleDef?[] rules, bool silentOpen, IReadOnlyList<string>? activateGray, IReadOnlyList<string>? grantUnlocks)
     {
-        if (activateGray is { Count: > 0 }) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
-        if (grantUnlocks is { Count: > 0 }) throw new NotSupportedException("UNLOCK_TOKENS_NOT_COVERED");
         var baseSnap = GetCurrent();
-        if (baseSnap.ActiveGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
-
         // 草稿校验先于任何状态/序号变更：支持动作的非法草稿被拒绝后时间线保持不变。
+        var preIssues = new List<ValidationIssue>();
+        var activateList = (activateGray ?? []).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var grantList = (grantUnlocks ?? []).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        foreach (var gid in activateList)
+        {
+            if (!_grayRules.ContainsKey(gid))
+            {
+                preIssues.Add(new ValidationIssue { Code = "UNKNOWN_GRAY_RULE", Message = $"未知灰色规则：{gid}" });
+            }
+        }
+        foreach (var u in grantList)
+        {
+            if (!KnownUnlocks.Contains(u))
+            {
+                preIssues.Add(new ValidationIssue { Code = "UNKNOWN_UNLOCK", Message = $"未知解锁令牌：{u}" });
+            }
+        }
         var rawDraft = new JsonArray();
         if (rules is not null)
         {
@@ -187,37 +292,34 @@ public sealed class RuleEngine
             }
         }
         var effectiveUnlocks = baseSnap.Unlocks
-            .Concat(grantUnlocks ?? [])
+            .Concat(grantList)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(x => x, StringComparer.Ordinal)
             .ToList();
         var issues = DraftValidator.ValidateDraft(rawDraft, baseSnap.World, effectiveUnlocks);
-        if (issues.Count > 0) throw new RuleValidationException(issues);
+        preIssues.AddRange(issues);
+        if (preIssues.Count > 0) throw new RuleValidationException(preIssues);
 
         var padded = PadRules(rules);
         var activePlayerRules = padded.Select(r => r).ToArray();
-        var activeGrayRules = baseSnap.ActiveGrayRules.ToList();
-        var unlocks = baseSnap.Unlocks.ToList();
+        var activeGrayRules = baseSnap.ActiveGrayRules.Concat(activateList)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+        var unlocks = baseSnap.Unlocks.Concat(grantList)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
 
         // 规则锁名空间：只有 ID 与内容都保持不变的规则保留锁；重装重置（对应 TS canonicalRule 比较）。
-        var keptRuleIds = new HashSet<string>(StringComparer.Ordinal);
-        var baseRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
-        foreach (var r in baseSnap.ActivePlayerRules) if (r is not null) baseRuleMap[r.Id] = r;
-        var newRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
-        foreach (var r in activePlayerRules) if (r is not null) newRuleMap[r.Id] = r;
-        foreach (var (rid, rule) in newRuleMap)
-        {
-            if (baseRuleMap.TryGetValue(rid, out var old)
-                && StableJson.Stringify(old.Raw) == StableJson.Stringify(rule.Raw))
-            {
-                keptRuleIds.Add(rid);
-            }
-        }
+        var keptRuleIds = ComputeKeptRuleIds(baseSnap, activePlayerRules, activeGrayRules);
         var initialLocks = baseSnap.TriggerLocks
             .Where(key => keptRuleIds.Contains(key.Split('|')[0]))
             .ToList();
+        var evidenceAtInput = CloneEvidence(_evidenceSlot);
 
-        var result = SimulateOpen(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks, silentOpen);
+        var result = Simulate(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks,
+            silentOpen ? "silentOpen" : "ring", null, null, evidenceAtInput, keptRuleIds);
         var snapshotId = $"snap.{++_snapshotSeq:D4}";
         var branchId = baseSnap.Children.Count == 0 ? baseSnap.BranchId : $"branch:{snapshotId}";
         var snapshot = new Snapshot
@@ -228,9 +330,87 @@ public sealed class RuleEngine
             Round = result.Round,
             World = result.World,
             ActivePlayerRules = activePlayerRules,
-            ActiveGrayRules = activeGrayRules,
+            ActiveGrayRules = result.ActiveGrayRules,
             TriggerLocks = result.TriggerLocks,
-            EvidenceAtInput = null,
+            EvidenceAtInput = evidenceAtInput,
+            Unlocks = unlocks,
+            Seed = Seed,
+            Version = Version,
+            Goal = result.Goal,
+            ResultHash = result.ResultHash,
+            EventLog = result.EventLog,
+            Trace = result.Trace,
+        };
+        Timeline[snapshotId] = snapshot;
+        baseSnap.Children.Add(snapshotId);
+        _currentSnapshotId = snapshotId;
+        return snapshot;
+    }
+
+    private HashSet<string> ComputeKeptRuleIds(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules)
+    {
+        var baseRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
+        foreach (var r in baseSnap.ActivePlayerRules) if (r is not null) baseRuleMap[r.Id] = r;
+        foreach (var gid in baseSnap.ActiveGrayRules)
+        {
+            if (_grayRules.TryGetValue(gid, out var g)) baseRuleMap[g.Id] = g;
+        }
+        var newRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
+        foreach (var r in activePlayerRules) if (r is not null) newRuleMap[r.Id] = r;
+        foreach (var gid in activeGrayRules)
+        {
+            if (_grayRules.TryGetValue(gid, out var g)) newRuleMap[g.Id] = g;
+        }
+        var keptRuleIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (rid, rule) in newRuleMap)
+        {
+            if (baseRuleMap.TryGetValue(rid, out var old)
+                && StableJson.Stringify(old.Raw) == StableJson.Stringify(rule.Raw))
+            {
+                keptRuleIds.Add(rid);
+            }
+        }
+        return keptRuleIds;
+    }
+
+    /// <summary>手动离席输入：移除占座边与举杯记录，派发 legal=false 的 Leave；不签发合法离席记录。</summary>
+    public Snapshot ManualLeave(string? guestId, string? seatId)
+    {
+        var baseSnap = GetCurrent();
+        var issues = new List<ValidationIssue>();
+        if (string.IsNullOrEmpty(guestId) || string.IsNullOrEmpty(seatId))
+        {
+            issues.Add(new ValidationIssue { Code = "INVALID_LEAVE", Message = "手动离开必须提供 guestId 与 seatId" });
+        }
+        else if (!baseSnap.World.Relations.SeatedAt.TryGetValue(guestId, out var seated) || seated != seatId)
+        {
+            issues.Add(new ValidationIssue { Code = "NOT_SEATED", Message = $"{guestId} 当前并未入席 {seatId}" });
+        }
+        if (issues.Count > 0) throw new RuleValidationException(issues);
+
+        var activePlayerRules = baseSnap.ActivePlayerRules.Select(r => r).ToArray();
+        var activeGrayRules = baseSnap.ActiveGrayRules.ToList();
+        var unlocks = baseSnap.Unlocks.ToList();
+        var keptRuleIds = ComputeKeptRuleIds(baseSnap, activePlayerRules, activeGrayRules);
+        var initialLocks = baseSnap.TriggerLocks
+            .Where(key => keptRuleIds.Contains(key.Split('|')[0]))
+            .ToList();
+        var evidenceAtInput = CloneEvidence(_evidenceSlot);
+        var result = Simulate(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks,
+            "manualLeave", guestId, seatId, evidenceAtInput, keptRuleIds);
+        var snapshotId = $"snap.{++_snapshotSeq:D4}";
+        var branchId = baseSnap.Children.Count == 0 ? baseSnap.BranchId : $"branch:{snapshotId}";
+        var snapshot = new Snapshot
+        {
+            SnapshotId = snapshotId,
+            ParentId = baseSnap.SnapshotId,
+            BranchId = branchId,
+            Round = result.Round,
+            World = result.World,
+            ActivePlayerRules = activePlayerRules,
+            ActiveGrayRules = result.ActiveGrayRules,
+            TriggerLocks = result.TriggerLocks,
+            EvidenceAtInput = evidenceAtInput,
             Unlocks = unlocks,
             Seed = Seed,
             Version = Version,
@@ -309,11 +489,16 @@ public sealed class RuleEngine
     private sealed class Collector
     {
         public Dictionary<string, List<(string? Value, ProposalSource Source)>> Owners { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<(string? Value, ProposalSource Source)>> Follows { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<(string? Value, ProposalSource Source)>> Faces { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<(string? Value, ProposalSource Source)>> Reflects { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, IdentityCollectorEntry> Identities { get; } = new(StringComparer.Ordinal);
         public List<SeatEnterProposal> SeatEnters { get; } = [];
         public List<SeatLeaveProposal> SeatLeaves { get; } = [];
         public List<Proposal> Rings { get; } = [];
         public Dictionary<string, RaiseProposal> Raises { get; } = new(StringComparer.Ordinal);
+        public List<JsonObject> Anomalies { get; } = [];
+        public List<(string ObjectId, string Tag)> ProofTags { get; } = [];
     }
 
     private sealed class PlanResult
@@ -323,6 +508,8 @@ public sealed class RuleEngine
         public string? TargetKey { get; init; }
         public string? Reason { get; init; }
         public Proposal? Proposal { get; init; }
+        public List<JsonObject>? Anomalies { get; init; }
+        public List<(string ObjectId, string Tag)>? ProofTags { get; init; }
     }
 
     private sealed class ApplyResult
@@ -344,20 +531,53 @@ public sealed class RuleEngine
         public List<StepTrace> Trace { get; init; } = [];
         public List<EventLogEntry> EventLog { get; init; } = [];
         public List<string> TriggerLocks { get; init; } = [];
+        public List<string> ActiveGrayRules { get; init; } = [];
     }
 
-    private SimResult SimulateOpen(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules, List<string> unlocks, List<string> initialLocks, bool silentOpen)
+    private SimResult Simulate(
+        Snapshot baseSnap,
+        RuleDef?[] activePlayerRules,
+        List<string> activeGrayRules,
+        List<string> unlocks,
+        List<string> initialLocks,
+        string command,
+        string? manualGuestId,
+        string? manualSeatId,
+        EvidenceSlot? evidenceAtInput,
+        HashSet<string> keptRuleIds)
     {
-        if (activeGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
+        var isOpen = command is "ring" or "silentOpen";
+        var silentOpen = command == "silentOpen";
         var working = baseSnap.World.Clone();
-        var round = baseSnap.Round + 1;
-        working.RoundStats = RoundStats.Empty();
-        foreach (var id in working.Objects.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        var round = isOpen ? baseSnap.Round + 1 : baseSnap.Round;
+        // 换规则重查：冲突来源规则已变更/移除的非残留冲突在开轮重查时清除；残留冲突由状态重算。
+        if (isOpen)
         {
-            var obj = working.Objects[id];
-            if (obj.Type == "Bell" && obj.RoundRingCount is not null) obj.RoundRingCount = 0;
+            working.Conflicts = working.Conflicts.Where(c =>
+            {
+                if (c is not JsonObject co) return true;
+                if (co["type"]?.GetValue<string>() == "ResidualSeat") return true;
+                if (co["sources"] is not JsonArray sources) return true;
+                return sources.All(src => src is JsonValue v && v.TryGetValue<string>(out var rid) && keptRuleIds.Contains(rid));
+            }).ToList();
         }
-        working.FrozenSeatPositions = WorldQueries.ComputeFrozenPositions(working);
+        if (isOpen)
+        {
+            working.RoundStats = RoundStats.Empty();
+            foreach (var id in working.Objects.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            {
+                var obj = working.Objects[id];
+                if (obj.Type == "Bell" && obj.RoundRingCount is not null) obj.RoundRingCount = 0;
+            }
+            working.FrozenSeatPositions = WorldQueries.ComputeFrozenPositions(working);
+        }
+
+        var evidenceUsable = evidenceAtInput is not null
+            && evidenceAtInput.Version == Version
+            && Timeline.ContainsKey(evidenceAtInput.SourceSnapshotId)
+            && working.Objects.TryGetValue(evidenceAtInput.ObjectId, out var evCheck)
+            && evCheck.Exists;
+        var evidence = evidenceUsable ? evidenceAtInput : null;
 
         var queue = new List<EventInstance>();
         var serial = 1;
@@ -384,32 +604,57 @@ public sealed class RuleEngine
             };
         }
 
-        queue.Add(MakeEvent("RoundStarted", "system.round", "system"));
-        if (!silentOpen)
+        var needsReview = false;
+        if (isOpen)
         {
-            var bellIds = working.Objects.Keys
-                .OrderBy(k => k, StringComparer.Ordinal)
-                .Where(id => working.Objects[id].Type == "Bell" && working.Objects[id].Exists)
-                .ToList();
-            if (bellIds.Count == 0)
+            queue.Add(MakeEvent("RoundStarted", "system.round", "system"));
+            if (!silentOpen)
             {
-                throw new SimulationAbortException("CounterOverflow", "找不到可响起的钟");
+                var bellIds = working.Objects.Keys
+                    .OrderBy(k => k, StringComparer.Ordinal)
+                    .Where(id => working.Objects[id].Type == "Bell" && working.Objects[id].Exists)
+                    .ToList();
+                if (bellIds.Count == 0)
+                {
+                    throw new SimulationAbortException("CounterOverflow", "找不到可响起的钟");
+                }
+                queue.Add(MakeEvent("BellRung", "system.ringInput", "input", subjectId: bellIds[0], targetId: bellIds[0]));
             }
-            queue.Add(MakeEvent("BellRung", "system.ringInput", "input", subjectId: bellIds[0], targetId: bellIds[0]));
+            else
+            {
+                needsReview = true;
+            }
+        }
+        else if (command == "manualLeave")
+        {
+            if (manualGuestId is not null && manualSeatId is not null
+                && working.Relations.SeatedAt.TryGetValue(manualGuestId, out var seatedNow)
+                && seatedNow == manualSeatId)
+            {
+                working.Relations.SeatedAt.Remove(manualGuestId);
+                RemoveRaiseRecordsByGuest(working, manualGuestId);
+                queue.Add(MakeEvent("Leave", "system.manualLeave", "input",
+                    subjectId: manualGuestId, targetId: manualSeatId,
+                    guestId: manualGuestId, seatId: manualSeatId, legal: false));
+                needsReview = true;
+            }
         }
 
         var trace = new List<StepTrace>();
         var eventLog = new List<EventLogEntry>();
         var steps = 0;
-        var needsReview = silentOpen;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var locks = new HashSet<string>(initialLocks, StringComparer.Ordinal);
 
         var orderedRules = activePlayerRules
             .Where(r => r is not null)
             .Select(r => r!)
-            .OrderBy(r => r.Id, JsCollation.Comparer.Instance)
             .ToList();
+        foreach (var gid in activeGrayRules)
+        {
+            if (_grayRules.TryGetValue(gid, out var g)) orderedRules.Add(g);
+        }
+        orderedRules = orderedRules.OrderBy(r => r.Id, JsCollation.Comparer.Instance).ToList();
 
         while (queue.Count > 0 || needsReview)
         {
@@ -482,7 +727,7 @@ public sealed class RuleEngine
             }
 
             var view = working.Clone();
-            var ctx = new EvalContext { World = view, Evidence = null, Event = popped };
+            var ctx = new EvalContext { World = view, Evidence = evidence, Event = popped };
             var fires = new List<TraceFire>();
             var misses = new List<TraceMiss>();
             var collector = new Collector();
@@ -627,6 +872,23 @@ public sealed class RuleEngine
             }
 
             var applied = ApplyProposals(working, view, collector, MakeEvent);
+            if (evidence is not null)
+            {
+                var cupId = evidence.ObjectId;
+                if (ProofChainComplete(working, cupId))
+                {
+                    var reflectionId = WorldQueries.GetCorresponding(working, cupId, "Reflection").FirstOrDefault();
+                    var reflected = reflectionId is not null
+                        && working.Relations.Reflects.TryGetValue(reflectionId, out var refl)
+                        ? refl
+                        : null;
+                    var owner = working.Relations.Belongs.TryGetValue(cupId, out var o) ? o : null;
+                    if (reflected is not null && owner == reflected)
+                    {
+                        AddProofLedger(working, owner);
+                    }
+                }
+            }
             foreach (var fire in fires)
             {
                 if (fire.FireId is null) continue;
@@ -692,6 +954,17 @@ public sealed class RuleEngine
             steps += 1;
         }
 
+        // 证明成立后由系统启用灰色 G（在快照冻结前）
+        foreach (var gid in _grayRules.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+        {
+            var g = _grayRules[gid];
+            if (g.AutoActivateOnProof && working.ProofLedger.Count > 0 && !activeGrayRules.Contains(gid))
+            {
+                activeGrayRules.Add(gid);
+            }
+        }
+        activeGrayRules.Sort(StringComparer.Ordinal);
+
         var normalized = working.Normalize();
         var finalGoal = WorldQueries.ComputeGoal(normalized, activeGrayRules);
         var locksSorted = locks.OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -703,7 +976,7 @@ public sealed class RuleEngine
             activePlayerRules,
             activeGrayRules,
             locksSorted,
-            evidenceAtInput: null,
+            evidenceAtInput: evidenceAtInput,
             unlocks,
             finalGoal);
         return new SimResult
@@ -715,7 +988,47 @@ public sealed class RuleEngine
             Trace = trace,
             EventLog = eventLog,
             TriggerLocks = locksSorted,
+            ActiveGrayRules = activeGrayRules.ToList(),
         };
+    }
+
+    private static bool ProofChainComplete(WorldState world, string objectId)
+    {
+        return world.ProofTags.TryGetValue(objectId, out var tags) && tags.Tie && tags.Follow && tags.Reflection;
+    }
+
+    private static bool AddProofTag(WorldState world, string objectId, string tag)
+    {
+        if (!world.ProofTags.TryGetValue(objectId, out var tags))
+        {
+            tags = new ProofTags();
+            world.ProofTags[objectId] = tags;
+        }
+        switch (tag)
+        {
+            case "tie":
+                if (tags.Tie) return false;
+                tags.Tie = true;
+                return true;
+            case "follow":
+                if (tags.Follow) return false;
+                tags.Follow = true;
+                return true;
+            case "reflection":
+                if (tags.Reflection) return false;
+                tags.Reflection = true;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool AddProofLedger(WorldState world, string ownerId)
+    {
+        if (world.ProofLedger.Contains(ownerId)) return false;
+        world.ProofLedger.Add(ownerId);
+        world.ProofLedger.Sort(StringComparer.Ordinal);
+        return true;
     }
 
     private static string Fingerprint(WorldState world, List<EventInstance> queue, bool needsReview, HashSet<string> locks)
@@ -797,6 +1110,13 @@ public sealed class RuleEngine
         }
     }
 
+    private static bool ContainsNearest(EntityExpr? expr)
+    {
+        if (expr is null) return false;
+        if (expr.Kind == "nearestGuests") return true;
+        return ContainsNearest(expr.Of);
+    }
+
     private static PlanResult PlanAction(RuleDef rule, Dictionary<string, string> env, EvalContext ctx)
     {
         var view = ctx.World;
@@ -835,7 +1155,18 @@ public sealed class RuleEngine
                 },
             };
         }
-        if (act.Kind is not ("Belong" or "SeatAt" or "Raise"))
+        if (act.Kind == "Display" && act.Target is null && act.TokenValue is not null)
+        {
+            if (subject.Type != "Badge") return new PlanResult { Status = "skipped", Reason = "InvalidDisplaySubject" };
+            return new PlanResult
+            {
+                Status = "proposed",
+                TargetIds = [selfId],
+                TargetKey = $"name:{act.TokenValue}",
+                Proposal = new Proposal { Kind = "name", ObjectId = selfId, Value = act.TokenValue, Source = source },
+            };
+        }
+        if (act.Kind is not ("Belong" or "SeatAt" or "Raise" or "Follow" or "Face" or "Display"))
         {
             throw new NotSupportedException($"ACTION_NOT_COVERED:{act.Kind}");
         }
@@ -847,7 +1178,33 @@ public sealed class RuleEngine
         if (targetExpr is null) return new PlanResult { Status = "skipped", Reason = "TargetMissing" };
         var resolved = ExprEvaluator.ResolveEntities(targetExpr, env, ctx);
         if (resolved.Count == 0) return new PlanResult { Status = "skipped", Reason = "TargetMissing" };
-        if (resolved.Count > 1) throw new NotSupportedException("AMBIGUOUS_TARGET_NOT_COVERED");
+        if (resolved.Count > 1)
+        {
+            var proofTags = new List<(string ObjectId, string Tag)>();
+            if (ContainsNearest(targetExpr)) proofTags.Add((selfId, "tie"));
+            var anomaly = new JsonObject
+            {
+                ["key"] = $"ambiguous:{rule.Id}:{selfId}:{string.Join(",", resolved)}",
+                ["type"] = "TargetAmbiguous",
+                ["message"] = "无法唯一指认：目标并列，不按 ID 偷选",
+                ["subjectId"] = selfId,
+                ["blocking"] = false,
+                ["details"] = new JsonObject
+                {
+                    ["ruleId"] = rule.Id,
+                    ["action"] = act.Kind,
+                    ["candidates"] = new JsonArray(resolved.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                },
+            };
+            return new PlanResult
+            {
+                Status = "ambiguous",
+                TargetIds = resolved,
+                TargetKey = $"ambiguous:{string.Join(",", resolved)}",
+                Anomalies = [anomaly],
+                ProofTags = proofTags,
+            };
+        }
         var targetId = resolved[0];
         var targetObj = view.Objects[targetId];
 
@@ -942,6 +1299,59 @@ public sealed class RuleEngine
             };
         }
 
+        if (act.Kind == "Follow")
+        {
+            if (polarity == "remove")
+            {
+                var currentFollow = view.Relations.Follows.TryGetValue(selfId, out var cf) ? cf : null;
+                if (currentFollow != targetId) return new PlanResult { Status = "skipped", Reason = "NotCurrentFollowTarget", TargetIds = resolved };
+                return new PlanResult
+                {
+                    Status = "proposed",
+                    TargetIds = resolved,
+                    TargetKey = targetId,
+                    Proposal = new Proposal { Kind = "follow", ObjectId = selfId, Value = null, Source = source },
+                };
+            }
+            if (targetObj.Type == "Banquet") return new PlanResult { Status = "skipped", Reason = "TargetProtected", TargetIds = resolved };
+            return new PlanResult
+            {
+                Status = "proposed",
+                TargetIds = resolved,
+                TargetKey = targetId,
+                Proposal = new Proposal { Kind = "follow", ObjectId = selfId, Value = targetId, Source = source },
+            };
+        }
+
+        if (act.Kind == "Face")
+        {
+            if (targetObj.Type == "Banquet") return new PlanResult { Status = "skipped", Reason = "TargetProtected", TargetIds = resolved };
+            if (subject.Type is not ("Cup" or "Seat" or "Reflection") && !subject.Identities.Contains("Guest"))
+            {
+                return new PlanResult { Status = "skipped", Reason = "InvalidFaceSubject", TargetIds = resolved };
+            }
+            return new PlanResult
+            {
+                Status = "proposed",
+                TargetIds = resolved,
+                TargetKey = targetId,
+                Proposal = new Proposal { Kind = "face", ObjectId = selfId, Value = polarity == "remove" ? null : targetId, Source = source },
+            };
+        }
+
+        if (act.Kind == "Display")
+        {
+            if (subject.Type != "Reflection") return new PlanResult { Status = "skipped", Reason = "InvalidDisplaySubject", TargetIds = resolved };
+            if (targetObj.Type == "Banquet") return new PlanResult { Status = "skipped", Reason = "TargetProtected", TargetIds = resolved };
+            return new PlanResult
+            {
+                Status = "proposed",
+                TargetIds = resolved,
+                TargetKey = targetId,
+                Proposal = new Proposal { Kind = "reflects", ObjectId = selfId, Value = targetId, Source = source },
+            };
+        }
+
         // Raise
         if (targetObj.Type != "Cup")
         {
@@ -977,7 +1387,12 @@ public sealed class RuleEngine
     private static void CollectPlan(Collector collector, PlanResult plan)
     {
         var p = plan.Proposal;
-        if (p is null) return;
+        if (p is null)
+        {
+            if (plan.Anomalies is not null) collector.Anomalies.AddRange(plan.Anomalies);
+            if (plan.ProofTags is not null) collector.ProofTags.AddRange(plan.ProofTags);
+            return;
+        }
         switch (p.Kind)
         {
             case "owner":
@@ -987,6 +1402,30 @@ public sealed class RuleEngine
                     collector.Owners[p.ObjectId!] = list;
                 }
                 list.Add((p.Value, p.Source));
+                break;
+            case "follow":
+                if (!collector.Follows.TryGetValue(p.ObjectId!, out var followList))
+                {
+                    followList = [];
+                    collector.Follows[p.ObjectId!] = followList;
+                }
+                followList.Add((p.Value, p.Source));
+                break;
+            case "face":
+                if (!collector.Faces.TryGetValue(p.ObjectId!, out var faceList))
+                {
+                    faceList = [];
+                    collector.Faces[p.ObjectId!] = faceList;
+                }
+                faceList.Add((p.Value, p.Source));
+                break;
+            case "reflects":
+                if (!collector.Reflects.TryGetValue(p.ObjectId!, out var reflectsList))
+                {
+                    reflectsList = [];
+                    collector.Reflects[p.ObjectId!] = reflectsList;
+                }
+                reflectsList.Add((p.Value, p.Source));
                 break;
             case "identityAdd":
             case "identityRemove":
@@ -1030,6 +1469,8 @@ public sealed class RuleEngine
             default:
                 throw new NotSupportedException($"PROPOSAL_KIND_NOT_COVERED:{p.Kind}");
         }
+        if (plan.Anomalies is not null) collector.Anomalies.AddRange(plan.Anomalies);
+        if (plan.ProofTags is not null) collector.ProofTags.AddRange(plan.ProofTags);
     }
 
     private static List<string> FireIdsOf(IEnumerable<ProposalSource> sources)
@@ -1121,50 +1562,95 @@ public sealed class RuleEngine
             }
         }
 
-        // 2) 单值属性（Owner）：同值合并；异值互斥保留旧值；灰色优先未覆盖。
-        foreach (var objectId in collector.Owners.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+        // 1) 动作目标并列产生的异常与证明标签（tie）
+        foreach (var anomaly in collector.Anomalies)
         {
-            var proposals = collector.Owners[objectId];
-            var oldValue = view.Relations.Belongs.TryGetValue(objectId, out var ov) ? ov : null;
-            var key = $"owner:{objectId}";
-            var groups = proposals
-                .GroupBy(p => ValueKey(p.Value), StringComparer.Ordinal)
-                .Select(g => new
-                {
-                    Value = g.First().Value,
-                    Key = g.Key,
-                    Raw = g.Select(x => x.Source).ToList(),
-                    Sources = ExprEvaluator.SortedUnique(g.Select(x => x.Source.RuleId)),
-                })
-                .OrderBy(g => g.Key, JsCollation.Comparer.Instance)
-                .ToList();
-            if (groups.Count == 1)
+            AddAnomaly(working, (JsonObject)anomaly.DeepClone());
+        }
+        foreach (var (tagObjectId, tag) in collector.ProofTags)
+        {
+            AddProofTag(working, tagObjectId, tag);
+        }
+
+        // 2) 单值属性：Owner / Follow / Face / Reflects（灰色优先 > 同值合并 > 异值互斥）
+        void ApplySingleProperty(
+            Dictionary<string, List<(string? Value, ProposalSource Source)>> map,
+            string propertyPrefix,
+            string conflictType,
+            string propertyName,
+            Func<string, string?> readCurrent,
+            Func<string, string?> readViewOld,
+            Action<string, string?> writeCurrent,
+            Action<string, string?> onAcceptedChange)
+        {
+            foreach (var objectId in map.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
             {
-                RemoveConflict(working, key);
-                AcceptSources(groups[0].Raw);
-                var value = groups[0].Value;
-                var current = working.Relations.Belongs.TryGetValue(objectId, out var cv) ? cv : null;
-                if (current != value)
-                {
-                    if (value is null) working.Relations.Belongs.Remove(objectId);
-                    else working.Relations.Belongs[objectId] = value;
-                    if (RemoveRaiseRecordsByCup(working, objectId)) result.Diff.Add($"clearRaiseRecords:cup:{objectId}");
-                    if (value is not null && value == objectId)
+                var proposals = map[objectId];
+                var oldValue = readViewOld(objectId);
+                var key = $"{propertyPrefix}:{objectId}";
+                var groups = proposals
+                    .GroupBy(p => ValueKey(p.Value), StringComparer.Ordinal)
+                    .Select(g => new
                     {
-                        AddAnomaly(working, new JsonObject
-                        {
-                            ["key"] = $"self.owner:{objectId}",
-                            ["type"] = "SelfReference",
-                            ["message"] = "自己属于自己：自指关系合法，仅提示越界",
-                            ["objectId"] = objectId,
-                            ["blocking"] = false,
-                            ["details"] = new JsonObject { ["objectId"] = objectId, ["ownerId"] = value },
-                        });
+                        Value = g.First().Value,
+                        Key = g.Key,
+                        Raw = g.Select(x => x.Source).ToList(),
+                        Sources = ExprEvaluator.SortedUnique(g.Select(x => x.Source.RuleId)),
+                        Gray = g.Any(x => x.Source.Gray),
+                    })
+                    .OrderBy(g => g.Key, JsCollation.Comparer.Instance)
+                    .ToList();
+                if (groups.Count == 1)
+                {
+                    RemoveConflict(working, key);
+                    AcceptSources(groups[0].Raw);
+                    var value = groups[0].Value;
+                    var current = readCurrent(objectId);
+                    if (current != value)
+                    {
+                        writeCurrent(objectId, value);
+                        onAcceptedChange(objectId, value);
                     }
+                    continue;
                 }
-            }
-            else
-            {
+                var grayGroups = groups.Where(g => g.Gray).ToList();
+                if (grayGroups.Count == 1)
+                {
+                    var winner = grayGroups[0];
+                    var rejected = ExprEvaluator.SortedUnique(
+                        groups.Where(g => g.Value != winner.Value).SelectMany(g => g.Sources));
+                    RemoveConflict(working, key);
+                    var anomaly = new JsonObject
+                    {
+                        ["key"] = $"gray.override:{propertyPrefix}:{objectId}",
+                        ["type"] = "GrayOverride",
+                        ["message"] = "灰色规则优先于普通提案，保留被拒来源并生成越界",
+                        ["objectId"] = objectId,
+                        ["blocking"] = false,
+                        ["details"] = new JsonObject
+                        {
+                            ["property"] = propertyName,
+                            ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                            ["winner"] = winner.Value is null ? null : JsonValue.Create(winner.Value),
+                            ["winnerSources"] = new JsonArray(winner.Sources.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                            ["rejectedSources"] = new JsonArray(rejected.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                        },
+                    };
+                    AddAnomaly(working, anomaly);
+                    var losingRaw = groups.Where(g => g != winner).SelectMany(g => g.Raw).ToList();
+                    AcceptSources(winner.Raw);
+                    RejectSources(losingRaw, "灰色优先：被灰色规则覆盖");
+                    foreach (var src in losingRaw)
+                    {
+                        if (src.LockKey is not null) result.AcceptedLockKeys.Add(src.LockKey);
+                    }
+                    if (readCurrent(objectId) != winner.Value)
+                    {
+                        writeCurrent(objectId, winner.Value);
+                        onAcceptedChange(objectId, winner.Value);
+                    }
+                    continue;
+                }
                 var valuesArr = new JsonArray();
                 foreach (var g in groups)
                 {
@@ -1172,16 +1658,16 @@ public sealed class RuleEngine
                     {
                         ["value"] = g.Value is null ? null : JsonValue.Create(g.Value),
                         ["sources"] = new JsonArray(g.Sources.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
-                        ["gray"] = false,
+                        ["gray"] = g.Gray,
                     });
                 }
                 var sourcesAll = ExprEvaluator.SortedUnique(groups.SelectMany(g => g.Sources));
-                var message = "同轮互斥：Owner 收到不同值，保留旧值作为稳定锚点";
+                var message = $"同轮互斥：{propertyName} 收到不同值，保留旧值作为稳定锚点";
                 UpsertConflict(working, new JsonObject
                 {
                     ["key"] = key,
-                    ["type"] = "Owner",
-                    ["property"] = "Owner",
+                    ["type"] = conflictType,
+                    ["property"] = propertyName,
                     ["objectId"] = objectId,
                     ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
                     ["values"] = valuesArr.DeepClone(),
@@ -1191,21 +1677,88 @@ public sealed class RuleEngine
                 var valueKey = string.Join("|", groups.Select(g => g.Key));
                 AddAnomaly(working, new JsonObject
                 {
-                    ["key"] = $"mutual.exclusion:owner:{objectId}:{valueKey}",
+                    ["key"] = $"mutual.exclusion:{propertyPrefix}:{objectId}:{valueKey}",
                     ["type"] = "MutualExclusion",
                     ["message"] = message,
                     ["objectId"] = objectId,
                     ["blocking"] = true,
                     ["details"] = new JsonObject
                     {
-                        ["property"] = "Owner",
+                        ["property"] = propertyName,
                         ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
                         ["values"] = valuesArr.DeepClone(),
                     },
                 });
-                RejectSources(groups.SelectMany(g => g.Raw), "同轮互斥：Owner 保留旧值");
+                RejectSources(groups.SelectMany(g => g.Raw), $"同轮互斥：{propertyName} 保留旧值");
             }
         }
+
+        ApplySingleProperty(
+            collector.Owners, "owner", "Owner", "Owner",
+            id => working.Relations.Belongs.TryGetValue(id, out var v) ? v : null,
+            id => view.Relations.Belongs.TryGetValue(id, out var v) ? v : null,
+            (id, value) =>
+            {
+                if (value is null) working.Relations.Belongs.Remove(id);
+                else working.Relations.Belongs[id] = value;
+            },
+            (id, value) =>
+            {
+                if (RemoveRaiseRecordsByCup(working, id)) result.Diff.Add($"clearRaiseRecords:cup:{id}");
+                if (value is not null && value == id)
+                {
+                    AddAnomaly(working, new JsonObject
+                    {
+                        ["key"] = $"self.owner:{id}",
+                        ["type"] = "SelfReference",
+                        ["message"] = "自己属于自己：自指关系合法，仅提示越界",
+                        ["objectId"] = id,
+                        ["blocking"] = false,
+                        ["details"] = new JsonObject { ["objectId"] = id, ["ownerId"] = value },
+                    });
+                }
+            });
+
+        ApplySingleProperty(
+            collector.Follows, "follow", "Follow", "FollowTarget",
+            id => working.Relations.Follows.TryGetValue(id, out var v) ? v : null,
+            id => view.Relations.Follows.TryGetValue(id, out var v) ? v : null,
+            (id, value) =>
+            {
+                if (value is null) working.Relations.Follows.Remove(id);
+                else working.Relations.Follows[id] = value;
+            },
+            (id, value) =>
+            {
+                if (value is not null) AddProofTag(working, id, "follow");
+            });
+
+        ApplySingleProperty(
+            collector.Faces, "face", "Facing", "Facing",
+            id => working.Relations.Facing.TryGetValue(id, out var v) ? v : null,
+            id => view.Relations.Facing.TryGetValue(id, out var v) ? v : null,
+            (id, value) =>
+            {
+                if (value is null) working.Relations.Facing.Remove(id);
+                else working.Relations.Facing[id] = value;
+            },
+            (_, _) => { });
+
+        ApplySingleProperty(
+            collector.Reflects, "reflects", "Reflects", "DisplaySource",
+            id => working.Relations.Reflects.TryGetValue(id, out var v) ? v : null,
+            id => view.Relations.Reflects.TryGetValue(id, out var v) ? v : null,
+            (id, value) =>
+            {
+                if (value is null) return;
+                working.Relations.Reflects[id] = value;
+            },
+            (id, value) =>
+            {
+                if (value is null) return;
+                var cupId = WorldQueries.GetCorresponding(working, id, "Cup").FirstOrDefault();
+                if (cupId is not null) AddProofTag(working, cupId, "reflection");
+            });
 
         // 3) IdentitySet：集合可合并；同轮同一身份增删互斥。
         foreach (var entry in collector.Identities.Values
@@ -1242,6 +1795,43 @@ public sealed class RuleEngine
             }
             if (entry.Adds.Count > 0 && entry.Removes.Count > 0)
             {
+                var grayAdd = entry.Adds.Any(s => s.Gray);
+                var grayRemove = entry.Removes.Any(s => s.Gray);
+                if (grayAdd != grayRemove)
+                {
+                    RemoveConflict(working, key);
+                    var winnerAdd = grayAdd;
+                    var winnerSources = ExprEvaluator.SortedUnique((winnerAdd ? entry.Adds : entry.Removes).Select(s => s.RuleId));
+                    var rejected = ExprEvaluator.SortedUnique((winnerAdd ? entry.Removes : entry.Adds).Select(s => s.RuleId));
+                    AddAnomaly(working, new JsonObject
+                    {
+                        ["key"] = $"gray.override:identity:{entry.ObjectId}:{entry.Identity}",
+                        ["type"] = "GrayOverride",
+                        ["message"] = "灰色提案优先于普通提案，保留被拒来源并生成越界",
+                        ["objectId"] = entry.ObjectId,
+                        ["blocking"] = false,
+                        ["details"] = new JsonObject
+                        {
+                            ["property"] = "Identity",
+                            ["identity"] = entry.Identity,
+                            ["oldValue"] = oldValue,
+                            ["winner"] = winnerAdd ? "add" : "remove",
+                            ["winnerSources"] = new JsonArray(winnerSources.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                            ["rejectedSources"] = new JsonArray(rejected.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                        },
+                    });
+                    var winnerRaw = winnerAdd ? entry.Adds : entry.Removes;
+                    var loserRaw = winnerAdd ? entry.Removes : entry.Adds;
+                    AcceptSources(winnerRaw);
+                    RejectSources(loserRaw, "灰色优先：被灰色规则覆盖");
+                    foreach (var src in loserRaw)
+                    {
+                        if (src.LockKey is not null) result.AcceptedLockKeys.Add(src.LockKey);
+                    }
+                    if (winnerAdd) ApplyAdd();
+                    else ApplyRemove();
+                    continue;
+                }
                 var valuesArr = new JsonArray
                 {
                     new JsonObject

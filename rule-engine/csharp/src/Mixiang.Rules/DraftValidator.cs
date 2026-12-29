@@ -153,21 +153,18 @@ public static class DraftValidator
                 if (rule is JsonObject ro)
                 {
                     var rid = StringValue(ro["id"]);
-                    if (!string.IsNullOrEmpty(rid) && issues[i].RuleId is null)
+                    if (rid is not null && issues[i].RuleId is null)
                     {
                         issues[i] = new ValidationIssue { Code = issues[i].Code, Message = issues[i].Message, RuleId = rid, Path = issues[i].Path };
                     }
                 }
             }
-            if (rule is JsonObject ruleObj)
+            if (rule is JsonObject ruleObj && IsStringNode(ruleObj.TryGetPropertyValue("id", out var idNode) ? idNode : null))
             {
-                var rid = StringValue(ruleObj["id"]);
-                if (!string.IsNullOrEmpty(rid))
+                var rid = StringValue(ruleObj["id"])!;
+                if (!seen.Add(rid))
                 {
-                    if (!seen.Add(rid))
-                    {
-                        issues.Add(Issue("DUPLICATE_RULE_ID", $"规则 ID 重复：{rid}", $"rules[{index}]", rid));
-                    }
+                    issues.Add(Issue("DUPLICATE_RULE_ID", $"规则 ID 重复：{rid}", $"rules[{index}]", rid));
                 }
             }
         }
@@ -399,7 +396,7 @@ public static class DraftValidator
         switch (actKind)
         {
             case "Ring":
-                if (!SelectorGuaranteesType(subject!, "Bell", world))
+                if (!SelectorGuaranteesType(subject, "Bell", world))
                 {
                     Add("ACTION_SUBJECT_MISMATCH", "只有钟能执行响起", "action");
                 }
@@ -529,9 +526,10 @@ public static class DraftValidator
         return null;
     }
 
-    private static bool SelectorGuaranteesType(JsonObject subject, string type, WorldState world)
+    private static bool SelectorGuaranteesType(JsonObject? subject, string type, WorldState world)
     {
-        var kind = StringValue(subject["kind"]);
+        if (subject is null) return false;
+        var kind = StringValue(subject.TryGetPropertyValue("kind", out var kindNode) ? kindNode : null);
         if (kind == "id")
         {
             var id = StringValue(subject.TryGetPropertyValue("id", out var idn) ? idn : null);
