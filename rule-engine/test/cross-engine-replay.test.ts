@@ -393,3 +393,269 @@ test('校验器只读拒绝被改版本夹具；只读文件也能跑通', () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('独立规格结构校验：空集、缺案例、截断/删末步、重复替换与操作标识篡改均失败', () => {
+  const original = readFixture();
+  const runCliOn = (fixture: unknown) => {
+    const dir = mkdtempSync(join(tmpdir(), 'mixiang-replay-struct-'));
+    const path = join(dir, 'fixture.json');
+    writeFileSync(path, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
+    try {
+      return runNode('replay/verify.ts', ['--file', path]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  // cases=[]：不能空集通过，必须报出所有必测案例缺失。
+  const empty = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  empty.cases = [];
+  const emptyResult = verifyFixtureObject(empty);
+  assert.equal(emptyResult.ok, false);
+  const emptyText = emptyResult.diffs.map((d) => `${d.path} ${d.message}`).join('\n');
+  for (const id of [
+    'bell-5of6', 'combo-a-6of6', 'combo-c-three-rings',
+    'combo-c-silent-controls', 'backtrack-recovery', 'danger-and-safe-ending',
+  ]) {
+    assert.ok(emptyText.includes(id), `应报告缺少必测案例 ${id}`);
+  }
+  assert.equal(runCliOn(empty).status, 1);
+
+  // 删整案 combo-a-6of6。
+  const missingComboA = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  missingComboA.cases = missingComboA.cases.filter((c) => c.id !== 'combo-a-6of6');
+  const missingComboAResult = verifyFixtureObject(missingComboA);
+  assert.equal(missingComboAResult.ok, false);
+  assert.ok(
+    missingComboAResult.diffs.some((d) => d.kind === 'missing' && d.expected === 'combo-a-6of6'),
+    missingComboAResult.diffs.map((d) => `${d.path} ${d.message}`).join('\n'),
+  );
+  assert.equal(runCliOn(missingComboA).status, 1);
+
+  // 删 combo-a-6of6 末步。
+  const cutComboA = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  const comboAIdx = cutComboA.cases.findIndex((c) => c.id === 'combo-a-6of6');
+  cutComboA.cases[comboAIdx].steps.pop();
+  const cutComboAResult = verifyFixtureObject(cutComboA);
+  assert.equal(cutComboAResult.ok, false);
+  assert.ok(cutComboAResult.diffs.some((d) => d.path === `$.cases[${comboAIdx}].steps`));
+  assert.ok(cutComboAResult.diffs.some((d) => d.path === `$.cases[${comboAIdx}].steps[1]` && d.kind === 'missing'));
+  assert.equal(runCliOn(cutComboA).status, 1);
+
+  // 删 danger-and-safe-ending 末步（不能只保留前 9 步仍通过）。
+  const cutDanger = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  const dangerIdx = cutDanger.cases.findIndex((c) => c.id === 'danger-and-safe-ending');
+  cutDanger.cases[dangerIdx].steps.pop();
+  const cutDangerResult = verifyFixtureObject(cutDanger);
+  assert.equal(cutDangerResult.ok, false);
+  assert.ok(
+    cutDangerResult.diffs.some((d) => d.path === `$.cases[${dangerIdx}].steps` && d.expected === 10 && d.actual === 9),
+    cutDangerResult.diffs.map((d) => `${d.path} ${d.kind} ${d.message}`).join('\n'),
+  );
+  assert.ok(
+    cutDangerResult.diffs.some((d) => d.path === `$.cases[${dangerIdx}].steps[9]` && d.kind === 'missing'),
+    cutDangerResult.diffs.map((d) => `${d.path} ${d.kind} ${d.message}`).join('\n'),
+  );
+  assert.equal(runCliOn(cutDanger).status, 1);
+
+  // 删整案 combo-c-silent-controls（静默对照不可缺）。
+  const missingSilent = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  missingSilent.cases = missingSilent.cases.filter((c) => c.id !== 'combo-c-silent-controls');
+  const missingSilentResult = verifyFixtureObject(missingSilent);
+  assert.equal(missingSilentResult.ok, false);
+  assert.ok(
+    missingSilentResult.diffs.some((d) => d.kind === 'missing' && d.expected === 'combo-c-silent-controls'),
+    missingSilentResult.diffs.map((d) => `${d.path} ${d.message}`).join('\n'),
+  );
+  assert.equal(runCliOn(missingSilent).status, 1);
+
+  // 重复案例/重复替换：把末案 id 改成前面的 combo-a-6of6。
+  const duplicate = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  duplicate.cases[duplicate.cases.length - 1].id = 'combo-a-6of6';
+  const duplicateResult = verifyFixtureObject(duplicate);
+  assert.equal(duplicateResult.ok, false);
+  const duplicateText = duplicateResult.diffs.map((d) => `${d.path} ${d.message}`).join('\n');
+  assert.match(duplicateText, /案例 id 重复/);
+  assert.ok(duplicateResult.diffs.some((d) => d.kind === 'missing' && d.expected === 'danger-and-safe-ending'));
+  assert.equal(runCliOn(duplicate).status, 1);
+
+  // 替换操作标识（把 combo-c 静默第一步回溯目标改错），独立规格必须拒绝。
+  const replacedOp = JSON.parse(JSON.stringify(original)) as ReplayFixture;
+  const silentIdx = replacedOp.cases.findIndex((c) => c.id === 'combo-c-silent-controls');
+  const backtrackStep = replacedOp.cases[silentIdx].steps[1].operation;
+  assert.equal(backtrackStep.op, 'backtrack');
+  if (backtrackStep.op === 'backtrack') backtrackStep.toSnapshot = 'snap.0002';
+  const replacedResult = verifyFixtureObject(replacedOp);
+  assert.equal(replacedResult.ok, false);
+  assert.ok(
+    replacedResult.diffs.some(
+      (d) => d.path === `$.cases[${silentIdx}].steps[1].operation` && d.kind === 'value',
+    ),
+    replacedResult.diffs.map((d) => `${d.path} ${d.kind} ${d.message}`).join('\n'),
+  );
+  assert.equal(runCliOn(replacedOp).status, 1);
+});
+
+test('独立配置校验：放宽容差+改位姿必须失败，且容差上限与配置逐项篡改均失败', () => {
+  const original = readFixture();
+  const clone = () => JSON.parse(JSON.stringify(original)) as ReplayFixture;
+
+  // 同时把容差放宽到 0.01 并改位姿 +0.005：不能因被测容差放宽而通过，配置与位姿都应报出。
+  const loose = clone();
+  loose.tolerances.cupPosePosition = 0.01;
+  const bellIdx = loose.cases.findIndex((c) => c.id === 'bell-5of6');
+  loose.cases[bellIdx].steps[0].expect.cupPoses['cup.06'].basePosition[1] += 0.005;
+  const looseResult = verifyFixtureObject(loose);
+  assert.equal(looseResult.ok, false);
+  const loosePaths = looseResult.diffs.map((d) => d.path);
+  assert.ok(loosePaths.includes('$.tolerances.cupPosePosition'), loosePaths.join('\n'));
+  assert.ok(
+    loosePaths.includes(`$.cases[${bellIdx}].steps[0].expect.cupPoses.cup.06.basePosition[1]`),
+    loosePaths.join('\n'),
+  );
+  const tolDiff = looseResult.diffs.find((d) => d.path === '$.tolerances.cupPosePosition')!;
+  assert.match(tolDiff.message, /独立可信上限/);
+
+  const dir = mkdtempSync(join(tmpdir(), 'mixiang-replay-config-'));
+  try {
+    const loosePath = join(dir, 'loose.json');
+    writeFileSync(loosePath, `${JSON.stringify(loose, null, 2)}\n`, 'utf8');
+    const cli = runNode('replay/verify.ts', ['--file', loosePath]);
+    assert.equal(cli.status, 1);
+    assert.ok(cli.stdout.includes('$.tolerances.cupPosePosition'));
+    assert.ok(cli.stdout.includes(`$.cases[${bellIdx}].steps[0].expect.cupPoses.cup.06.basePosition[1]`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // 逐项改关键配置：每一项都必须失败并定位到配置路径。
+  const configMutations: Array<{ name: string; mutate: (f: ReplayFixture) => void; path: string }> = [
+    { name: 'poseConstants.raiseLift', mutate: (f) => { f.poseConstants.raiseLift = 0.4; }, path: '$.poseConstants.raiseLift' },
+    { name: 'poseConstants.anomalyLift', mutate: (f) => { f.poseConstants.anomalyLift = 0.33; }, path: '$.poseConstants.anomalyLift' },
+    { name: 'poseConstants.anomalyBob', mutate: (f) => { f.poseConstants.anomalyBob = 0.06; }, path: '$.poseConstants.anomalyBob' },
+    { name: 'poseConstants.anomalySwayX', mutate: (f) => { f.poseConstants.anomalySwayX = 0.04; }, path: '$.poseConstants.anomalySwayX' },
+    { name: 'poseConstants.anomalySwayZ', mutate: (f) => { f.poseConstants.anomalySwayZ = 0.03; }, path: '$.poseConstants.anomalySwayZ' },
+    { name: 'poseConstants.cup06RestY', mutate: (f) => { f.poseConstants.cup06RestY = 1.61; }, path: '$.poseConstants.cup06RestY' },
+    { name: 'eventPriority.BellRung', mutate: (f) => { (f.engineConfig.eventPriority as Record<string, number>).BellRung = 9; }, path: '$.engineConfig.eventPriority.BellRung' },
+    { name: 'eventPriority.Leave', mutate: (f) => { (f.engineConfig.eventPriority as Record<string, number>).Leave = 9; }, path: '$.engineConfig.eventPriority.Leave' },
+    { name: 'vocabulary.actions[0]', mutate: (f) => { (f.engineConfig.vocabulary.actions as unknown as string[])[0] = 'Explode'; }, path: '$.engineConfig.vocabulary.actions[0]' },
+    { name: 'vocabulary.events', mutate: (f) => { (f.engineConfig.vocabulary.events as unknown as string[]).push('ExtraEvent'); }, path: '$.engineConfig.vocabulary.events[6]' },
+    { name: 'vocabulary.identities', mutate: (f) => { (f.engineConfig.vocabulary.identities as unknown as string[])[0] = 'Visitor'; }, path: '$.engineConfig.vocabulary.identities[0]' },
+    { name: 'limits.maxSteps', mutate: (f) => { f.engineConfig.limits.maxSteps = 65; }, path: '$.engineConfig.limits.maxSteps' },
+    { name: 'limits.maxBindingsPerRule', mutate: (f) => { f.engineConfig.limits.maxBindingsPerRule = 33; }, path: '$.engineConfig.limits.maxBindingsPerRule' },
+    { name: 'limits.maxQueue', mutate: (f) => { f.engineConfig.limits.maxQueue = 129; }, path: '$.engineConfig.limits.maxQueue' },
+    { name: 'engineConfig.version', mutate: (f) => { f.engineConfig.version = 2; }, path: '$.engineConfig.version' },
+    { name: 'engineConfig.seed', mutate: (f) => { (f.engineConfig as { seed: number }).seed = 1; }, path: '$.engineConfig.seed' },
+    { name: 'grayRules.gray.G.label', mutate: (f) => { (f.engineConfig.grayRules['gray.G'] as { label?: string }).label = 'tampered'; }, path: '$.engineConfig.grayRules.gray.G.label' },
+    { name: 'tolerances.cupPosePosition', mutate: (f) => { f.tolerances.cupPosePosition = 0.01; }, path: '$.tolerances.cupPosePosition' },
+    { name: 'tolerances.cupPoseQuaternion', mutate: (f) => { f.tolerances.cupPoseQuaternion = 0.01; }, path: '$.tolerances.cupPoseQuaternion' },
+    { name: 'tolerances.negative', mutate: (f) => { f.tolerances.cupPosePosition = -0.001; }, path: '$.tolerances.cupPosePosition' },
+    { name: 'tolerances.nonfinite', mutate: (f) => { f.tolerances.cupPosePosition = Number.POSITIVE_INFINITY; }, path: '$.tolerances.cupPosePosition' },
+    { name: 'tolerances.string', mutate: (f) => { (f.tolerances as unknown as Record<string, unknown>).cupPosePosition = '0.01'; }, path: '$.tolerances.cupPosePosition' },
+  ];
+  for (const item of configMutations) {
+    const tampered = clone();
+    item.mutate(tampered);
+    const result = verifyFixtureObject(tampered);
+    assert.equal(result.ok, false, `${item.name} 篡改必须失败`);
+    assert.ok(
+      result.diffs.some((d) => d.path === item.path),
+      `${item.name} 应定位到 ${item.path}，实际：\n${result.diffs.map((d) => `${d.path} ${d.message}`).join('\n')}`,
+    );
+  }
+
+  // CLI 对被改坏的关键配置同样非零退出（抽查 limits 与 eventPriority）。
+  for (const item of configMutations.filter((x) => x.name === 'limits.maxSteps' || x.name === 'eventPriority.BellRung')) {
+    const tampered = clone();
+    item.mutate(tampered);
+    const dir2 = mkdtempSync(join(tmpdir(), 'mixiang-replay-cfg-cli-'));
+    try {
+      const p = join(dir2, 'config.json');
+      writeFileSync(p, `${JSON.stringify(tampered, null, 2)}\n`, 'utf8');
+      const cli = runNode('replay/verify.ts', ['--file', p]);
+      assert.equal(cli.status, 1, `${item.name} CLI 应失败`);
+      assert.ok(cli.stdout.includes(item.path));
+    } finally {
+      rmSync(dir2, { recursive: true, force: true });
+    }
+  }
+});
+
+test('容差边界正反例：上限内允许、超限/负数/非有限拒绝，非位姿字段仍精确', () => {
+  const fixture = readFixture();
+  const bellIdx = fixture.cases.findIndex((c) => c.id === 'bell-5of6');
+  const clone = () => JSON.parse(JSON.stringify(fixture)) as ReplayFixture;
+
+  // 容差边界（直接比较器）：差值恰为 1e-6 允许，超过 1e-6 拒绝；容差 0 只接受完全相等。
+  const tolerances = { cupPosePosition: 1e-6, cupPoseQuaternion: 1e-6 };
+  const toleranceFor = (path: string) => cupPoseToleranceFor(tolerances, path);
+  assert.equal(
+    compareValues(0, 1e-6, { path: '$.cupPoses.cup.06.basePosition[0]', toleranceFor }).diffs.length,
+    0,
+    '差值等于容差上限应通过',
+  );
+  assert.equal(
+    compareValues(0, 1.000001e-6, { path: '$.cupPoses.cup.06.basePosition[0]', toleranceFor }).diffs.length,
+    1,
+    '差值超过容差上限应失败',
+  );
+  assert.equal(
+    compareValues(0, 0, { path: '$.cupPoses.cup.06.baseQuaternion[0]', toleranceFor }).diffs.length,
+    0,
+  );
+  assert.equal(
+    compareValues(0, 1e-300, { path: '$.cupPoses.cup.06.baseQuaternion[0]', toleranceFor: () => 0 }).diffs.length,
+    1,
+    '非位姿路径容差为 0 时微小差异也必须失败',
+  );
+
+  // 夹具声明更紧容差 5e-7 时，4e-7 位姿改动通过，6e-7 拒绝。
+  const tighter = clone();
+  tighter.tolerances.cupPosePosition = 5e-7;
+  tighter.cases[bellIdx].steps[0].expect.cupPoses['cup.06'].basePosition[1] += 4e-7;
+  assert.equal(verifyFixtureObject(tighter).ok, true);
+  const tighterBeyond = clone();
+  tighterBeyond.tolerances.cupPosePosition = 5e-7;
+  tighterBeyond.cases[bellIdx].steps[0].expect.cupPoses['cup.06'].basePosition[1] += 6e-7;
+  const tighterBeyondResult = verifyFixtureObject(tighterBeyond);
+  assert.equal(tighterBeyondResult.ok, false);
+  assert.ok(
+    tighterBeyondResult.diffs.some(
+      (d) => d.path === `$.cases[${bellIdx}].steps[0].expect.cupPoses.cup.06.basePosition[1]`,
+    ),
+  );
+
+  // 合法上限 1e-6 内的 +5e-7 与超上限 +2e-6 正反例（既有回归的边界补充）。
+  const within = clone();
+  within.cases[bellIdx].steps[0].expect.cupPoses['cup.06'].basePosition[1] += 5e-7;
+  assert.equal(verifyFixtureObject(within).ok, true);
+  const beyond = clone();
+  beyond.cases[bellIdx].steps[0].expect.cupPoses['cup.06'].basePosition[1] += 2e-6;
+  const beyondResult = verifyFixtureObject(beyond);
+  assert.equal(beyondResult.ok, false);
+  assert.deepEqual(
+    beyondResult.diffs.map((d) => d.path),
+    [`$.cases[${bellIdx}].steps[0].expect.cupPoses.cup.06.basePosition[1]`],
+  );
+
+  // 容差缺失/非对象/多余字段也必须拒绝。
+  for (const bad of [
+    { key: 'missing', mutate: (f: ReplayFixture) => { delete (f as unknown as Record<string, unknown>).tolerances; } },
+    {
+      key: 'one key missing',
+      mutate: (f: ReplayFixture) => { delete (f.tolerances as unknown as Record<string, unknown>).cupPoseQuaternion; },
+    },
+    {
+      key: 'array',
+      mutate: (f: ReplayFixture) => { (f as unknown as Record<string, unknown>).tolerances = []; },
+    },
+    {
+      key: 'extra tolerance key',
+      mutate: (f: ReplayFixture) => { (f.tolerances as unknown as Record<string, unknown>).cupPoseAll = 1; },
+    },
+  ]) {
+    const tampered = clone();
+    bad.mutate(tampered);
+    assert.equal(verifyFixtureObject(tampered).ok, false, `${bad.key} 应失败`);
+  }
+});

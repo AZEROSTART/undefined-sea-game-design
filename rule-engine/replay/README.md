@@ -25,12 +25,13 @@ npm test
 | 文件 | 作用 |
 | --- | --- |
 | `replay/schema.ts` | 夹具 v1 数据形状与常量（`schema=mixiang.cross-engine.replay-suite`，`schemaVersion=1`） |
+| `replay/spec.ts` | **独立版本化验收规格 v1**：写死必测案例 ID/顺序/步数/操作签名/预期快照与分支、容差可信上限、poseConstants、limits、eventPriority、vocabulary、灰规基线；不读取被测夹具 JSON |
 | `replay/cases.ts` | 复用 `src/scenarios.ts` 的现有规则构造器，列出 6 个案例的操作序列与覆盖标签 |
 | `replay/projection.ts` | 只读观察器：把真实引擎快照/事件/章节/杯位姿投影成 `ExpectedState`，不含预期常量 |
 | `replay/generate.ts` | 显式生成器；无 `--out` 时拒绝执行；不写时间戳/本机路径 |
 | `replay/compare.ts` | 字段级深度比对器，输出 JSON 路径差异；仅杯位姿分量应用浮点容差 |
-| `replay/verify.ts` | 独立重放校验器/CLI；逐步从 JSON 操作重建并比对；差异时退出码 1 并打印路径、expected、actual |
-| `test/cross-engine-replay.test.ts` | 覆盖结构、重放、重复生成一致、篡改定位、容差、只读/版本拒绝的 6 项正常测试 |
+| `replay/verify.ts` | 独立重放校验器/CLI；先按 `spec.ts` 核对关键配置与必测案例结构，再逐步从 JSON 操作重建并字段级比对；差异时退出码 1 并打印路径、expected、actual |
+| `test/cross-engine-replay.test.ts` | 覆盖结构、重放、重复生成一致、篡改定位、容差边界、独立规格结构（空集/删案/截断/重复替换/步序操作标识）、逐项配置篡改、只读/版本拒绝的 9 项正常测试 |
 | `test/fixtures/cross-engine/v1/replay-suite.json` | 已提交夹具（可读缩进 JSON，当前 1,407,314 字节，`sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`） |
 
 ### 为什么正常测试不会覆盖预期
@@ -38,6 +39,8 @@ npm test
 - `generate.ts` 只在 `npm run replay:generate` 或显式 `--out <path>` 时执行；测试只在系统临时目录生成到 `a.json`/`b.json`，与已提交夹具做**字节比对**，从不指向已提交路径。
 - `verify.ts` 只调用 `readFileSync`，不写任何文件；测试在调用前后断言夹具 SHA-256 与 mtime 不变，并用 `chmod 444` 只读副本验证可跑通。
 - 篡改测试在内存/临时副本改坏 `goal.completion`、`cupPoses.cup.06.basePosition[1]`、`events.dispatched[0].type` 与删除 `ruleState.focusId`，校验器报出精确路径（如 `$.cases[0].steps[0].expect.cupPoses.cup.06.basePosition[1]`）且 CLI 退出码为 1；原夹具不变。
+- 独立规格结构校验（`replay/spec.ts`）：`cases=[]`、删整案 `combo-a-6of6`、删 `combo-a-6of6` 或 `danger-and-safe-ending` 末步、删整案 `combo-c-silent-controls`、案例重复/重复替换、改回溯目标等操作标识、改步号或预期快照/分支，全部失败并定位到 `$.cases...`；不允许空集、遗漏、重复替换或截断。
+- 独立规格配置校验：容差必须是有限数且 `0 <= 值 <= 独立可信上限`（杯位置/四元数各 `1e-6`），超限/负数/NaN/Infinity/字符串/缺失/多余字段均失败；`poseConstants`、`engineConfig.eventPriority/vocabulary/limits/version/seed/grayRules` 逐项与独立规格比对，任一改动均失败；实测把容差放宽到 `0.01` 并把位姿改 `+0.005` 同时报出容差配置路径与位姿字段路径。
 
 ## 2. 夹具结构与覆盖
 
@@ -86,16 +89,20 @@ npm test
 
 ### 3.2 确定性约束
 
-1. **规范化与结果哈希**：`ResultHash = SHA-256(UTF-8(stableStringify(payload)))`，`stableStringify` 递归按 key 字典序排序、数组保持原顺序、忽略 `undefined`；C# 需实现同样的规范 JSON（无空格、字符串转义、整数无小数点；当前哈希载荷只含整数/布尔/字符串，不依赖浮点格式），用 `SHA256.HashData(Encoding.UTF8.GetBytes(...))` 输出小写十六进制。排序用 `StringComparer.Ordinal`（JS `.sort()` 对 ASCII 对象 ID 与 ordinal 一致）。
+1. **规范化与结果哈希**：`ResultHash = SHA-256(UTF-8(stableStringify(payload)))`，`stableStringify` 递归按 key 字典序排序、数组保持原顺序、忽略 `undefined`；C# 需实现与 JS `JSON.stringify` 一致的规范 JSON（无空格、整数无小数点；当前哈希载荷只含整数/布尔/字符串，不依赖浮点格式），用 `SHA256.HashData(Encoding.UTF8.GetBytes(...))` 输出小写十六进制。
+   - **JS JSON 非 ASCII 转义差别（易错）**：JS `JSON.stringify` 只转义 `"`、`\` 和 U+0000–U+001F 控制字符（`\b\f\n\r\t` 或 `\u00XX`），**不会把中文、`≥/≠/≤` 等非 ASCII 字符转成 `\uXXXX`**，而是直接以字面 UTF-8 字符输出；也不转义 `/`。规则 `label`（中文）参与 `activePlayerRules` 哈希，因此不能直接使用默认转义的序列化器：`System.Text.Json` 默认会把非 ASCII 和 HTML 敏感字符转成 `\uXXXX`，必须配置 `Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping`（并验证 `<>&'` 等字符仍与 JS 一致）；Newtonsoft.Json 使用 `StringEscapeHandling.Default`（不要设 `EscapeNonAscii`）并关闭 HTML 转义。验收要求对含中文的规则/世界载荷做**字节级比对**再算哈希，而不是只比反序列化后的字符串。
+   - **localeCompare 与 Ordinal 差别（易错）**：TS 源码中两类排序并存，不能一概用 `Ordinal` 代替：
+     - 默认 `Array.prototype.sort()`（无比较器）按 UTF-16 码元序，对应 C# `StringComparer.Ordinal`（当前 v1 的对象 ID、`identities`、`ringOrder` 等全为 ASCII，适用）。
+     - 显式 `localeCompare`（`canonical.ts` 的 `raiseRecords/legalLeaves/anomalies/conflicts` 排序，`simulation.ts` 按 `rule.id.localeCompare` 排序，`engine`/测试中同类调用）依赖宿主 ICU locale，**不是**码元序；如 `['a','A','a_b','a-b','a.b']` 在 Node en-US 的 `localeCompare` 顺序与 Ordinal 不同。C# `string.Compare`/`StringComparer.Ordinal` 都不能保证复现 JS `localeCompare`，`CultureInfo` 排序也不等价。对当前 v1 夹具，已核对所有规则 ID、对象 ID、异常/冲突 key 在 Node v26.13.0/en-US 下 `localeCompare` 与 Ordinal 排序结果一致，所以 v1 C# 移植可先按 Ordinal 并通过夹具逐字段验证；但新增含大小写/标点变化或非 ASCII 的 ID 时可能分歧，必须显式仿真 JS `localeCompare`（固定 ICU/排序规则）或升级规格版本并重新冻结基准，不能假设 Ordinal 恒等。
 2. **规则槽顺序不影响哈希**：`activePlayerRules` 哈希前过滤 null 并按 `id` 排序；`activeGrayRules`、`triggerLocks`、`unlocks`、`proofLedger` 排序去重后参与哈希。`seed=20261229`、`version=1` 固定；`limits` 固定 `maxSteps=64 / maxBindingsPerRule=32 / maxQueue=128`。
-3. **队列与事件批**：同一批事件按优先级排序（`RoundStarted=0, ObserveStarted=0, BellRung=1, RaiseSucceeded=2, AllSeatedRaised=3, Leave=4`），同优先级保持创建顺序；事件 `serial` 单调递增；处理集合枚举前排序（对象 ID、席位环序、绑定集合）；规则按 `id` ordinal 排序后执行。
-4. **无隐式环境依赖**：禁止 `DateTime.Now`、随机数、区域性排序/格式化、`HashSet`/`Dictionary` 迭代顺序参与结果；字符串比较用 `Ordinal`；数值计数为非负 32 位整数，溢出触发 `CounterOverflow` 并回滚整个输入；模拟在单次输入内失败时不得提交部分状态（时间线/证据/当前快照不变）。
+3. **队列与事件批**：同一批事件按优先级排序（`RoundStarted=0, ObserveStarted=0, BellRung=1, RaiseSucceeded=2, AllSeatedRaised=3, Leave=4`），同优先级保持创建顺序；事件 `serial` 单调递增；处理集合枚举前排序（对象 ID、席位环序、绑定集合）；规则按 `id` 排序后执行（当前 v1 ID 集合上与 Ordinal 一致，但规则排序源码使用 `localeCompare`，见上条）。
+4. **无隐式环境依赖**：禁止 `DateTime.Now`、随机数、未固定 locale 的大小写/排序/格式化、`HashSet`/`Dictionary` 迭代顺序参与结果；数值计数为非负 32 位整数，溢出触发 `CounterOverflow` 并回滚整个输入；模拟在单次输入内失败时不得提交部分状态（时间线/证据/当前快照不变）。
 5. **快照与回溯**：`snapshotSeq` 每次成功提交递增生成 `snap.0001…`；从已有子节点的快照继续提交生成 `branch:<新快照ID>`，否则继承父分支；回溯只改当前快照指针并恢复该快照世界/规则/锁定/当前轮统计；异常保留槽是引擎级跨回溯状态（`retainEvidence` 不产生快照，`evidence` 字段每步都比对）。
 6. **逐轮重放**：每个案例必须新建干净引擎，用夹具 `engineConfig` + `initialWorld` 重建 S0，按 `steps[].operation` 顺序调用提交/证据/回溯 API；不得用预计算结果或上一步缓存跳过模拟。
 
 ### 3.3 浮点容差
 
-- 夹具声明的唯一容差在 `tolerances`：`cupPoses.*.basePosition[0..2]` 与 `baseQuaternion[0..3]` 分量使用**绝对容差 `1e-6`**（用于跨 C#/Unity 序列化与浮点运算的末位差异）。
+- 夹具声明的唯一容差在 `tolerances`：`cupPoses.*.basePosition[0..2]` 与 `baseQuaternion[0..3]` 分量使用**绝对容差 `1e-6`**（用于跨 C#/Unity 序列化与浮点运算的末位差异）。该上限由 `replay/spec.ts` 的独立可信规格 `TRUSTED_TOLERANCE_MAX` 固定（位置/四元数各 `<= 1e-6`）；校验器要求夹具容差为有限非负数且不超过上限，实际比对使用 `min(夹具容差, 可信上限)`，因此把夹具容差改成 `0.01` 既会报配置失败，也不能让 `+0.005` 的位姿差异通过。边界语义为 `|expected - actual| <= tolerance` 通过、`>` 失败。
 - 其余全部字段精确比对：字符串、布尔、null、事件顺序、数组长度/顺序、身份集合、席位、计数、`resultHash`、章节枚举与布尔、`anomaly/conflict` 字段均无容差；`basePosition` 之外的世界状态数字也不容差。
 - 四元数按夹具 X,Y,Z,W 分量直接比较，不在夹具比对中做符号翻转或归一化；`cup.06` 落碟基准明确为 `[0,0,0,1]`，举起时恢复 `nodes.json` 的 `rotationXYZW`。Unity `Quaternion` 若做坐标手性或符号规范化，应只发生在表现层，不得回写逻辑预期；如未来动画层比较 `q` 与 `-q`，需单独测试并在该层声明，不改变本夹具规则（`baseQuaternion` 分量容差）。
 - 当前夹具中浮点仅出现在杯位姿/位姿常量；生成器不做数值四舍五入，JSON 以 JS double 的最短往返十进制保存。
@@ -110,11 +117,12 @@ npm test
 
 ### 已测（本机 Node v26.13.0，真实 TypeScript 引擎）
 
-- `npm run replay:verify`：初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,633 项、0 差异**；案例末快照分别为 `snap.0001 5/6`、`snap.0002 6/6`、`snap.0001 5/6`、`snap.0004 0/6`、`snap.0002 6/6`、`snap.0009 6/6`。
+- `npm run replay:verify`：初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**（含独立规格配置与案例结构核对）；案例末快照分别为 `snap.0001 5/6`、`snap.0002 6/6`、`snap.0001 5/6`、`snap.0004 0/6`、`snap.0002 6/6`、`snap.0009 6/6`。夹具本身未因本轮校验改动，仍为 `sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`。
 - 重复执行 `npm run replay:generate` 到临时路径两次，输出字节完全一致，且与已提交夹具字节一致；夹具不含本机绝对路径/时间戳；公开 SHA-256 见上。
 - 篡改预期测试：修改 `goal.completion`、`cupPoses.cup.06.basePosition[1]`、`events.dispatched[0].type`、删除 `ruleState.focusId` 后，校验器/CLI 精确报告路径并退出 1；`5e-7` 位姿偏移通过、`2e-6` 失败、非位姿计数偏移失败；`schemaVersion=2` 被拒绝；只读文件可校验。
-- 正常测试与校验不写夹具：测试前后夹具 SHA-256 与 mtime 不变；`test/cross-engine-replay.test.ts` 6 项通过。
-- 全量回归 `npm test`：**83/83 通过**（原有 77 项 + 新增 6 项），未修改玩法/美术。
+- 独立规格复验回归：临时副本实测 `cases=[]`、删 `combo-a-6of6`、删 `combo-a-6of6`/`danger-and-safe-ending` 末步、删 `combo-c-silent-controls`、案例重复替换、改回溯目标、放宽容差 `0.01` + 位姿 `+0.005`、逐项改 `poseConstants`/`eventPriority`/`vocabulary`/`limits`/`version`/`seed`/`grayRules`/`tolerances` 全部失败并定位路径；容差边界 `1e-6` 允许、`1.000001e-6` 拒绝、更紧容差 `5e-7` 的正反例（`4e-7` 通过 / `6e-7` 失败）均通过。
+- 正常测试与校验不写夹具：测试前后夹具 SHA-256 与 mtime 不变；`test/cross-engine-replay.test.ts` 9 项通过。
+- 全量回归 `npm test`：**86/86 通过**（原有 77 项 + 新增 9 项），未修改玩法/美术，未重新生成/刷新已提交夹具。
 
 ### 待测（当前环境未安装且未安装相关软件）
 
