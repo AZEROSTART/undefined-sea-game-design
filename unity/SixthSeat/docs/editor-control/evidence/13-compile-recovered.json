@@ -1,0 +1,13 @@
+{
+  "exitCode": 0,
+  "success": true,
+  "status": "completed",
+  "failed": false,
+  "compilationFailed": false,
+  "errors": [],
+  "summary": {
+    "errors": 0,
+    "warnings": 4
+  },
+  "stderr": ""
+}

@@ -1,0 +1,51 @@
+{
+  "status": {
+    "entries": [],
+    "cursor": 10,
+    "session": "2a791fe207d54a188ba5e465f840b9e8",
+    "returned": 0,
+    "dropped": false,
+    "reset": false,
+    "counts": {
+      "error": 0,
+      "warn": 5,
+      "log": 0
+    },
+    "groundTruth": {
+      "sampledUtc": "2026-12-29T17:06:02.324232Z",
+      "ageMs": 159,
+      "compilationFailed": false,
+      "compiling": false,
+      "consoleErrors": 0,
+      "consoleWarnings": 0,
+      "consoleLogs": 0,
+      "seeded": true
+    }
+  },
+  "errors": {
+    "counts": {
+      "error": 0,
+      "warn": 5,
+      "log": 0
+    },
+    "groundTruth": {
+      "sampledUtc": "2026-12-29T17:06:02.324232Z",
+      "ageMs": 185,
+      "compilationFailed": false,
+      "compiling": false,
+      "consoleErrors": 0,
+      "consoleWarnings": 0,
+      "consoleLogs": 0,
+      "seeded": true
+    },
+    "entries": []
+  },
+  "warnings": {
+    "counts": {
+      "error": 0,
+      "warn": 5,
+      "log": 0
+    },
+    "entriesCount": 5
+  }
+}

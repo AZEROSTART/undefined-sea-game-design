@@ -1,0 +1,22 @@
+{
+  "exitCode": 6,
+  "success": false,
+  "failed": true,
+  "compilationFailed": true,
+  "summary": {
+    "errors": 1,
+    "warnings": 4
+  },
+  "errors": [
+    {
+      "type": "compile-error",
+      "raw": "Assets/Editor/EditorControlCompileProbe.cs(5,46): error CS0029: Cannot implicitly convert type 'string' to 'int'",
+      "file": "Assets/Editor/EditorControlCompileProbe.cs",
+      "line": 5,
+      "column": 46,
+      "code": "CS0029",
+      "message": "Cannot implicitly convert type 'string' to 'int'"
+    }
+  ],
+  "stderr": ""
+}

@@ -1,0 +1,13 @@
+{
+  "request": {
+    "x": 595,
+    "y": 742,
+    "action": "click"
+  },
+  "response": {
+    "Command": "runtime simulate_pointer",
+    "Detail": "pos=(595,742) action=click button=left",
+    "Hits": []
+  },
+  "stderr": "warning: Nothing at (595,742) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1500x900 screen."
+}

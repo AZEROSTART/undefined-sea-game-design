@@ -1,0 +1,22 @@
+{
+  "exitCode": 6,
+  "message": "error: System.InvalidOperationException: Cannot enter play mode while scripts have compile errors. Fix them, then run script recompile.",
+  "editorStatus": {
+    "status": "ready",
+    "compiling": false,
+    "domainReloadInProgress": false,
+    "codeLoadCount": 1,
+    "autoRefresh": "enabled",
+    "playMode": "stopped",
+    "sceneDirty": false,
+    "foreground": true,
+    "runInBackground": true,
+    "autoTick": true,
+    "autoTickIntervalMs": 16,
+    "lastHeartbeat": "2026-12-29T17:05:32.864443Z",
+    "projectPath": "<project>",
+    "unityVersion": "6000.7.1f1",
+    "role": "main",
+    "instanceName": "Main Editor"
+  }
+}

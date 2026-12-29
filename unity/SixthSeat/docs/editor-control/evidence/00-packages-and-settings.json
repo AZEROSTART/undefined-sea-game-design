@@ -1,0 +1,17 @@
+{
+  "packages": {
+    "com.unity.pipeline": {
+      "manifest": "1.2.0",
+      "lockedVersion": "1.2.0",
+      "lockedSource": "registry",
+      "depth": 0
+    },
+    "com.unity.inputsystem": {
+      "manifest": "6.7.0",
+      "lockedVersion": "6.7.0",
+      "lockedSource": "builtin",
+      "depth": 0
+    }
+  },
+  "activeInputHandler": 2
+}

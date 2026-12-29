@@ -1,0 +1,260 @@
+{
+  "input": {
+    "request": {
+      "key": "Backspace",
+      "action": "press"
+    },
+    "response": {
+      "Command": "runtime simulate_key",
+      "Detail": "key=Backspace action=press"
+    },
+    "stderr": ""
+  },
+  "state": {
+    "ok": true,
+    "error": "",
+    "capturedAtUtc": "2026-12-29T17:05:42.6748370Z",
+    "unityVersion": "6000.7.1f1",
+    "playMode": "playing",
+    "isPlaying": true,
+    "sceneName": "SixthSeat",
+    "scenePath": "Assets/Scenes/SixthSeat.unity",
+    "sceneDirty": false,
+    "snapshotId": "snap.0000",
+    "parentId": "",
+    "round": 0,
+    "branchId": "main",
+    "completion": 0,
+    "resultHash": "c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1",
+    "focusId": "",
+    "selectedId": "",
+    "lastMessage": "已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。",
+    "lastError": "",
+    "timelineCount": 1,
+    "ringCount": 0,
+    "focusSubmitCount": 0,
+    "undoCount": 0,
+    "restartCount": 1,
+    "slots": [
+      {
+        "slot": 1,
+        "present": true,
+        "label": "每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。",
+        "dirty": true,
+        "subject": 0,
+        "trigger": 1,
+        "cond1": 0,
+        "cond2": 0,
+        "action": 0
+      },
+      {
+        "slot": 2,
+        "present": false,
+        "label": "",
+        "dirty": false,
+        "subject": -1,
+        "trigger": -1,
+        "cond1": -1,
+        "cond2": -1,
+        "action": -1
+      },
+      {
+        "slot": 3,
+        "present": false,
+        "label": "",
+        "dirty": false,
+        "subject": -1,
+        "trigger": -1,
+        "cond1": -1,
+        "cond2": -1,
+        "action": -1
+      },
+      {
+        "slot": 4,
+        "present": false,
+        "label": "",
+        "dirty": false,
+        "subject": -1,
+        "trigger": -1,
+        "cond1": -1,
+        "cond2": -1,
+        "action": -1
+      }
+    ],
+    "draftValid": true,
+    "draftIssueCount": 0,
+    "eventLog": [
+      "已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。"
+    ],
+    "cups": [
+      {
+        "id": "cup.01",
+        "raised": false,
+        "owner": "guest.01",
+        "ownerLabel": "guest.01",
+        "seatId": "seat.01",
+        "occupant": "guest.01",
+        "anomaly": false,
+        "phase": "已落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": -1.88583242893219,
+        "localY": 1.6050000190734863,
+        "localZ": -0.7239032983779907,
+        "restY": 1.6050000190734863
+      },
+      {
+        "id": "cup.02",
+        "raised": false,
+        "owner": "guest.02",
+        "ownerLabel": "guest.02",
+        "seatId": "seat.02",
+        "occupant": "guest.02",
+        "anomaly": false,
+        "phase": "已落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": -1.591781735420227,
+        "localY": 1.6050000190734863,
+        "localZ": 1.243636131286621,
+        "restY": 1.6050000190734863
+      },
+      {
+        "id": "cup.03",
+        "raised": false,
+        "owner": "guest.03",
+        "ownerLabel": "guest.03",
+        "seatId": "seat.03",
+        "occupant": "guest.03",
+        "anomaly": false,
+        "phase": "已落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": 0.0,
+        "localY": 1.6050000190734863,
+        "localZ": 2.0199999809265137,
+        "restY": 1.6050000190734863
+      },
+      {
+        "id": "cup.04",
+        "raised": false,
+        "owner": "guest.04",
+        "ownerLabel": "guest.04",
+        "seatId": "seat.04",
+        "occupant": "guest.04",
+        "anomaly": false,
+        "phase": "已落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": 1.591781735420227,
+        "localY": 1.6050000190734863,
+        "localZ": 1.243636131286621,
+        "restY": 1.6050000190734863
+      },
+      {
+        "id": "cup.05",
+        "raised": false,
+        "owner": "guest.05",
+        "ownerLabel": "guest.05",
+        "seatId": "seat.05",
+        "occupant": "guest.05",
+        "anomaly": false,
+        "phase": "已落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": 1.88583242893219,
+        "localY": 1.6050000190734863,
+        "localZ": -0.7239032983779907,
+        "restY": 1.6050000190734863
+      },
+      {
+        "id": "cup.06",
+        "raised": false,
+        "owner": "",
+        "ownerLabel": "无主",
+        "seatId": "seat.06",
+        "occupant": "",
+        "anomaly": false,
+        "phase": "初态落碟",
+        "exists": true,
+        "lift": 0.0,
+        "localX": 0.0,
+        "localY": 1.6050000190734863,
+        "localZ": -2.0199999809265137,
+        "restY": 1.6050000190734863
+      }
+    ],
+    "seats": [
+      {
+        "id": "seat.01",
+        "resolved": false,
+        "via": "",
+        "reason": "NoRaiseRecord",
+        "occupant": "",
+        "identities": ""
+      },
+      {
+        "id": "seat.02",
+        "resolved": false,
+        "via": "",
+        "reason": "NoRaiseRecord",
+        "occupant": "",
+        "identities": ""
+      },
+      {
+        "id": "seat.03",
+        "resolved": false,
+        "via": "",
+        "reason": "NoRaiseRecord",
+        "occupant": "",
+        "identities": ""
+      },
+      {
+        "id": "seat.04",
+        "resolved": false,
+        "via": "",
+        "reason": "NoRaiseRecord",
+        "occupant": "",
+        "identities": ""
+      },
+      {
+        "id": "seat.05",
+        "resolved": false,
+        "via": "",
+        "reason": "NoRaiseRecord",
+        "occupant": "",
+        "identities": ""
+      },
+      {
+        "id": "seat.06",
+        "resolved": false,
+        "via": "",
+        "reason": "EmptySeatNoLegalLeave",
+        "occupant": "",
+        "identities": ""
+      }
+    ],
+    "raiseEvents": [],
+    "raiseRecords": 0,
+    "evidenceObjectId": "",
+    "evidencePhenomenon": "",
+    "evidenceSourceSnapshotId": "",
+    "anomalyOn": false,
+    "activeCamera": "Hero",
+    "pickCallCount": 1,
+    "uiLastAction": "key:restart",
+    "uiButtonClicks": 0,
+    "uiFieldClicks": 0,
+    "uiRingAccepted": 0,
+    "uiRingRejected": 0,
+    "lastPickStatus": "pick",
+    "lastPickTarget": "cup.06",
+    "lastPickAction": "select",
+    "lastPickCycle": false,
+    "lastPickTotal": 1,
+    "lastPickNotice": "已选 cup.06 · 按“注视选中 (F)”提交注视",
+    "lastPickCandidates": [
+      "cup.06"
+    ]
+  }
+}

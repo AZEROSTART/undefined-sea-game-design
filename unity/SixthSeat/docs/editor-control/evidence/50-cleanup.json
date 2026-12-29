@@ -1,0 +1,17 @@
+{
+  "editorPid": 49961,
+  "startedAt": "2026-12-29T17:06:03Z",
+  "steps": [
+    "editor.quit --discard rc=0"
+  ],
+  "closeCommand": {
+    "method": "pipeline editor.quit --discard",
+    "exitCode": 0,
+    "stdout": "{\"quitting\":true,\"exitCode\":0,\"saved\":[],\"discarded\":[]}",
+    "stderr": ""
+  },
+  "pidAliveAfter": false,
+  "instancesAfter": [],
+  "cleanupVerified": true,
+  "finishedAt": "2026-12-29T17:06:08Z"
+}

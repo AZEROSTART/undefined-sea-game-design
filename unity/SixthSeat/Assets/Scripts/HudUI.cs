@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using Mixiang.Rules;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace MixiangUnity
 {
@@ -35,6 +36,9 @@ namespace MixiangUnity
         public int UiActionCount { get; private set; }
         /// <summary>最近一次 Repaint 记录的可见控件矩形（逻辑坐标），供真实系统级输入回归脚本定位按钮中心。</summary>
         public readonly Dictionary<string, Rect> ControlRects = new Dictionary<string, Rect>(StringComparer.Ordinal);
+        // 仅记录当前 Repaint 仍然可见的控件键，避免 ControlRects 中已隐藏控件的旧矩形被 Input System 指针误命中。
+        private readonly List<string> _visiblePointerControls = new List<string>();
+        private float _lastScreenHeight = 900f;
 
         private Font _font;
         private bool _stylesReady;
@@ -67,6 +71,7 @@ namespace MixiangUnity
 
         private void RefreshMetrics()
         {
+            _lastScreenHeight = Screen.height;
             _scale = Mathf.Max(0.5f, Screen.height / 900f);
             _logicalW = Screen.width / _scale;
             _logicalH = Screen.height / _scale;
@@ -203,6 +208,27 @@ namespace MixiangUnity
         {
             if (Event.current == null || Event.current.type != EventType.Repaint) return;
             ControlRects[key] = ToLogicalPanelRect(GUILayoutUtility.GetLastRect(), area);
+            if (!_visiblePointerControls.Contains(key)) _visiblePointerControls.Add(key);
+        }
+
+        /// <summary>供 Editor 控制探针读取当前 Repaint 可见控件键（与 ControlRects 同步）。</summary>
+        public string[] GetVisibleControlIds()
+        {
+            return _visiblePointerControls.ToArray();
+        }
+
+        /// <summary>把逻辑坐标控件矩形换算为 Game 视图屏幕像素（原点左下），供 Pipeline simulate_pointer 命中。</summary>
+        public bool TryGetControlScreenRect(string key, out Rect screenRect)
+        {
+            if (!ControlRects.TryGetValue(key, out var r))
+            {
+                screenRect = default;
+                return false;
+            }
+            var h = _lastScreenHeight > 0f ? _lastScreenHeight : Screen.height;
+            var s = _scale > 0f ? _scale : Mathf.Max(0.5f, h / 900f);
+            screenRect = new Rect(r.x * s, h - (r.y + r.height) * s, r.width * s, r.height * s);
+            return true;
         }
 
         public string DumpControlCenters(string prefix = null)
@@ -338,6 +364,8 @@ namespace MixiangUnity
             if (_controller == null || _view == null) return;
             EnsureStyles();
             RefreshMetrics();
+            var isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
+            if (isRepaint) _visiblePointerControls.Clear();
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(_scale, _scale, 1f));
             DrawTopBar();
@@ -569,23 +597,99 @@ namespace MixiangUnity
             GUI.Box(rect, "第六杯 · 悬空异常（无主）", _tag);
         }
 
+        private static bool KeyPressed(KeyCode legacyKey, Key inputSystemKey)
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard != null) return keyboard[inputSystemKey].wasPressedThisFrame;
+            return Input.GetKeyDown(legacyKey);
+        }
+
+        /// <summary>
+        /// Input System 指针（Pipeline simulate_pointer 或 Input System-only 设备）命中可见控件时路由到与按钮相同的 Perform* 动作。
+        /// 物理鼠标在 Both 模式下由旧 IMGUI 事件处理（Update 的 legacyMouseDown 分支），不在此重复触发。
+        /// </summary>
+        private bool TryInvokePointerControl(Vector2 screenPos)
+        {
+            if (_scale <= 0f) RefreshMetrics();
+            var h = _lastScreenHeight > 0f ? _lastScreenHeight : Screen.height;
+            var logical = new Vector2(screenPos.x / _scale, (h - screenPos.y) / _scale);
+            string bestKey = null;
+            var bestArea = float.MaxValue;
+            for (var i = 0; i < _visiblePointerControls.Count; i++)
+            {
+                var key = _visiblePointerControls[i];
+                if (!ControlRects.TryGetValue(key, out var r) || !r.Contains(logical)) continue;
+                var area = r.width * r.height;
+                if (area < bestArea) { bestArea = area; bestKey = key; }
+            }
+            if (bestKey == null) return false;
+            return TryInvokeControlKey(bestKey);
+        }
+
+        private bool TryInvokeControlKey(string key)
+        {
+            if (key == "camera.Hero") { PerformSetCamera("Hero"); UiButtonClicks += 1; return true; }
+            if (key == "camera.Survey") { PerformSetCamera("Survey"); UiButtonClicks += 1; return true; }
+            if (key == "focus") { PerformFocusSelected(); UiButtonClicks += 1; return true; }
+            if (key == "clearFocus") { PerformClearFocus(); UiButtonClicks += 1; return true; }
+            if (key == "retain") { PerformRetainAnomaly(); UiButtonClicks += 1; return true; }
+            if (key == "clearEvidence") { PerformClearEvidence(); UiButtonClicks += 1; return true; }
+            if (key == "undo") { PerformUndo(); UiButtonClicks += 1; return true; }
+            if (key == "restart") { PerformRestart(); UiButtonClicks += 1; return true; }
+            if (key.StartsWith("cup.", StringComparison.Ordinal))
+            {
+                PerformSelect(key);
+                UiButtonClicks += 1;
+                return true;
+            }
+            if (key.StartsWith("slot", StringComparison.Ordinal))
+            {
+                var dot = key.IndexOf('.');
+                if (dot <= 4 || !int.TryParse(key.Substring(4, dot - 4), out var slotNo)) return false;
+                if (slotNo < 1 || slotNo > RuleCatalog.SlotCount) return false;
+                var slotIndex = slotNo - 1;
+                var rest = key.Substring(dot + 1);
+                if (rest == "add") { PerformAddBaselineSlot(slotIndex); UiButtonClicks += 1; return true; }
+                if (rest == "clear") { PerformClearSlot(slotIndex); UiButtonClicks += 1; return true; }
+                var parts = rest.Split('.');
+                if (parts.Length == 2 && (parts[1] == "left" || parts[1] == "right") && Enum.TryParse<SlotField>(parts[0], true, out var field))
+                {
+                    PerformCycleSlotField(slotIndex, field, parts[1] == "left" ? -1 : 1);
+                    UiFieldClicks += 1;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void Update()
         {
             if (!InputEnabled || _controller == null || _view == null) return;
-            if (Input.GetKeyDown(KeyCode.Alpha1)) { PerformSetCamera("Hero"); LastUiAction = "key:Hero"; }
-            if (Input.GetKeyDown(KeyCode.Alpha2)) { PerformSetCamera("Survey"); LastUiAction = "key:Survey"; }
-            if (Input.GetKeyDown(KeyCode.F)) { PerformFocusSelected(); LastUiAction = "key:focus"; }
-            if (Input.GetKeyDown(KeyCode.C)) { PerformClearFocus(); LastUiAction = "key:clearFocus"; }
-            if (Input.GetKeyDown(KeyCode.Z)) { PerformUndo(); LastUiAction = "key:undo"; }
-            if (Input.GetKeyDown(KeyCode.Backspace)) { PerformRestart(); LastUiAction = "key:restart"; }
-            if (Input.GetKeyDown(KeyCode.Space)) { HandleRingRequest(); LastUiAction = "key:ring"; }
-            if (Input.GetKeyDown(KeyCode.R)) { PerformRetainAnomaly(); LastUiAction = "key:retain"; }
-            if (Input.GetKeyDown(KeyCode.Delete)) { PerformClearEvidence(); LastUiAction = "key:clearEvidence"; }
+            if (KeyPressed(KeyCode.Alpha1, Key.Digit1)) { PerformSetCamera("Hero"); LastUiAction = "key:Hero"; }
+            if (KeyPressed(KeyCode.Alpha2, Key.Digit2)) { PerformSetCamera("Survey"); LastUiAction = "key:Survey"; }
+            if (KeyPressed(KeyCode.F, Key.F)) { PerformFocusSelected(); LastUiAction = "key:focus"; }
+            if (KeyPressed(KeyCode.C, Key.C)) { PerformClearFocus(); LastUiAction = "key:clearFocus"; }
+            if (KeyPressed(KeyCode.Z, Key.Z)) { PerformUndo(); LastUiAction = "key:undo"; }
+            if (KeyPressed(KeyCode.Backspace, Key.Backspace)) { PerformRestart(); LastUiAction = "key:restart"; }
+            if (KeyPressed(KeyCode.Space, Key.Space)) { HandleRingRequest(); LastUiAction = "key:ring"; }
+            if (KeyPressed(KeyCode.R, Key.R)) { PerformRetainAnomaly(); LastUiAction = "key:retain"; }
+            if (KeyPressed(KeyCode.Delete, Key.Delete)) { PerformClearEvidence(); LastUiAction = "key:clearEvidence"; }
 
             if (Input.GetMouseButtonDown(0))
             {
+                // 物理鼠标（旧输入事件仍由 IMGUI 处理按钮）：路径与发布基线一致，避免与 Input System 双触发。
                 var mp = Input.mousePosition;
                 ProcessCanvasPointer(new Vector2(mp.x, mp.y));
+            }
+            else
+            {
+                var mouse = Mouse.current;
+                if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                {
+                    var pointerPos = mouse.position.ReadValue();
+                    if (IsPointerOverUi(pointerPos)) TryInvokePointerControl(pointerPos);
+                    else ProcessCanvasPointer(pointerPos);
+                }
             }
         }
 

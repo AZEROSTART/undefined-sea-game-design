@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "scenePath": "Assets/Scenes/SixthSeat.unity",
+  "sceneName": "SixthSeat",
+  "rootCount": 1,
+  "hasBootstrap": true,
+  "bootstrapNames": [
+    "MixiangSixthSeat"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "request": {
+    "key": "Z",
+    "action": "press"
+  },
+  "response": {
+    "Command": "runtime simulate_key",
+    "Detail": "key=Z action=press"
+  },
+  "stderr": ""
+}

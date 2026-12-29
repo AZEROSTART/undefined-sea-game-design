@@ -1,0 +1,26 @@
+{
+  "exitCode": 0,
+  "status": {
+    "entries": [],
+    "cursor": 5,
+    "session": "2a791fe207d54a188ba5e465f840b9e8",
+    "returned": 0,
+    "dropped": false,
+    "reset": false,
+    "counts": {
+      "error": 1,
+      "warn": 4,
+      "log": 0
+    },
+    "groundTruth": {
+      "sampledUtc": "2026-12-29T17:05:32.689288Z",
+      "ageMs": 93,
+      "compilationFailed": true,
+      "compiling": false,
+      "consoleErrors": 1,
+      "consoleWarnings": 4,
+      "consoleLogs": 0,
+      "seeded": true
+    }
+  }
+}
