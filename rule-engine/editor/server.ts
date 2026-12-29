@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { RuleEngine, validateDraft } from '../src/index.ts';
+import { RuleEngine, deriveChapterState, validateDraft } from '../src/index.ts';
 import type { EvidenceSlot, RunCommand, Snapshot, ValidationIssue } from '../src/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -57,6 +57,7 @@ function buildState() {
   return {
     current,
     timeline,
+    chapter: deriveChapterState(engine),
     evidence: engine.getEvidence(),
     grayRules,
     limits: engine.limits,

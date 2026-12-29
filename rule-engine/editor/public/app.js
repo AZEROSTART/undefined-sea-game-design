@@ -57,7 +57,7 @@ const EXPR_KINDS = [
   { value: 'ofType', label: '某一类型' },
 ];
 const SEAT_REASONS = {
-  Fulfilled: '已履约', LegalLeaveRecorded: '合法离席', EmptySeatNoLegalLeave: '无入席者且无合法离席记录',
+  Fulfilled: '已履约', LegalLeaveRecorded: '合法离席', EmptySeatNoLegalLeave: '无人入席，也还没有被允许离席',
   BlockedByConflict: '冲突未决', GuestNotEligible: '宾客资格无效', CupOwnerMismatch: '对应杯主人不符',
   NoRaiseRecord: '本轮尚无举杯记录', CupMissing: '缺少对应杯',
 };
@@ -479,6 +479,11 @@ let previewTimer = null;
 let previewBusy = false;
 let previewKindUsed = 'ring';
 let viewMode = 'effective'; // effective | preview
+let uiMode = 'play'; // play | studio
+let playHintLevel = 1;
+let playCausalOpen = false;
+let playContinued = false;
+let lastPlayStageId = null;
 let selectedStep = null;
 let lastNotice = null; // { type, text }
 let evidenceNote = null; // { type, text }
@@ -1264,7 +1269,12 @@ function renderTable() {
     const occupant = Object.keys(seatedAt).sort().find((g) => seatedAt[g] === seatId) || null;
     const cupId = (corresponds[seatId] || []).find((c) => world.objects[c]?.type === 'Cup') || null;
     const owner = cupId ? belongs[cupId] || null : null;
-    const cls = `seat-node seat-${idx} ${status.resolved ? 'resolved' : ''} ${status.blockedBy && status.blockedBy.length ? 'blocked' : ''} ${focusId === seatId ? 'focus-seat' : ''}`;
+    const heldObj = state.chapter?.presentation?.evidenceHeld?.objectId || null;
+    const heldSeat = heldObj && world.objects[heldObj]?.type === 'Cup'
+      ? (corresponds[heldObj] || []).find((x) => world.objects[x]?.type === 'Seat') || null
+      : heldObj;
+    const dangerSeat = occupant === 'operator.player' && world.objects['operator.player']?.identities?.includes('Guest');
+    const cls = `seat-node seat-${idx} ${status.resolved ? 'resolved' : ''} ${status.blockedBy && status.blockedBy.length ? 'blocked' : ''} ${focusId === seatId ? 'focus-seat' : ''} ${heldSeat === seatId ? 'evidence-held' : ''} ${dangerSeat ? 'danger-seat' : ''}`;
     const node = h('div', {
       class: cls, tabindex: '0', role: 'button', id: `seat-node-${idx + 1}`,
       dataset: { seatId },
@@ -1754,6 +1764,8 @@ function renderAll() {
   renderPreviewPanel();
   renderTrace();
   renderTimeline();
+  renderPlayStory();
+  updatePlayControls();
 }
 
 function renderAfterPreview() {
@@ -1763,14 +1775,27 @@ function renderAfterPreview() {
   updateHeader();
   renderTable();
   renderTrace();
+  updatePlayControls();
 }
 
 /* ----------------------------- 草稿/状态同步 ----------------------------- */
+
+function prefillTutorialIfNeeded() {
+  // 仅在新开局 S0、四槽皆空时预填教程举杯句（文档 §5.4：可替换的教程预填，不自动拼后续答案）
+  if (!state || state.current.round !== 0) return;
+  const active = state.current.activePlayerRules || [];
+  const hasActive = active.some((r) => !!r);
+  const hasDraft = draft.some((r) => !!r);
+  if (!hasActive && !hasDraft) {
+    draft[0] = newBaselineModel(0);
+  }
+}
 
 function loadDraftFromState() {
   draft = [0, 1, 2, 3].map((i) => ruleToModel(state.current.activePlayerRules[i]));
   copyGuards = [false, false, false, false];
   copySourceKeys = [null, null, null, null];
+  prefillTutorialIfNeeded();
   syncCheckboxesFromState();
 }
 
@@ -1883,12 +1908,13 @@ async function handleRunResponse(resp, kind, label) {
   if (resp.ok) {
     if (kind === 'ring' || kind === 'silentOpen') {
       loadDraftFromState();
-      setNotice('ok', `${label}已提交并生效：第 ${state.current.round} 轮，完成度 ${state.current.goal.completion}/6，生成快照 ${state.current.snapshotId}（分支 ${state.current.branchId}）。`);
+      setNotice('ok', `${label} 已提交并生效：第 ${state.current.round} 轮，完成度 ${state.current.goal.completion}/6，生成快照 ${state.current.snapshotId}（分支 ${state.current.branchId}）。`);
     } else if (resp.unchanged) {
       setNotice('warn', `${label}：目标已是当前焦点，未改变状态，也未新增快照。`);
     } else {
-      setNotice('ok', `${label}已提交：第 ${state.current.round} 轮，完成度 ${state.current.goal.completion}/6，生成快照 ${state.current.snapshotId}（分支 ${state.current.branchId}）。`);
+      setNotice('ok', `${label} 已提交：第 ${state.current.round} 轮，完成度 ${state.current.goal.completion}/6，生成快照 ${state.current.snapshotId}（分支 ${state.current.branchId}）。`);
     }
+    if (state.chapter && state.chapter.stageId !== 'ending' && !state.chapter.endingAchieved) playContinued = false;
     viewMode = 'effective';
     selectedStep = null;
     preview = null;
@@ -1899,7 +1925,7 @@ async function handleRunResponse(resp, kind, label) {
 
   if (resp.phase === 'validation') {
     preview = { ok: false, phase: 'validation', errors: resp.errors || [] };
-    setNotice('error', `${label}未提交：校验未通过（规则不进入槽位，不触发世界变化）。\n` + (resp.errors || []).map((e) => `${e.code}：${e.message}`).join('\n'));
+    setNotice('error', `${label} 未提交：校验未通过（规则不进入槽位，不触发世界变化）。\n` + (resp.errors || []).map((e) => `${e.code}：${e.message}`).join('\n'));
     viewMode = 'effective';
     renderAll();
     return;
@@ -1907,7 +1933,7 @@ async function handleRunResponse(resp, kind, label) {
 
   preview = { ok: false, phase: 'simulation', abort: resp.abort, trace: resp.trace || [] };
   const ab = resp.abort || {};
-  setNotice('error', `${label}被程序保护中止，已回滚整个输入，当前快照仍为 ${state.currentId}（未新增快照，未写入异常槽）。\n${ab.message || ''}（${ab.code || 'ABORT'}，步数 ${ab.steps ?? '—'}${ab.limit ? ` / 上限 ${ab.limit}` : ''}）`);
+  setNotice('error', `${label} 被程序保护中止，已回滚整个输入，当前快照仍为 ${state.currentId}（未新增快照，未写入异常槽）。\n${ab.message || ''}（${ab.code || 'ABORT'}，步数 ${ab.steps ?? '—'}${ab.limit ? ` / 上限 ${ab.limit}` : ''}）`);
   viewMode = 'effective';
   selectedStep = null;
   renderAll();
@@ -1919,7 +1945,7 @@ async function runRing(kind) {
   const guard = clientCopyGuardIssues();
   if (guard.length) {
     preview = { ok: false, phase: 'validation', errors: guard };
-    setNotice('error', `${label}未提交：${guard[0].message}`);
+    setNotice('error', `${label} 未提交：${guard[0].message}`);
     viewMode = 'effective';
     renderAll();
     return;
@@ -1930,7 +1956,7 @@ async function runRing(kind) {
     const resp = await api('/api/run', buildCommand(kind));
     await handleRunResponse(resp, kind, label);
   } catch (err) {
-    setNotice('error', `${label}请求失败：${err.message || err}`);
+    setNotice('error', `${label} 请求失败：${err.message || err}`);
   } finally {
     $('btn-ring').disabled = false;
     $('btn-silent').disabled = false;
@@ -2024,6 +2050,10 @@ async function backtrackTo(snapshotId) {
     if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
     viewMode = 'effective';
     selectedStep = null;
+    playContinued = false;
+    lastPlayStageId = null;
+    const previewKindEl = $('preview-kind');
+    if (previewKindEl) previewKindEl.value = 'ring';
     evidenceNote = { type: '', text: `已回溯到 ${snapshotId}；草稿已载入该快照的生效规则；异常保留槽仍为当前槽（不随回溯清除）。` };
     setNotice('ok', `已回溯到 ${snapshotId}（第 ${state.current.round} 轮，${state.current.goal.completion}/6，分支 ${state.current.branchId}）。之后运行会从有子节点的快照创建新分支。`);
     renderAll();
@@ -2043,6 +2073,7 @@ async function resetSession() {
       preview = null; previewSeq += 1;
       if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
       viewMode = 'effective'; selectedStep = null; evidenceNote = null;
+      playContinued = false; playHintLevel = 1; lastPlayStageId = null;
       setNotice('ok', '已重置到 S0 初态（第 0 轮，0/6）；时间线、证据槽、灰规与解锁均已重置。');
       renderAll();
       schedulePreview();
@@ -2055,10 +2086,12 @@ async function resetSession() {
 /* ----------------------------- 初始化与事件绑定 ----------------------------- */
 
 async function init() {
+  applyModeMounts();
   try {
     const resp = await api('/api/state');
     state = resp.state;
     loadDraftFromState();
+    applyModeMounts();
     renderAll();
     schedulePreview();
   } catch (err) {
@@ -2066,6 +2099,12 @@ async function init() {
     renderBanner();
   }
 
+  $('mode-play').addEventListener('click', () => setMode('play'));
+  $('mode-studio').addEventListener('click', () => setMode('studio'));
+  $('play-undo').addEventListener('click', () => togglePlayFromButton('undo'));
+  $('play-restart').addEventListener('click', () => togglePlayFromButton('restart'));
+  $('play-toggle-causal').addEventListener('click', () => togglePlayFromButton('causal'));
+  $('play-continue').addEventListener('click', () => togglePlayFromButton('continue'));
   $('btn-ring').addEventListener('click', () => runRing('ring'));
   $('btn-silent').addEventListener('click', () => runRing('silentOpen'));
   $('btn-reset').addEventListener('click', () => resetSession());
@@ -2099,6 +2138,261 @@ async function init() {
       runRing('silentOpen');
     }
   });
+}
+
+/* ----------------------------- 第三阶段：试玩引导模式 ----------------------------- */
+
+function applyModeMounts() {
+  const isPlay = uiMode === 'play';
+  const playRoot = $('play-root');
+  const studioRoot = $('studio-root');
+  if (playRoot) playRoot.hidden = !isPlay;
+  if (studioRoot) studioRoot.hidden = isPlay;
+  const modePlay = $('mode-play');
+  const modeStudio = $('mode-studio');
+  if (modePlay) {
+    modePlay.classList.toggle('active', isPlay);
+    modePlay.setAttribute('aria-selected', String(isPlay));
+  }
+  if (modeStudio) {
+    modeStudio.classList.toggle('active', !isPlay);
+    modeStudio.setAttribute('aria-selected', String(!isPlay));
+  }
+  document.body.classList.toggle('ui-play', isPlay);
+  document.body.classList.toggle('ui-studio', !isPlay);
+  if (!isPlay) document.body.dataset.phase = '';
+  const map = isPlay
+    ? {
+        'panel-slots': 'play-workshop-mount',
+        'panel-gray': 'play-gray-mount',
+        'panel-table': 'play-table-mount',
+        'panel-preview': 'play-preview-mount',
+        'panel-trace': 'play-trace-mount',
+        'panel-timeline': 'play-timeline-mount',
+      }
+    : {
+        'panel-slots': 'studio-slots-mount',
+        'panel-gray': 'studio-gray-mount',
+        'panel-table': 'studio-table-mount',
+        'panel-preview': 'studio-preview-mount',
+        'panel-trace': 'studio-trace-mount',
+        'panel-timeline': 'studio-timeline-mount',
+      };
+  for (const [panelId, mountId] of Object.entries(map)) {
+    const panel = $(panelId);
+    const mount = $(mountId);
+    if (panel && mount && panel.parentElement !== mount) mount.appendChild(panel);
+  }
+}
+
+function setMode(mode, refresh = true) {
+  uiMode = mode === 'studio' ? 'studio' : 'play';
+  applyModeMounts();
+  if (refresh && state) {
+    if (uiMode === 'play') {
+      renderPlayStory();
+      updatePlayControls();
+      document.body.dataset.phase = state.chapter?.presentation?.phase || 'mist';
+    } else {
+      document.body.dataset.phase = '';
+    }
+    renderTable();
+    renderPreviewPanel();
+    renderTrace();
+    renderTimeline();
+    updateHeader();
+  }
+}
+
+function hintLevelFor(ch) {
+  return Math.max(1, Math.min(3, playHintLevel));
+}
+
+function updatePlayControls() {
+  if (!state?.chapter) return;
+  const ch = state.chapter;
+  const undo = $('play-undo');
+  if (undo) {
+    const parentId = state.current.parentId;
+    undo.disabled = !parentId;
+    undo.title = parentId ? `回溯到上一提交点 ${parentId}` : '已在 S0 起点，没有更早快照可回溯';
+  }
+  const cont = $('play-continue');
+  if (cont) cont.hidden = !(ch.stageId === 'ending' && !playContinued);
+  const toggle = $('play-toggle-causal');
+  if (toggle) {
+    toggle.textContent = playCausalOpen ? '收起因果与预演' : '展开因果与预演';
+    toggle.setAttribute('aria-expanded', String(playCausalOpen));
+  }
+  const wrap = $('play-causal-wrap');
+  if (wrap) wrap.hidden = !playCausalOpen;
+  const grayDetails = $('play-gray-details');
+  const hasGray = (state.current.activeGrayRules || []).length > 0;
+  if (grayDetails) grayDetails.hidden = !hasGray;
+}
+
+function renderPlayStory() {
+  const host = $('play-story');
+  if (!host) return;
+  const ch = state?.chapter;
+  if (!state || !ch) {
+    host.textContent = '正在读取章节状态…';
+    return;
+  }
+  const playRoot = $('play-root');
+  if (playRoot) {
+    playRoot.classList.remove('phase-mist', 'phase-cloud', 'phase-overlap');
+    playRoot.classList.add(`phase-${ch.presentation.phase}`);
+  }
+  if (uiMode === 'play') document.body.dataset.phase = ch.presentation.phase;
+
+  // 阶段变化时回到第一层提示；保留用户在本阶段内选择的提示层级
+  if (lastPlayStageId !== ch.stageId) {
+    playHintLevel = 1;
+    lastPlayStageId = ch.stageId;
+  }
+  if (ch.stageId !== 'ending' && !ch.endingAchieved) playContinued = false;
+  if (ch.stageId === 'free') playContinued = true;
+
+  host.textContent = '';
+  host.dataset.stage = ch.stageId;
+  host.dataset.phase = ch.presentation.phase;
+
+  const kicker = h('div', { class: 'story-kicker' },
+    h('span', {}, `第 ${state.current.round} 轮 · 第 ${Math.min(ch.stageIndex + 1, ch.stepsTotal)}/${ch.stepsTotal} 步`),
+    h('span', { class: `phase-chip ${ch.presentation.phase}`, id: 'play-phase-chip', title: '相位由当前真实快照推导，不随预演推进' },
+      `${ch.presentation.phaseLabel} ${ch.presentation[ch.presentation.phase]}%`),
+  );
+  host.appendChild(kicker);
+  host.appendChild(h('h2', { class: 'story-title', id: 'play-story-title' }, ch.title));
+  host.appendChild(h('p', { class: 'story-narrative', id: 'play-story-narrative' }, ch.narrative));
+  host.appendChild(h('div', { class: 'story-goal', id: 'play-story-goal' }, h('strong', {}, '这一小步：'), ch.goalText));
+
+  const badges = h('div', { class: 'story-badges', id: 'play-story-badges' });
+  if (ch.storyEnding) badges.appendChild(h('span', { class: 'badge badge-effective', id: 'badge-safe-ending' }, '安全结局 6/6'));
+  else if (ch.endingAchieved) badges.appendChild(h('span', { class: 'badge badge-effective', id: 'badge-safe-ending' }, '本分支曾达成安全结局'));
+  if (ch.sandboxComplete && !ch.storyEnding) {
+    badges.appendChild(h('span', { class: 'badge badge-preview', id: 'badge-sandbox-complete' },
+      ch.dangerousCompletion ? '危险 6/6（沙盒完成，非安全结局）' : '沙盒 6/6（非安全结局）'));
+  }
+  if (ch.endingAchieved && !ch.storyEnding) badges.appendChild(h('span', { class: 'badge badge-preview' }, `当前 ${state.current.goal.completion}/6 · 自由实验`));
+  if (ch.stageId === 'ending' && playContinued) badges.appendChild(h('span', { class: 'badge badge-preview' }, '继续实验已开启'));
+  if (badges.children.length) host.appendChild(badges);
+
+  const progress = h('div', { class: 'story-progress', id: 'play-progress', 'aria-label': '章节进度' });
+  for (const step of ch.steps) {
+    progress.appendChild(h('span', {
+      class: `story-dot ${step.state}`,
+      title: step.state === 'done' ? `${step.label} · 已完成` : step.state === 'current' ? `${step.label} · 当前` : '后续步骤',
+      'aria-label': step.state === 'done' ? `${step.label} 已完成` : step.state === 'current' ? `${step.label} 当前` : '后续步骤',
+    }, step.state === 'done' ? '✓' : String(step.index + 1)));
+  }
+  host.appendChild(progress);
+
+  // 分级提示：只给文字提示，绝不自动填规则
+  const level = hintLevelFor(ch);
+  const hint = ch.hints.find((x) => x.level === level) || ch.hints[0];
+  const hintBox = h('div', { class: 'hint-box', id: 'play-hint' },
+    h('div', { class: 'hint-head' },
+      h('span', {}, `提示 ${level}/3 · 只看需要的一层`),
+      h('span', { class: 'subtle' }, level === 1 ? '轻提示' : level === 2 ? '方法提示' : '词块提示'),
+    ),
+    h('div', { class: 'hint-text', id: 'play-hint-text' }, hint ? hint.text : ''),
+  );
+  const hintControls = h('div', { class: 'hint-controls' });
+  for (const lvl of [1, 2, 3]) {
+    hintControls.appendChild(h('button', {
+      type: 'button', class: `btn btn-tiny hint-level-btn${lvl === level ? ' active' : ''}`, id: `play-hint-${lvl}`,
+      title: lvl === 1 ? '轻提示' : lvl === 2 ? '方法提示' : '更具体的词块提示（不自动填入）',
+      onclick: () => { playHintLevel = lvl; renderPlayStory(); },
+    }, `提示 ${lvl}`));
+  }
+  hintBox.appendChild(hintControls);
+  host.appendChild(hintBox);
+
+  if (ch.warnings && ch.warnings.length) {
+    const warn = h('ul', { class: 'story-warnings', id: 'play-warnings' });
+    for (const w of ch.warnings) warn.appendChild(h('li', {}, w));
+    host.appendChild(warn);
+  }
+
+  // 相位权重与真实原因
+  const meter = h('div', { class: 'phase-meter', id: 'play-phase-meter' },
+    h('span', { class: 'subtle' }, `黑雾 ${ch.presentation.mist}%`),
+    h('div', { class: 'phase-bar', title: `黑雾 ${ch.presentation.mist}% · 云海 ${ch.presentation.cloud}% · 交叠 ${ch.presentation.overlap}%` },
+      h('span', { class: 'seg-mist', style: `width:${ch.presentation.mist}%` }),
+      h('span', { class: 'seg-cloud', style: `width:${ch.presentation.cloud}%` }),
+      h('span', { class: 'seg-overlap', style: `width:${ch.presentation.overlap}%` }),
+    ),
+    h('span', { class: 'subtle' }, `云海 ${ch.presentation.cloud}%`),
+    h('span', { class: 'subtle' }, `交叠 ${ch.presentation.overlap}%`),
+  );
+  host.appendChild(meter);
+  if (ch.presentation.reasons.length) {
+    const reasons = h('ul', { class: 'phase-reasons', id: 'play-phase-reasons' });
+    for (const r of ch.presentation.reasons.slice(0, 5)) reasons.appendChild(h('li', {}, r));
+    host.appendChild(reasons);
+  }
+
+  // 五名失踪守界员/空白工牌伏笔与第六席
+  const sixthNote = ch.endingAchieved
+    ? '名字褪去，重新空白'
+    : ch.milestones.operatorGuest
+      ? '浮现操作者名（登记中）'
+      : '空白，递向桌外';
+  const wardenStrip = h('div', { class: 'warden-strip', id: 'play-wardens' },
+    h('div', { class: 'warden-strip-title' }, '桌上五名守界员：断光面罩，五张空白工牌；第六张空白工牌一直递向第六席。'),
+    h('div', { class: 'warden-cards' },
+      ...Array.from({ length: 5 }, (_, i) => h('span', { class: 'warden-card' },
+        h('span', { class: 'mask-icon', 'aria-hidden': 'true' }, '◡'),
+        `守界员 0${i + 1} · 工牌`, h('span', { class: 'blank-badge', title: '空白工牌' }),
+      )),
+      h('span', { class: 'warden-card', id: 'play-sixth-badge' },
+        '第六席 · ', h('span', { class: 'blank-badge', title: sixthNote }), ` ${sixthNote}`,
+      ),
+    ),
+  );
+  host.appendChild(wardenStrip);
+
+  if (ch.endingAchieved || ch.stageId === 'ruling' || ch.stageId === 'ending') {
+    const rulesBox = h('div', { class: 'ending-rules', id: 'play-ending-rules' },
+      h('div', { class: 'subtle' }, '留在桌上的两条灰色规则（只读）'),
+      ...ch.endingText.map((t) => h('div', {}, h('span', { class: 'rule-mark' }, '◆'), t)),
+    );
+    host.appendChild(rulesBox);
+  }
+}
+
+function togglePlayFromButton(kind) {
+  if (!state) return;
+  if (kind === 'undo') {
+    const parent = state.current.parentId;
+    if (parent) {
+      playContinued = false;
+      void backtrackTo(parent);
+    }
+  } else if (kind === 'restart') {
+    playContinued = false;
+    playHintLevel = 1;
+    lastPlayStageId = null;
+    playCausalOpen = false;
+    void resetSession();
+  } else if (kind === 'causal') {
+    playCausalOpen = !playCausalOpen;
+    updatePlayControls();
+    if (playCausalOpen) {
+      renderPreviewPanel();
+      renderTrace();
+      renderTimeline();
+    }
+  } else if (kind === 'continue') {
+    playContinued = true;
+    setNotice('ok', '结局记录已保留在这条分支：可以继续自由实验；预演不会写入世界，只有“敲钟运行 / 静默开轮”等真实输入才会开启新快照。');
+    renderPlayStory();
+    updatePlayControls();
+    const slots = $('panel-slots');
+    if (slots && slots.scrollIntoView) slots.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 }
 
 function renderHeaderAndViews() {

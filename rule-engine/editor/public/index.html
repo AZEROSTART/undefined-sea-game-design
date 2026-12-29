@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>《谜向》规则沙盒 · 第一关《第六席》</title>
+  <title>《谜向》· 第六席 · 可玩逻辑沙盒</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="brand-mark" aria-hidden="true">◈</div>
       <div>
         <h1>《谜向》· 规则沙盒</h1>
-        <p>第一关《第六席》 · 中文词块规则编辑器与因果反馈 <span class="phase-tag">第二阶段原型</span></p>
+        <p>第一关《第六席》 · 可玩逻辑沙盒 <span class="phase-tag">第三阶段</span></p>
       </div>
     </div>
     <div class="header-status" aria-live="polite">
@@ -24,6 +24,10 @@
   </header>
 
   <section class="run-toolbar" aria-label="运行控制">
+    <div class="toolbar-group mode-switch" role="tablist" aria-label="界面模式">
+      <button id="mode-play" class="btn btn-mode active" type="button" role="tab" aria-selected="true" title="普通玩家试玩入口：剧情引导、六席圆桌与分级提示">试玩引导</button>
+      <button id="mode-studio" class="btn btn-mode" type="button" role="tab" aria-selected="false" title="独立高级编辑器：四槽词块、完整因果与时间线">高级编辑器</button>
+    </div>
     <div class="toolbar-group">
       <button id="btn-ring" class="btn btn-primary" type="button" title="提交草稿并敲钟开轮（Ctrl/⌘+Enter）">敲钟运行</button>
       <button id="btn-silent" class="btn btn-secondary" type="button" title="提交草稿并静默开轮，无玩家初始敲钟（Alt+Enter）">静默开轮</button>
@@ -46,8 +50,34 @@
 
   <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
 
-  <main class="layout">
+  <section id="play-root" class="play-root" aria-label="第六席试玩引导">
+    <div class="play-grid">
+      <aside id="play-story" class="panel play-story" aria-live="polite"></aside>
+      <div class="play-main">
+        <div id="play-table-mount" class="play-mount"></div>
+        <div class="play-actions" role="group" aria-label="试玩控制">
+          <button id="play-undo" class="btn btn-small" type="button" title="回溯到当前快照的上一提交点（撤销一步）">↩ 撤销一步</button>
+          <button id="play-restart" class="btn btn-small btn-ghost" type="button" title="丢弃当前会话，从 S0 重新开始">重新开始</button>
+          <button id="play-toggle-causal" class="btn btn-small btn-ghost" type="button" aria-expanded="false" title="按需展开预演差异、因果追踪与时间线">展开因果与预演</button>
+          <button id="play-continue" class="btn btn-small btn-primary" type="button" hidden title="保留已达成结局记录，继续自由实验">继续实验</button>
+        </div>
+        <div id="play-causal-wrap" class="play-causal-wrap" hidden>
+          <div id="play-preview-mount"></div>
+          <div id="play-trace-mount"></div>
+          <div id="play-timeline-mount"></div>
+        </div>
+        <div id="play-workshop-mount" class="play-mount"></div>
+        <details id="play-gray-details" class="panel play-gray-details" hidden>
+          <summary>已出现的灰色规则（只读）</summary>
+          <div id="play-gray-mount"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout" id="studio-root" hidden>
     <section class="col-left">
+      <div id="studio-slots-mount">
       <section class="panel" id="panel-slots">
         <div class="panel-head">
           <h2>四槽玩家规则 <span class="subtle">草稿编辑</span></h2>
@@ -56,7 +86,9 @@
         <p class="panel-hint">编辑区只改草稿：改任意词块会立刻做无副作用预演；只有点“敲钟运行 / 静默开轮”才提交新规则与快照。每条规则最多 2 个“且”条件（事件触发占 1 个），最多 1 个例外。</p>
         <div id="slots" class="slots"></div>
       </section>
+      </div>
 
+      <div id="studio-gray-mount">
       <section class="panel" id="panel-gray">
         <div class="panel-head">
           <h2>灰色规则 <span class="subtle">系统只读 · 不占玩家槽</span></h2>
@@ -65,9 +97,11 @@
         <p class="panel-hint">灰色规则由章节/灰色书写者加入，不可删除、替换、复制、反转或添加例外；仍进入同一确定性推演与因果追踪。</p>
         <div id="gray-rules" class="gray-list"></div>
       </section>
+      </div>
     </section>
 
     <section class="col-right">
+      <div id="studio-table-mount">
       <section class="panel" id="panel-table">
         <div class="panel-head">
           <h2>六席状态与完成度</h2>
@@ -110,7 +144,9 @@
           </div>
         </div>
       </section>
+      </div>
 
+      <div id="studio-preview-mount">
       <section class="panel" id="panel-preview">
         <div class="panel-head">
           <h2>预演差异与校验</h2>
@@ -127,7 +163,9 @@
         <div id="preview-issues" class="issue-list"></div>
         <div id="preview-diff" class="diff-list"></div>
       </section>
+      </div>
 
+      <div id="studio-trace-mount">
       <section class="panel" id="panel-trace">
         <div class="panel-head">
           <h2>因果追踪 <span class="subtle">按真实事件 ID 与触发实例关联</span></h2>
@@ -142,7 +180,9 @@
           <div id="trace-detail" class="trace-detail">暂无事件记录。</div>
         </div>
       </section>
+      </div>
 
+      <div id="studio-timeline-mount">
       <section class="panel" id="panel-timeline">
         <div class="panel-head">
           <h2>时间线与分支 <span class="subtle">回溯后可换规则分叉</span></h2>
@@ -150,6 +190,7 @@
         </div>
         <div id="timeline-list" class="timeline-list"></div>
       </section>
+      </div>
     </section>
   </main>
 

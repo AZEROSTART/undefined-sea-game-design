@@ -38,4 +38,5 @@ export type { ValidationContext } from './rules.ts';
 export * from './simulation.ts';
 export * from './analysis.ts';
 export * from './engine.ts';
+export * from './chapter.ts';
 export * from './scenarios.ts';
