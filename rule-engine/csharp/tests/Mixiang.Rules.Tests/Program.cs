@@ -19,6 +19,13 @@ internal static class Program
     private static string _fixturePath = string.Empty;
     private static string _manifestPath = string.Empty;
 
+    private static JsonArray MakeArray(params JsonNode?[] items)
+    {
+        var arr = new JsonArray();
+        foreach (var item in items) arr.Add(item);
+        return arr;
+    }
+
     private static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
@@ -1031,7 +1038,7 @@ internal static class Program
         var revoke = JsonNode.Parse("""{"id":"T06.revoke","ownerKind":"player","label":"T06.revoke","subject":{"kind":"id","id":"guest.01"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Become","polarity":"remove","identity":"Guest"}}""")!;
         var restore = JsonNode.Parse("""{"id":"T06.restore","ownerKind":"player","label":"T06.restore","subject":{"kind":"id","id":"guest.01"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Become","polarity":"add","identity":"Guest"}}""")!;
         var (revEngine, _) = CreateEngine(fixture);
-        var revoked = revEngine.Ring(ParseRawRuleSlots(new JsonArray(bellRule.DeepClone(), revoke.DeepClone(), null, null)));
+        var revoked = revEngine.Ring(ParseRawRuleSlots(MakeArray(bellRule.DeepClone(), revoke.DeepClone(), null, null)));
         Assert.Equal("a53ed6c3a1a6016d7ce455b7439c14e1ef1b90f3286be7ef080c7838c562c7ec", revoked.ResultHash, "撤销宾客身份后哈希与 TS 一致");
         Assert.Equal(4, revoked.Goal.Completion, "撤销 guest.01 后 4/6");
         Assert.Equal("BlockedByConflict", revoked.Goal.SeatStatus["seat.01"].Reason, "seat.01 被残留冲突阻断");
@@ -1041,7 +1048,7 @@ internal static class Program
         Assert.Equal(78, revokedState["chapter"]!["presentation"]!["mist"]!.GetValue<int>(), "撤销后黑雾 78");
         Assert.Equal(22, revokedState["chapter"]!["presentation"]!["cloud"]!.GetValue<int>(), "撤销后云海 22");
 
-        var restored = revEngine.Ring(ParseRawRuleSlots(new JsonArray(bellRule.DeepClone(), restore.DeepClone(), null, null)));
+        var restored = revEngine.Ring(ParseRawRuleSlots(MakeArray(bellRule.DeepClone(), restore.DeepClone(), null, null)));
         Assert.Equal("713045cd60f3242f6239e3f85996598e5062e598ab086089efa66fc1344c153c", restored.ResultHash, "恢复身份后哈希与 TS 一致");
         Assert.Equal(0, restored.World.Conflicts.Count, "恢复 Guest 身份后 residual 冲突应清除");
         Assert.Equal(1, restored.World.Anomalies.Count, "历史 residual 异常仍保留以防丢失记录");
@@ -1052,7 +1059,7 @@ internal static class Program
         Assert.Equal(72, restoredState["chapter"]!["presentation"]!["mist"]!.GetValue<int>(), "恢复后黑雾 72");
         Assert.Equal(28, restoredState["chapter"]!["presentation"]!["cloud"]!.GetValue<int>(), "恢复后云海 28");
 
-        var again = revEngine.Ring(ParseRawRuleSlots(new JsonArray(bellRule.DeepClone(), null, null, null)));
+        var again = revEngine.Ring(ParseRawRuleSlots(MakeArray(bellRule.DeepClone(), null, null, null)));
         Assert.Equal("5b2abab75ad967775d5f84a744faa0bfca2091eeaf50bfb884fdacaa5532831c", again.ResultHash, "再响哈希与 TS 一致");
         Assert.Equal(5, again.Goal.Completion, "再响恢复 5/6");
         Assert.Equal("Fulfillment", again.Goal.SeatStatus["seat.01"].Via, "seat.01 恢复履约");
@@ -1183,7 +1190,7 @@ internal static class Program
             "PROTECTED_IDENTITY@action.identity#F.base");
         AssertIssueKeys(Validate(Mut(r => r["action"] = JsonNode.Parse("""{"kind":"Become","polarity":"add","identity":"Nonexistent"}"""))),
             "PERMISSION_DENIED@action.identity#F.base");
-        Assert.Equal(0, DraftValidator.ValidateDraft(new JsonArray(Mut(r => r["action"] = JsonNode.Parse("""{"kind":"Become","polarity":"add","identity":"Nonexistent"}"""))), world, new[] { "become:Nonexistent" }).Count,
+        Assert.Equal(0, DraftValidator.ValidateDraft(MakeArray(Mut(r => r["action"] = JsonNode.Parse("""{"kind":"Become","polarity":"add","identity":"Nonexistent"}"""))), world, new[] { "become:Nonexistent" }).Count,
             "显式解锁 become:Nonexistent 后 Become Nonexistent 应通过校验");
         AssertIssueKeys(Validate(Mut(r => r["action"] = JsonNode.Parse("""{"kind":"Become","polarity":"add","identity":"6/6"}"""))),
             "TARGET_PROTECTED@action.identity#F.base");
@@ -2277,7 +2284,7 @@ internal static class Program
         var tamperDanger = CloneFixture();
         FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![8]!["expect"]!["resultHash"] = new string('f', 64);
         FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![9]!["expect"]!["goal"]!["seatStatus"]!["seat.06"]!["via"] = "Fulfillment";
-        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![9]!["expect"]!["ruleState"]!["activeGrayRules"] = new JsonArray("gray.G");
+        FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![9]!["expect"]!["ruleState"]!["activeGrayRules"] = MakeArray("gray.G");
         FindCase(tamperDanger, "danger-and-safe-ending")["steps"]![6]!["expect"]!["proof"]!["ledger"] = new JsonArray();
         var r2 = ReplayVerifier.VerifyFixture(tamperDanger, manifest);
         Assert.True(!r2.Ok, "篡改危险/安全结局预期必须失败");
@@ -2374,7 +2381,7 @@ internal static class Program
         var mixed = Validate(RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), ""), RingRule(JsonNode.Parse("""{"kind":"type","type":"Bell"}"""), "X"));
         AssertIssueKeys(mixed, "INVALID_RULE@rules[0]#");
         // 通过引擎提交同一非法草稿（解析前校验）不会 NRE，也不写时间线。
-        var rawDraft = new JsonArray((JsonNode)RingRule(JsonNode.Parse("42"), "X").DeepClone());
+        var rawDraft = MakeArray((JsonNode)RingRule(JsonNode.Parse("42"), "X").DeepClone());
         var draftIssues = DraftValidator.ValidateDraft(rawDraft, world, Array.Empty<string>());
         AssertIssueKeys(draftIssues, "INVALID_RULE@subject#X", "ACTION_SUBJECT_MISMATCH@action#X");
     }

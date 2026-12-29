@@ -24,8 +24,16 @@ public static class StableJson
     public static string Sha256Hex(string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
+#if NETSTANDARD2_1
+        using var sha = SHA256.Create();
+        var hash = sha.ComputeHash(bytes);
+        var sb = new StringBuilder(hash.Length * 2);
+        foreach (var b in hash) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+        return sb.ToString();
+#else
         var hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash).ToLowerInvariant();
+#endif
     }
 
     private static void Write(StringBuilder sb, JsonNode? node)

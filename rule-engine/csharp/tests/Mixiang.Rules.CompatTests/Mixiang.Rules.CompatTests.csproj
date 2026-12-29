@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <StartupObject>Mixiang.Rules.Compat.Launcher</StartupObject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Launcher.cs" />
+    <Compile Include="../Mixiang.Rules.Tests/Program.cs" Link="Program.cs" />
+    <Reference Include="Mixiang.Rules">
+      <HintPath>../../src/Mixiang.Rules/bin/$(Configuration)/netstandard2.1/Mixiang.Rules.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="BuildNetStandard21Rules" BeforeTargets="ResolveAssemblyReferences">
+    <MSBuild Projects="../../src/Mixiang.Rules/Mixiang.Rules.csproj" Targets="Restore" Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="../../src/Mixiang.Rules/Mixiang.Rules.csproj" Targets="Build" Properties="TargetFramework=netstandard2.1;Configuration=$(Configuration)" />
+  </Target>
+</Project>

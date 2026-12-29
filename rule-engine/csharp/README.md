@@ -2,7 +2,7 @@
 
 本目录是独立于 TypeScript 引擎的纯 C# 规则核心与验证程序，用于回答“同一份冻结夹具，能否由 C# 从输入独立推演出同样的状态、计分、事件顺序、杯位姿与 ResultHash”。它只读冻结 JSON（`../test/fixtures/cross-engine/v1/replay-suite.json` 与 `../editor/public/runtime/nodes.json`），不包含任何预期代算或按案例写死；所有预期仅用于最后的字段级比对，C# 运行时不调用 Node/TS，也不读取预期来驱动推演。
 
-> **运行边界**：这里是 **.NET 10 控制台程序** 的实测结果，**不是 Unity 运行结果**。本机没有安装 Unity，未启动 Unity Editor、未运行 EditMode/PlayMode 测试，也未验证 Unity 的 `JsonUtility`/Newtonsoft/坐标手性差异；不宣称 Windows/Linux/移动端/IL2CPP/AOT 全平台等价。第四阶段浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），本轮文档核查未重跑浏览器 3D。
+> **运行边界**：这里是 **.NET 10 控制台程序** 与 **.NET Standard 2.1 类库的独立编译/加载验证** 实测结果，**不是 Unity 运行结果**。本机没有安装 Unity，未启动 Unity Editor、未运行 EditMode/PlayMode 测试，也未验证 Unity 的 `JsonUtility`/Newtonsoft/坐标手性差异或 IL2CPP/AOT；不宣称 Windows/Linux/移动端/Unity/IL2CPP/AOT 全平台等价。第四阶段浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），本轮文档核查未重跑浏览器 3D。Unity 6 接入前兼容性验证细节见 §1.3。
 
 ## 1. 可复现环境与命令
 
@@ -15,7 +15,7 @@
     `1db34f3f6d3fe608807796e7baa4aa92f28745942976e52182705687ee37e63a178ef11bc84898b1888ef80da9dedad610f21a2bce34d5e5834dc0957732e4ae`
   - 便携 SDK 归档 `sdk.tar.gz`：
     `4930fde3d05c805ea811953d18fdad639dc5b06d865a24a5cbfa19552ec136b5cd30795d73c9cac5df4ec7e3f8c9236df154d2edb3ee3adbee0156f674cf4543`
-- 禁用遥测且不写系统：`DOTNET_CLI_TELEMETRY_OPTOUT=1`、`DOTNET_NOLOGO=1`、`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`、`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`、`DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1`；使用隔离的 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`；未安装/sudo/改 shell 配置。项目零 NuGet 依赖。
+- 禁用遥测且不写系统：`DOTNET_CLI_TELEMETRY_OPTOUT=1`、`DOTNET_NOLOGO=1`、`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`、`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`、`DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1`；使用隔离的 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`；未安装/sudo/改 shell 配置。`net10.0` 目标仍零 NuGet 依赖；仅 `netstandard2.1` 目标条件引用 `System.Text.Json 8.0.6`（见 §1.3，需首次还原到隔离包缓存）。
 
 ### 1.2 实跑命令
 
@@ -42,6 +42,79 @@ npm run replay:verify   # 初态 1 项 + 6 案例 / 27 操作，24774 项字段�
 - 测试程序支持可选参数 `--fixture <path> --manifest <path>`；默认从当前目录/程序目录向上查找仓库内的冻结夹具与 `nodes.json`。
 - 退出码：全部测试通过返回 0，任一失败返回 1；每条差异打印精确 JSON 路径、expected、actual。
 - `bin/`、`obj/` 已在 `.gitignore` 排除；校验器只读，不写夹具与 `nodes.json`。
+- 新增 netstandard2.1 成品加载验证入口（见 §1.3）：
+  `dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release`
+  （也可加 `-- --fixture <path> --manifest <path>` 覆盖夹具/清单路径；`--closure <dir>` 指定待测产物目录）。
+
+### 1.3 Unity 6 接入前规则核心编译兼容性验证（netstandard2.1 多目标；Unity 实跑仍待测）
+
+> 本节是 **独立编译 + net10 测试宿主加载 netstandard2.1 产物** 的验证，不是 Unity Editor/IL2CPP 运行证据。未安装 Unity，未跑 EditMode/PlayMode，Unity/IL2CPP 运行与包内 DLL 冲突处理仍待 Unity 工程实测。
+
+#### 1.3.1 Unity 6 官方文档核对（访问日期 2026-12-29，Unity 6.0 LTS 手册）
+
+- **API 兼容级别与托管插件目标**：<https://docs.unity.com/en-us/engine/6000.0/manual/programming-environment/overview-of-dot-net-in-unity/dotnet-profile-support>
+  - Unity 6 默认 API 兼容级别为 **.NET Standard 2.1**；也可选 .NET Framework 4.8 + 部分 .NET Standard 2.1 API。
+  - 托管插件编译目标支持表：`.NET Standard (any version)` 在两种级别下均 **Supported**；`.NET Framework (any version)` 在 .NET Standard 2.1 下仅 Limited support；`.NET Core (any version)` **Not Supported**。
+  - 官方明确提醒：第三方 .NET 库需在广泛 Unity 配置/平台上测试；IL2CPP AOT 不支持运行时动态代码生成，需考虑第三方库的兼容性/体积/性能差异。
+- **托管插件（Managed plug-ins）**：<https://docs.unity.com/en-us/engine/6000.0/manual/programming-environment/plug-ins/managed>
+  - 托管插件是在 Unity 外部编译成 DLL 的 .NET 程序集，可直接放入 Unity 工程使用；不含 Unity API 的 DLL 不需要引用 UnityEngine/UnityEditor；构建所用编译器需先小规模验证与 Unity 兼容。
+- **C# 编译器版本**：<https://docs.unity.com/en-us/engine/6000.0/manual/programming-environment/overview-of-dot-net-in-unity/csharp-compiler>
+  - Unity 6 使用 **C# 9.0**；`init`/record 所需的 `System.Runtime.CompilerServices.IsExternalInit` 在 Unity 所用 profile 中不提供，官方建议用户自行声明该类型；不支持模块初始化器、协变返回等部分 C# 9 特性。
+- 对本项目的直接含义：核心以 **netstandard2.1 预编译 DLL**（而非把当前 C# 10+ 源码直接放进 Assets 让 Unity C# 9 编译）作为托管插件目标，编译目标与 Unity 支持表一致；但源码使用 `required`/`init`/集合表达式/文件范围命名空间等新语法，netstandard2.1 目标通过内部 polyfill 属性编译，**不能假定源码可直接作为 Unity 脚本编译**。
+- 兼容性实测编译证据（临时副本，基线 `a624ecf`，便携 SDK 10.0.405）：仅把库改成 `netstandard2.1` 时出现 454 个 `CS0518`（`IsExternalInit`）、132 个 `CS0656`（`RequiredMemberAttribute`/`CompilerFeatureRequiredAttribute`）、178 个 `CS0246`（`JsonNode`/`JsonObject`/`JsonArray`/`JsonValue` 等）、32 个 `CS0234`（`System.Text.Json` 命名空间）、`GeneratedRegex` 相关 `CS0246`/`CS8795`，另探针确认 `SHA256.HashData` 与 `Convert.ToHexString` 不在 netstandard2.1（`CS0117`）。小范围修改后编译通过、0 警告。
+
+#### 1.3.2 实际小范围改动与命令
+
+- `src/Mixiang.Rules/Mixiang.Rules.csproj`：`TargetFrameworks=net10.0;netstandard2.1`；仅 `netstandard2.1` 条件引用 `System.Text.Json 8.0.6`（`PrivateAssets` 默认 → 运行时随该目标输出，但不会流入 `net10.0` 目标）；`netstandard2.1` 开启 `CopyLocalLockFileAssemblies` 以便加载验证获得明确闭包；启用 `packages.lock.json` 锁定还原图。
+- `src/Mixiang.Rules/NetStandard21Polyfills.cs`：仅 `#if NETSTANDARD2_1` 定义内部 `IsExternalInit`/`RequiredMemberAttribute`/`CompilerFeatureRequiredAttribute`/`SetsRequiredMembersAttribute`，避免与 .NET 10 BCL 或 Unity/其他插件中的同名类型冲突。
+- `src/Mixiang.Rules/Compare.cs`：`[GeneratedRegex]` 源生成器改为等价的 `static readonly Regex`（`RegexOptions.CultureInvariant`，模式不变），两端目标共用。
+- `src/Mixiang.Rules/CanonicalJson.cs`：仅 `NETSTANDARD2_1` 分支用 `SHA256.Create()/ComputeHash` + 小写 hex；`net10.0` 保留原 `SHA256.HashData`/`Convert.ToHexString`。
+- `tests/Mixiang.Rules.Tests/Program.cs`：新增 `MakeArray(params JsonNode?[] items)` 小助手并把 6 处带参数的 `new JsonArray(...)` 改为 `MakeArray(...)`（参数为空的 `new JsonArray()` 不变）；因为 net10 宿主编译时面向 STJ 10 会选 `JsonArray(ReadOnlySpan<JsonNode>)` 新构造器，在强制加载 STJ 8.0.6 时该调用会 `MissingMethodException`。`MakeArray` 仅使用 STJ 8/10 都有的无参构造 + `Add`，断言与测试语义不变。
+- `tests/Mixiang.Rules.CompatTests/`：新增可重复的 netstandard2.1 成品加载验证入口。net10 宿主进程用自定义 `AssemblyLoadContext` 仅从 `src/Mixiang.Rules/bin/<Configuration>/netstandard2.1` 加载核心与运行时闭包，调用同一份 `Program.cs` 的 37 项测试（含六案例回放/24774 项比对），并断言：闭包 DLL 集合精确等于 5 项、`Mixiang.Rules` 目标为 `.NETStandard,Version=v2.1` 且从该目录加载、`System.Text.Json` 从该目录加载且程序集版本 `8.0.0.0`、默认 ALC 中 `System.Text.Json` 数量为 0；最后打印各程序集实际路径/版本/SHA-256。
+- 实跑命令（隔离环境同上；首次还原需访问 NuGet 或已预热的隔离 `NUGET_PACKAGES`，本次使用隔离临时缓存，未写系统/用户全局目录）：
+
+```sh
+cd rule-engine/csharp
+dotnet restore src/Mixiang.Rules/Mixiang.Rules.csproj --locked-mode
+dotnet run --project tests/Mixiang.Rules.Tests/Mixiang.Rules.Tests.csproj -c Release
+dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release
+# 可选显式夹具/清单：
+dotnet run --project tests/Mixiang.Rules.CompatTests/Mixiang.Rules.CompatTests.csproj -c Release -- \
+  --fixture ../test/fixtures/cross-engine/v1/replay-suite.json \
+  --manifest ../editor/public/runtime/nodes.json
+# NuGet 已知漏洞审计（隔离环境）：
+dotnet list src/Mixiang.Rules/Mixiang.Rules.csproj package --vulnerable --include-transitive
+```
+
+#### 1.3.3 依赖与闭包逐项核对（按实际 assets / 程序集引用，不把 NuGet 表当 Unity 复制清单）
+
+- **NuGet 还原图（`netstandard2.1` 目标，`obj/project.assets.json` 与 `packages.lock.json` 一致）**：直接包 1 个 `System.Text.Json 8.0.6`；传递包 3 个 `Microsoft.Bcl.AsyncInterfaces 8.0.0`、`System.Text.Encodings.Web 8.0.0`、`System.Runtime.CompilerServices.Unsafe 6.0.0`。构建期目标包 `NETStandard.Library.Ref 2.1.0` 只用于编译，不是运行资产。`net10.0` 目标 `projectFileDependencyGroups` 为空、lock 文件中 `"net10.0": {}`，依赖按目标隔离。
+- **实际运行资产（5 个 DLL，闭包目录精确集合）**：
+
+| 资产 | 包/版本 | 资产路径 | asmVersion / fileVersion | SHA-256（实跑输出） |
+| --- | --- | --- | --- | --- |
+| `Mixiang.Rules.dll` | 本项目 | 构建输出 `netstandard2.1` | 1.0.0.0 / 1.0.0.0；TFM `.NETStandard,Version=v2.1` | `a76146aa6ec47a8e078354c30a4e2d37595d48aff4cefdade0226087a8861cbe` |
+| `System.Text.Json.dll` | System.Text.Json 8.0.6 | `lib/netstandard2.0/System.Text.Json.dll` | 8.0.0.0 / 8.0.1825.31117；TFM `.NETStandard,Version=v2.0` | `f80c939be592939ca3bbbc9ddf61bb137ce201ec38d70005915cb70acf2d4cc3` |
+| `System.Text.Encodings.Web.dll` | System.Text.Encodings.Web 8.0.0 | `lib/netstandard2.0/System.Text.Encodings.Web.dll` | 8.0.0.0 / 8.0.23.53103；TFM `.NETStandard,Version=v2.0` | `5ad1f348223f281c34b9b857445a1c3412a430026ef049aeac641c53a92408be` |
+| `Microsoft.Bcl.AsyncInterfaces.dll` | Microsoft.Bcl.AsyncInterfaces 8.0.0 | `lib/netstandard2.1/Microsoft.Bcl.AsyncInterfaces.dll` | 8.0.0.0 / 8.0.23.53103；TFM `.NETStandard,Version=v2.1` | `136d5965cf4768e8420b547a8bddea882921f426c371833d558a858a2f0c235a` |
+| `System.Runtime.CompilerServices.Unsafe.dll` | System.Runtime.CompilerServices.Unsafe 6.0.0 | `lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll` | 6.0.0.0 / 6.0.21.52210 | `01748200f2400c742aa689f1f5101bd6298efdfd92c00c18f4fa473847235ba9` |
+
+（核心为 `Deterministic=true`，SHA-256 随源码/构建环境变化；以每次运行 `compat-load` 实打输出为准。）
+
+- **程序集引用闭包**：`Mixiang.Rules` 仅引用 `netstandard 2.1.0.0` 与 `System.Text.Json 8.0.0.0`。`System.Text.Json` 的 netstandard2.0 资产引用 `netstandard 2.0.0.0`、`System.Memory 4.0.1.2`、`System.Text.Encodings.Web 8.0.0.0`、`System.Numerics.Vectors 4.1.3.0`、`System.Threading.Tasks.Extensions 4.2.0.1`、`Microsoft.Bcl.AsyncInterfaces 8.0.0.0`、`System.Buffers 4.0.2.0`、`System.Runtime.CompilerServices.Unsafe 6.0.0.0`；`System.Text.Encodings.Web` 引用 `System.Memory`、`Unsafe`、`System.Buffers`；`Microsoft.Bcl.AsyncInterfaces` 仅引用 `netstandard 2.1.0.0`；`Unsafe` 仅引用 `netstandard 2.0.0.0`。
+- **框架已提供项（不是 NuGet 运行时闭包的一部分，勿从旧 NuGet 包复制覆盖）**：`System.Text.Json` 的 nuspec 声明 `System.Buffers 4.5.1`、`System.Memory 4.5.5`、`System.Numerics.Vectors 4.4.0`、`System.Threading.Tasks.Extensions 4.5.4`，但 `NETStandard.Library.Ref 2.1.0` 的 `ref/netstandard2.1` 已包含 `System.Buffers.dll`、`System.Memory.dll`、`System.Numerics.Vectors.dll`、`System.Threading.Tasks.Extensions.dll` 等程序集；SDK 10 多目标包裁剪因此把 4 个包从 `netstandard2.1` 运行时图移出（`project.assets.json` 实际运行时列表只有上表 4 个 NuGet 包）。在本次 net10 测试宿主中，这 4 个程序集与 `netstandard` 由共享框架 `dotnet/shared/Microsoft.NETCore.App/10.0.16/` 实际加载提供：`netstandard 2.1.0.0`、`System.Buffers 10.0.0.0`、`System.Memory 10.0.0.0`、`System.Numerics.Vectors 10.0.0.0`、`System.Threading.Tasks.Extensions 10.0.0.0`（均 `tfm=.NETCoreApp,Version=v10.0`，`fileVersion=10.0.1626.57010`）。Unity 侧必须由 Unity 的 .NET Standard 2.1 profile 提供这些类型；**是否与 Unity 6 自带 profile 完全匹配尚未在 Unity 验证**。
+- **Unity 插件打包提示**：不要把整个 NuGet 依赖表或旧单目标还原出的 8 个包 DLL 全量复制进 Unity（尤其 `System.Memory`/`System.Buffers`/`System.Numerics.Vectors`/`System.Threading.Tasks.Extensions` 的旧 netstandard2.0 包 DLL 可能与 Unity 自带程序集冲突）。本项目可交付的 netstandard2.1 编译产物目录只有上表 5 个 DLL；实际接入 Unity 时先检查工程/其他包是否已提供兼容版本，避免重复 DLL 造成类型冲突，必要时应使用 asmdef/版本约束/程序集别名等 Unity 工程方案。**以上只是编译与宿主加载证据，不构成 Unity/IL2CPP 可直接运行的保证。**
+
+#### 1.3.4 测试宿主实际加载路径与版本（验证是否被 net10 自带 JSON 顶替）
+
+- **结论：普通 net10 宿主默认加载路径会用 .NET 10 自带的 `System.Text.Json 10.0.16` 顶替 8.0.6**（`dotnet/shared/Microsoft.NETCore.App/10.0.16/System.Text.Json.dll`，程序集 10.0.0.0）；临时副本中直接以默认 ALC 运行 net10 宿主加载 netstandard2.1 产物时，实测因测试程序对新 STJ 构造器的调用与 8.0.6 不匹配而 4 项失败，故不能把那种运行当作 8.0.6 验证。现 `CompatTests` 在默认 ALC 之外建立自定义 `AssemblyLoadContext("MixiangCompat")`，显式从产物目录加载 `Mixiang.Rules.dll` + 4 个闭包 DLL，并在运行后断言/打印：
+  - `Mixiang.Rules`：asmVersion 1.0.0.0，TFM `.NETStandard,Version=v2.1`，路径 `src/Mixiang.Rules/bin/Release/netstandard2.1/Mixiang.Rules.dll`；
+  - `System.Text.Json`：asmVersion 8.0.0.0，fileVersion 8.0.1825.31117，TFM `.NETStandard,Version=v2.0`，路径 `src/Mixiang.Rules/bin/Release/netstandard2.1/System.Text.Json.dll`；
+  - `default-context System.Text.Json count=0`；另一侧 `System.Text.Encodings.Web 8.0.0.0`、`Microsoft.Bcl.AsyncInterfaces 8.0.0.0`、`System.Runtime.CompilerServices.Unsafe 6.0.0.0` 均从产物目录加载；
+  - `compat-checks` 6 项全部 PASS：`closure-dll-set-exact`、`rules-loaded-from-closure`、`rules-targets-netstandard2.1`、`json-loaded-from-closure`、`json-assembly-version-8.0.0.0`、`default-context-json-not-loaded`。
+- 原有 net10 测试仍用原命令、走 net10 目标（`tests/Mixiang.Rules.Tests` 引用多目标库时选 `net10.0` 目标；输出目录无 JSON DLL，使用共享框架 STJ 10.0.16），`37 passed, 0 failed` 且六案例 `24774` 项 0 差异；`CompatTests` 强制加载 netstandard2.1 产物与 STJ 8.0.6，同样 `37 passed, 0 failed`、`24774` 项 0 差异。两个宿主验证的是同一套源码/同一份冻结夹具；测试程序在 net10 编译、在自定义 ALC 运行时绑定 8.0.6，因此已改用 STJ 8 也存在的构造 API，避免把 STJ 10 新 API 混入验证。TS 侧 `npm test` 92/92、`npm run replay:verify` 24774 项 0 差异，夹具与 `nodes.json` 未改。
+- **NuGet 审计**：2026-12-29 对 `Mixiang.Rules.csproj`（含传递依赖）执行 `dotnet list ... package --vulnerable --include-transitive`，源 `https://api.nuget.org/v3/index.json`，结果“没有易受攻击的包”。限制：审计仅反映执行时 NuGet 源已知漏洞公告对直接/传递 NuGet 包的匹配，不等同完整安全审计，不覆盖 Unity/IL2CPP/BCL 运行问题、未公开漏洞、许可证、体积或性能；离线或源不同会得到不同结果；本次使用 `System.Text.Json` 8.0.6（8.0 线最新补丁），锁定文件记录此图。
+- **仍待 Unity 实测的风险**：Unity 6 Editor/Player（Mono 与 IL2CPP/AOT）加载 5 DLL 闭包、Unity .NET Standard 2.1 profile 对 `System.Memory`/`Buffers`/`Numerics.Vectors`/`Tasks.Extensions` 的提供与版本、`System.Text.Json` 在 IL2CPP/AOT 裁剪/stripping 下的反射与运行时行为、与 Unity 自带或其他插件 `System.*` DLL 的冲突、C# 9 脚本消费 `init`/`required` 元数据与内部 polyfill 属性是否正常；Unity 官方对第三方库/AOT 有明确警告，本机无 Unity 未安装，未做实机验证。回退方案：撤销本次多目标与 CompatTests 改动即可回到纯 `net10.0` 零 NuGet 核心（规则核心/夹具未改）。
 
 ## 2. 本轮实测结果（代码版本 `c3ad7df`；便携 .NET SDK 10.0.405；Unity 未实跑）
 
@@ -185,7 +258,10 @@ note: C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链
 | `src/Mixiang.Rules/Projection.cs` | 把快照投影为夹具 `ExpectedState` 形状（只读观察，不含预期常量）。 |
 | `src/Mixiang.Rules/Compare.cs` | 字段级深度比对器：数组顺序、对象键集合、字符串/布尔/null/整数精确比对；仅 `cupPoses.cup.NN.basePosition/baseQuaternion[N]` 使用 `\|expected-actual\| <= 1e-6`；布尔差异按值比较并输出 JSON 路径。 |
 | `src/Mixiang.Rules/Verifier.cs` | 独立 v1 规格（`REQUIRED_CASES`、`TRUSTED_VOCABULARY`、`TRUSTED_GRAY_RULES`、配置常量与容差上限）、配置/容差漂移校验、全案例结构校验、`initialWorld` 全树自洽校验（含畸形结构可读报错）、行为层支持 `ring/silentOpen/focus/backtrack/retainEvidence/clearEvidence/manualLeave` 并覆盖全部 6 个案例。 |
-| `tests/Mixiang.Rules.Tests/Program.cs` | 零依赖控制台测试套件（37 项，含六案例/27 操作校验、回溯分叉与证据隔离、危险/安全结局、手动离席/绕过证明链负例、Badge Display 正反例、focus/组合 B/回溯、灰规优先正反例、initialWorld 全树/未知字段/畸形结构负例、草稿校验边界、既有组合 A/C/ResidualSeat/排序/回滚负例）。 |
+| `tests/Mixiang.Rules.Tests/Program.cs` | 零依赖控制台测试套件（37 项，含六案例/27 操作校验、回溯分叉与证据隔离、危险/安全结局、手动离席/绕过证明链负例、Badge Display 正反例、focus/组合 B/回溯、灰规优先正反例、initialWorld 全树/未知字段/畸形结构负例、草稿校验边界、既有组合 A/C/ResidualSeat/排序/回滚负例）；`MakeArray` 助手使构造 API 兼容 STJ 8/10。 |
+| `src/Mixiang.Rules/NetStandard21Polyfills.cs` | 仅 netstandard2.1 编译的内部编译器属性 polyfill（`IsExternalInit`/`RequiredMemberAttribute`/`CompilerFeatureRequiredAttribute`/`SetsRequiredMembersAttribute`）。 |
+| `src/Mixiang.Rules/packages.lock.json` | `netstandard2.1` 目标 NuGet 还原锁定图（`System.Text.Json 8.0.6` + 3 个传递包；`net10.0` 为空）。 |
+| `tests/Mixiang.Rules.CompatTests/` | net10 测试宿主 + 自定义 `AssemblyLoadContext`：仅从 netstandard2.1 产物目录加载核心与 5 DLL 闭包，复用同一份 37 项测试并断言加载路径/目标框架/STJ 版本/默认 ALC 未加载 STJ。 |
 
 确定性要点：所有字典使用 `StringComparer.Ordinal`；仅 TS 使用 `localeCompare` 的排序位点改用 `JsCollation`（其余 TS 默认 `.sort()` 保持码元序）；事件 `serial` 单次输入内单调递增；同批事件按 `RoundStarted=0/ObserveStarted=0/BellRung=1/RaiseSucceeded=2/AllSeatedRaised=3/Leave=4` 排序并稳定排序；`sum/round` 用 JS 风格 `floor(x+0.5)`；不使用时间、随机数、环境 locale 或哈希集合迭代顺序；引擎不读取夹具 `expect`。
 
@@ -198,9 +274,9 @@ note: C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链
 5. **哈希浮点边界**：当前 ResultHash 载荷只含整数/布尔/字符串/null；`StableJson` 对非哈希浮点字段只做调试用最短往返近似，不作为已验证的 JS 浮点格式实现。
 6. **章节与表现**：`Chapter.cs` 按 `chapter.ts` 公式实现阶段/权重/提示；本机字段验证已覆盖 `prologue`、`bell`、`retain`、`nearest`、`seatMaster`、`reflection`、`proof`、`registration`、`danger`、`dangerSeated`、`ruling`、`ending` 与组合 A 沙盒 6/6；`free` 分支（达成安全结局后继续实验）与更复杂多分支历史路径未在 C# 夹具实测。
 7. **跨分支重复/并发**：C# 单引擎顺序提交与回溯已验证；多引擎并发或同一快照并行提交的线程安全未设计/未测。
-8. **平台与 Unity**：仅在 macOS arm64 + 便携 .NET SDK 10.0.405（.NET 10 控制台）实测；未在 Unity EditMode/PlayMode、Windows、Linux、移动端或 IL2CPP/AOT 下运行；未验证 Unity 侧 JSON 库、`Quaternion` 符号/手性/坐标转换或动画插值；未测性能/内存与多线程；不宣称全平台等价。浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），不是本轮 C# 复验，也不代表 Unity 运行结果。
+8. **平台与 Unity**：仅在 macOS arm64 + 便携 .NET SDK 10.0.405（.NET 10 控制台）实测；已额外完成 netstandard2.1 多目标独立编译与 net10 宿主强制加载 STJ 8.0.6 的 37/37 验证（§1.3），但未在 Unity EditMode/PlayMode、Windows、Linux、移动端或 IL2CPP/AOT 下运行；未验证 Unity 侧 JSON 库、`Quaternion` 符号/手性/坐标转换或动画插值；未测性能/内存与多线程；不宣称全平台等价。浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），不是本轮 C# 复验，也不代表 Unity 运行结果。
 9. **校验边界**：TS `validateDraft` 已修复 `subject` 为 `null`/缺失/畸形时的 `TypeError`，本次差分覆盖 8 动作 × 9 种畸形 subject（73 个草稿变体输出完全一致）；更早复审报告提到的 9 处其他畸形值诊断消息文本差异（如 `null` vs `undefined` 文案）未在本轮统一。C# 对 `initialWorld` 顶层未知字段更严格（TS 自洽比较会忽略顶层额外键而 C# 全树比较报错），这是为落实“未知字段不被静默丢弃”而有意收紧；`initialWorld` 自洽层本身不替代独立 S0 规格/生成器重建，合法形状的已知值篡改由独立 `initialState`/哈希/案例重放层捕获；畸形 `initialWorld` 目前以 `$.initialWorld` 聚合差异报告而非逐字段路径。
-10. **写入边界**：C# 侧只读冻结夹具与 `nodes.json`，不提供重新生成/覆盖夹具命令；TS 仅最小修复 `src/rules.ts` 空值保护并新增测试，未改冻结夹具、玩法设计、美术或编辑器；所有改动仅本地提交，未推送远端。
+10. **写入边界**：C# 侧只读冻结夹具与 `nodes.json`，不提供重新生成/覆盖夹具命令；TS 仅最小修复 `src/rules.ts` 空值保护并新增测试，未改冻结夹具、玩法设计、美术或编辑器；本次兼容性验证仅改 C# 库/测试/文档并新增 CompatTests 与 lock 文件，不改规则玩法、夹具、`nodes.json` 或二进制产物；所有改动仅本地提交，未推送远端。
 
 ## 6. TS 回归复跑（当前 `c3ad7df`：92/92；冻结夹具/玩法/美术/系统配置未改）
 

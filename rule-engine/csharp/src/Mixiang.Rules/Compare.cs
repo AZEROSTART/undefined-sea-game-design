@@ -34,7 +34,7 @@ public sealed class CompareResult
 /// 仅 cupPoses.cup.NN.basePosition/baseQuaternion 分量使用绝对浮点容差（|expected-actual| <= tol）。
 /// 输出 JSON 路径，如 $.cases[0].steps[0].expect.goal.completion。
 /// </summary>
-public static partial class JsonComparer
+public static class JsonComparer
 {
     /// <summary>JsonNode 数字可能是 int/long/double（来自解析或构造）；统一按 double 精确读出。</summary>
     public static double AsDouble(JsonNode node)
@@ -49,8 +49,11 @@ public static partial class JsonComparer
         return double.Parse(node.ToJsonString(), CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex(@"(?:^|\.)cupPoses\.cup\.\d+\.(basePosition|baseQuaternion)\[\d+\]$")]
-    private static partial Regex PosePathRegex();
+    private static readonly Regex PosePathRegexInstance = new(
+        @"(?:^|\.)cupPoses\.cup\.\d+\.(basePosition|baseQuaternion)\[\d+\]$",
+        RegexOptions.CultureInvariant);
+
+    private static Regex PosePathRegex() => PosePathRegexInstance;
 
     public static double ToleranceFor(string path, CompareOptions options)
     {

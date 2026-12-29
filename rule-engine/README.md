@@ -7,7 +7,7 @@
 - **当前版本与冻结基线**：本轮文档复验针对本地提交 `c3ad7df`（未推送）；冻结基准仍是仓库内 v1 跨引擎夹具 `test/fixtures/cross-engine/v1/replay-suite.json`（SHA-256 `63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`）与 `editor/public/runtime/nodes.json`（SHA-256 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`），本次未修改。
 - **TS 回归**：`npm test` **92/92 通过**（在 `c3ad7df` 前 86 项基础上新增 `test/phase5-focus-badge-validation.test.ts` 6 项）；`npm run replay:verify` 为初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**。
 - **C# 独立验证**：`rule-engine/csharp/` 的独立 .NET 10 控制台程序（不调用 Node/TS）已用便携 .NET SDK 10.0.405 在 macOS arm64 编译并运行：**37/37 通过**，其 `verify` 对同一冻结夹具同样为 6 案例 / 27 操作 **24,774 项、0 差异**（config 102、structure 39、initialWorld 292、initialState 291、27 步行为 24050）。详见 [`csharp/README.md`](csharp/README.md)。
-- **明确边界**：C# 结果是 **.NET 10 控制台**实测，**不是 Unity 运行结果**（本机未安装 Unity，未跑 Editor/EditMode/PlayMode）；第四阶段浏览器 3D 为此前单独在 Orca 内置浏览器 1440px 桌面视口验证的既有记录，本轮文档核查未重跑浏览器 3D；验证仅限 macOS arm64 上的 Node v26.13.0 与 .NET 10.0.405，不宣称 Windows/Linux/移动端/Unity/IL2CPP 全平台等价。历史阶段数字（如 `d865e49` 当时 60 项、第四阶段收尾时 77 项、`c3ad7df` 前 86 项）仅说明各自当时状态。
+- **明确边界**：C# 结果是 **.NET 10 控制台**与 **netstandard2.1 独立编译/宿主加载验证**实测，**不是 Unity 运行结果**（本机未安装 Unity，未跑 Editor/EditMode/PlayMode/IL2CPP）；第四阶段浏览器 3D 为此前单独在 Orca 内置浏览器 1440px 桌面视口验证的既有记录，本轮文档核查未重跑浏览器 3D；验证仅限 macOS arm64 上的 Node v26.13.0 与 .NET 10.0.405，不宣称 Windows/Linux/移动端/Unity/IL2CPP 全平台等价。历史阶段数字（如 `d865e49` 当时 60 项、第四阶段收尾时 77 项、`c3ad7df` 前 86 项）仅说明各自当时状态。netstandard2.1 多目标与 5 DLL 闭包、Unity 6 文档核对及待测风险见 [`csharp/README.md`](csharp/README.md) §1.3。
 
 ## 工具链与运行方式
 
@@ -45,7 +45,7 @@ npm run replay:verify
 
 - **命令**：`npm run replay:generate` 是唯一显式写入预期的命令（写 `test/fixtures/cross-engine/v1/replay-suite.json`）；`npm run replay:verify` 只读 JSON、从 `initialWorld` 与内嵌规则/操作从零重放并逐字段比对；正常 `npm test` 只读/临时目录比对，不会覆盖预期。
 - **覆盖与证据**：v1 夹具含完整 S0 初态 + 6 案例 / 27 操作（敲钟 5/6、组合 A 两响 6/6、组合 C 三响与三组静默对照、回溯恢复/证据保留/分支隔离、最终谎言危险 6/6 与安全结局 6/6），`npm run replay:verify` 字段级比对 24,774 项 0 差异；独立规格 `replay/spec.ts` 核对完整必测案例 ID/唯一性/步数/步序/操作标识、关键配置与容差可信上限（仅杯位姿分量、有限数且 <= 1e-6）；重复生成字节一致；空集/漏案/截断末步/重复替换/放宽容差+改位姿/逐项改配置均失败并定位 JSON 路径。
-- **C# 规格与实现**：中文数据映射、确定性/规范化哈希（含 JS JSON 非 ASCII 不转义与 localeCompare/Ordinal 差别）、浮点容差与首个 Unity 验证步骤见 [`replay/README.md`](replay/README.md)；独立 C# 规则核心、当前 .NET 10 控制台实测（37/37 与 24774 项 0 差异）与 Unity/平台边界见 [`csharp/README.md`](csharp/README.md)。三份说明均以 `c3ad7df` 为当前实测代码版本，冻结夹具 v1 未改，严格区分 Node/TS 与 C# .NET 控制台已测、Unity 尚未实跑。
+- **C# 规格与实现**：中文数据映射、确定性/规范化哈希（含 JS JSON 非 ASCII 不转义与 localeCompare/Ordinal 差别）、浮点容差与首个 Unity 验证步骤见 [`replay/README.md`](replay/README.md)；独立 C# 规则核心、当前 .NET 10 控制台实测（37/37 与 24774 项 0 差异）、netstandard2.1 多目标独立编译与 5 DLL 运行时闭包/宿主加载验证（37/37、六案例 24774 项 0 差异）及 Unity/平台边界见 [`csharp/README.md`](csharp/README.md)。`c3ad7df` 的规则核心/夹具结果保持，新增兼容性验证在本地后续提交；冻结夹具 v1 未改，严格区分 Node/TS、C# .NET 控制台/netstandard2.1 独立编译已测与 Unity 尚未实跑。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -182,6 +182,7 @@ rule-engine/
     README.md                       独立 C# 规则验证实现、.NET 10 实测与 Unity/平台边界
     src/Mixiang.Rules/              独立 C# 规则核心（只读冻结夹具与 nodes.json）
     tests/Mixiang.Rules.Tests/      零依赖控制台测试套件（37 项）
+    tests/Mixiang.Rules.CompatTests/ netstandard2.1 成品加载验证（自定义 ALC，强制 STJ 8.0.6）
   editor/
     server.ts                       本地 HTTP 服务（127.0.0.1），直接复用 src 真实引擎
     static-routes.ts                静态资源精确白名单（页面/本地 three/GLB/清单）
