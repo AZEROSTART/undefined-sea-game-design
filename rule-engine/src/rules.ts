@@ -408,40 +408,49 @@ function validateTargetExpr(
   }
 }
 
-function selectorGuaranteesType(subject: SubjectSelector, type: string, world: WorldState): boolean {
-  if (subject.kind === 'id') return world.objects[subject.id]?.type === type;
+function selectorGuaranteesType(subject: unknown, type: string, world: WorldState): boolean {
+  if (!isRecord(subject)) return false;
+  if (subject.kind === 'id') {
+    return typeof subject.id === 'string' && world.objects[subject.id]?.type === type;
+  }
   if (subject.kind === 'type') return subject.type === type;
   return false;
 }
 
 function selectorGuaranteesIdentity(rule: RuleDef, identity: string, world: WorldState): boolean {
-  if (rule.subject.kind === 'type') {
-    // 显式排除该身份时，即使结构类型同名或条件要求该身份，也不能视为具备能力。
-    if (rule.subject.excludeIdentity === identity) return false;
-    if (rule.subject.identity === identity) return true;
-    if (rule.subject.alsoIdentity === identity) return true;
-    // 类型归一化：对象类型 Guest 本身就是宾客筛选；运行时仍按当前身份集合复核资格。
-    if (identity === 'Guest' && rule.subject.type === 'Guest') return true;
+  const subject: unknown = (rule as { subject?: unknown } | null)?.subject;
+  if (isRecord(subject)) {
+    if (subject.kind === 'type') {
+      // 显式排除该身份时，即使结构类型同名或条件要求该身份，也不能视为具备能力。
+      if (subject.excludeIdentity === identity) return false;
+      if (subject.identity === identity) return true;
+      if (subject.alsoIdentity === identity) return true;
+      // 类型归一化：对象类型 Guest 本身就是宾客筛选；运行时仍按当前身份集合复核资格。
+      if (identity === 'Guest' && subject.type === 'Guest') return true;
+    }
+    if (subject.kind === 'id' && typeof subject.id === 'string') {
+      const obj = world.objects[subject.id];
+      if (obj && (obj.identities as readonly string[]).includes(identity)) return true;
+    }
   }
-  if (rule.subject.kind === 'id') {
-    const obj = world.objects[rule.subject.id];
-    if (obj && (obj.identities as readonly string[]).includes(identity)) return true;
-  }
-  return rule.conditions.some(
+  const conditions = Array.isArray(rule?.conditions) ? rule.conditions : [];
+  return conditions.some(
     (c) =>
+      isRecord(c) &&
       c.kind === 'Property' &&
       c.property === 'identity' &&
       c.op === 'contains' &&
       c.value === identity &&
+      isRecord(c.target) &&
       c.target.kind === 'self',
   );
 }
 
-/** 已知的结构类型；type 通配/仅身份筛选返回 undefined。 */
-function selectorStructuralType(subject: SubjectSelector | undefined, world: WorldState): string | undefined {
-  if (!subject) return undefined;
-  if (subject.kind === 'type') return subject.type;
-  if (subject.kind === 'id') return world.objects[subject.id]?.type;
+/** 已知的结构类型；type 通配/仅身份筛选/缺失主体返回 undefined。 */
+function selectorStructuralType(subject: SubjectSelector | undefined | null, world: WorldState): string | undefined {
+  if (!isRecord(subject)) return undefined;
+  if (subject.kind === 'type') return typeof subject.type === 'string' ? subject.type : undefined;
+  if (subject.kind === 'id' && typeof subject.id === 'string') return world.objects[subject.id]?.type;
   return undefined;
 }
 

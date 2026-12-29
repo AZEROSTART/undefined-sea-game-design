@@ -222,6 +222,7 @@ public sealed class VerificationResult
     public List<FieldDiff> Diffs { get; init; } = [];
     public int Checked { get; init; }
     public int InitialChecked { get; set; }
+    public int InitialWorldChecked { get; set; }
     public int BellChecked { get; set; }
     public int ComboAChecked { get; set; }
     public int ComboCThreeRingsChecked { get; set; }
@@ -278,7 +279,7 @@ public static class ReplayVerifier
         var notes = new List<string>
         {
             "验证分层：全部 6 个必测案例执行独立 v1 结构校验（顺序/步数/步序/操作签名/快照/分支）；行为重放与字段比对覆盖全部 6 个案例 bell-5of6、combo-a-6of6、combo-c-three-rings、combo-c-silent-controls、backtrack-recovery、danger-and-safe-ending，共 27 个操作。",
-            "C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链与灰规 G/L/N、危险 6/6 与安全 LegalLeave 结局；Unity 运行仍未覆盖。",
+            "C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链与灰规 G/L/N、危险 6/6 与安全 LegalLeave 结局，以及 initialWorld 全树自洽校验（含未知字段检测）；Unity 运行仍未覆盖。",
         };
         var configChecked = 0;
         var structureChecked = 0;
@@ -424,7 +425,24 @@ public static class ReplayVerifier
                 Notes = notes,
             };
         }
-        var world = WorldState.FromJson(initialWorldNode);
+        WorldState world;
+        try
+        {
+            world = WorldState.FromJson(initialWorldNode);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException or NullReferenceException or ArgumentException or KeyNotFoundException or FormatException)
+        {
+            AddDiff(diffs, "$.initialWorld", "type", "完整可解析的 S0 世界对象", ex.Message,
+                $"initialWorld 结构无法解析：{ex.Message}");
+            return new VerificationResult
+            {
+                Diffs = diffs,
+                Checked = configChecked + structureChecked + 1,
+                ConfigChecked = configChecked,
+                StructureChecked = structureChecked,
+                Notes = notes,
+            };
+        }
         var grayRules = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
         if (cfg["grayRules"] is JsonObject grayObj)
         {
@@ -434,6 +452,11 @@ public static class ReplayVerifier
             }
         }
         var engine = new RuleEngine(world, engineConfig, grayRules);
+
+        // 4b) initialWorld 全树自洽校验：原始夹具 JSON 与引擎重建世界逐叶比对；
+        // 模型未识别的字段（例如 objects.*.zzz）会在此处按精确路径报出，绝不静默丢弃。
+        var initialWorldCompare = JsonComparer.Compare(root["initialWorld"], engine.GetCurrent().World.ToWorldJson(), "$.initialWorld", 0, 0);
+        diffs.AddRange(initialWorldCompare.Diffs);
 
         // 5) S0 初态字段级比对。
         var actualInitial = Projector.ProjectState(engine, manifest);
@@ -471,9 +494,9 @@ public static class ReplayVerifier
                 var prefix = $"$.cases[{caseIndex}].steps[{stepIndex}]";
                 var operation = stepNode["operation"] as JsonObject;
                 var opName = operation?["op"] is JsonValue ov && ov.TryGetValue<string>(out var s) ? s : null;
-                if (opName is not ("ring" or "silentOpen" or "backtrack" or "retainEvidence" or "clearEvidence" or "manualLeave"))
+                if (opName is not ("ring" or "silentOpen" or "focus" or "backtrack" or "retainEvidence" or "clearEvidence" or "manualLeave"))
                 {
-                    AddDiff(diffs, $"{prefix}.operation.op", opName is null ? "missing" : "value", "ring|silentOpen|backtrack|retainEvidence|clearEvidence|manualLeave", opName ?? "<missing>",
+                    AddDiff(diffs, $"{prefix}.operation.op", opName is null ? "missing" : "value", "ring|silentOpen|focus|backtrack|retainEvidence|clearEvidence|manualLeave", opName ?? "<missing>",
                         $"C# 独立行为校验未覆盖该操作：{opName ?? "<missing>"}");
                     behaviorChecked += 1;
                     break;
@@ -486,6 +509,26 @@ public static class ReplayVerifier
                     {
                         var toSnapshot = operation["toSnapshot"]?.GetValue<string>() ?? string.Empty;
                         caseEngine.Backtrack(toSnapshot);
+                    }
+                    else if (opName == "focus")
+                    {
+                        var hasTarget = operation.TryGetPropertyValue("targetId", out var targetNode);
+                        if (!hasTarget)
+                        {
+                            caseEngine.Focus(null, targetProvided: false);
+                        }
+                        else if (targetNode is null)
+                        {
+                            caseEngine.Focus(null);
+                        }
+                        else if (targetNode is JsonValue targetValue && targetValue.TryGetValue<string>(out var targetId))
+                        {
+                            caseEngine.Focus(targetId);
+                        }
+                        else
+                        {
+                            throw new RuleValidationException([new ValidationIssue { Code = "INVALID_FOCUS_TARGET", Message = $"不能注视目标：{targetNode.ToJsonString()}" }]);
+                        }
                     }
                     else if (opName == "retainEvidence")
                     {
@@ -585,8 +628,9 @@ public static class ReplayVerifier
         return new VerificationResult
         {
             Diffs = diffs,
-            Checked = configChecked + structureChecked + initialCompare.Checked + behaviorChecked,
+            Checked = configChecked + structureChecked + initialWorldCompare.Checked + initialCompare.Checked + behaviorChecked,
             InitialChecked = initialCompare.Checked,
+            InitialWorldChecked = initialWorldCompare.Checked,
             BellChecked = bellChecked,
             ComboAChecked = comboAChecked,
             ComboCThreeRingsChecked = comboCThreeChecked,

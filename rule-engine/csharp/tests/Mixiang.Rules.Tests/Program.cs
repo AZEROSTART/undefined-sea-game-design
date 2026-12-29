@@ -54,6 +54,10 @@ internal static class Program
             ("backtrack_recovery_branch_isolation_and_evidence_lifecycle", TestBacktrackRecoveryBehavior),
             ("danger_6of6_vs_safe_ending_proof_chain_gray_and_manual_leave", TestDangerAndSafeEndingBehavior),
             ("changed_inputs_and_expectations_new_cases_recomputed_independently", TestNewCasesInputExpectationTamper),
+            ("badge_display_name_token_runtime_and_validation", TestBadgeDisplayRuntimeAndValidation),
+            ("focus_combo_b_look_away_refocus_backtrack", TestFocusComboBBacktrack),
+            ("gray_override_priority_name_owner_identity_and_multi_conflict", TestGrayOverridePriority),
+            ("initial_world_full_tree_self_consistency_rejects_unknown_fields", TestInitialWorldFullTree),
             ("draft_validation_ring_non_object_subject_and_empty_id_regressions", TestDraftEdgeRegressions),
             ("legal_variants_tolerance_note_tighter_and_metadata", TestLegalVariants),
             ("negative_tampered_expected_goal_fails_with_path", TestTamperedGoal),
@@ -99,7 +103,7 @@ internal static class Program
         try
         {
             var result = ReplayVerifier.VerifyFixture(fixture, manifest);
-            Console.WriteLine($"verify: ok={result.Ok} checked={result.Checked} (config={result.ConfigChecked}, structure={result.StructureChecked}, initial={result.InitialChecked}, bell-5of6={result.BellChecked}, combo-a-6of6={result.ComboAChecked}, combo-c-three-rings={result.ComboCThreeRingsChecked}, combo-c-silent-controls={result.ComboCSilentControlsChecked}, backtrack-recovery={result.BacktrackRecoveryChecked}, danger-and-safe-ending={result.DangerAndSafeEndingChecked}) diffs={result.Diffs.Count} tolerances=({result.CupPosePositionTolerance}, {result.CupPoseQuaternionTolerance})");
+            Console.WriteLine($"verify: ok={result.Ok} checked={result.Checked} (config={result.ConfigChecked}, structure={result.StructureChecked}, initialWorld={result.InitialWorldChecked}, initial={result.InitialChecked}, bell-5of6={result.BellChecked}, combo-a-6of6={result.ComboAChecked}, combo-c-three-rings={result.ComboCThreeRingsChecked}, combo-c-silent-controls={result.ComboCSilentControlsChecked}, backtrack-recovery={result.BacktrackRecoveryChecked}, danger-and-safe-ending={result.DangerAndSafeEndingChecked}) diffs={result.Diffs.Count} tolerances=({result.CupPosePositionTolerance}, {result.CupPoseQuaternionTolerance})");
             foreach (var d in result.Diffs.Take(40)) Console.WriteLine($"DIFF {d.Path} [{d.Kind}] {d.Message} | expected={d.Expected} actual={d.Actual}");
             foreach (var note in result.Notes) Console.WriteLine($"note: {note}");
         }
@@ -272,6 +276,9 @@ internal static class Program
     {
         var result = ReplayVerifier.VerifyFiles(_fixturePath, _manifestPath);
         Assert.True(result.Ok, "S0 + bell-5of6 字段级校验应通过；diffs=" + string.Join("; ", result.Diffs.Take(5).Select(d => $"{d.Path}: {d.Message}")));
+        Assert.Equal(24774, result.Checked, "C# 与 TS 的 24774 项字段比对总数应一致");
+        Assert.Equal(292, result.InitialWorldChecked, "initialWorld 全树自洽校验应为 292 项");
+        Assert.Equal(291, result.InitialChecked, "initialState 投影比对应为 291 项");
         Assert.True(result.Checked > 400, $"字段比对数量异常偏少：{result.Checked}");
         Assert.True(result.InitialChecked > 200, $"S0 字段比对数量异常偏少：{result.InitialChecked}");
         Assert.True(result.BellChecked > 200, $"bell-5of6 字段比对数量异常偏少：{result.BellChecked}");
@@ -903,12 +910,23 @@ internal static class Program
 
         var unsupported = CloneFixture();
         unsupported["cases"]![0]!["steps"]![0]!["operation"]!.AsObject().Remove("rules");
-        unsupported["cases"]![0]!["steps"]![0]!["operation"]!["op"] = "focus";
+        unsupported["cases"]![0]!["steps"]![0]!["operation"]!["op"] = "teleport";
         unsupported["cases"]![0]!["steps"]![0]!["operation"]!["targetId"] = "cup.01";
         var unsupportedResult = ReplayVerifier.VerifyFixture(unsupported, LoadManifest());
-        Assert.True(!unsupportedResult.Ok, "结构签名不匹配的未覆盖操作 focus 必须显式失败");
+        Assert.True(!unsupportedResult.Ok, "结构签名不匹配的未知操作 teleport 必须显式失败");
         Assert.True(unsupportedResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation" && d.Message.Contains("操作标识", StringComparison.Ordinal)), "结构校验应报操作签名不符");
         Assert.True(unsupportedResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation.op" && d.Message.Contains("未覆盖", StringComparison.Ordinal)), "行为校验应显式标明未覆盖操作");
+
+        // focus 已纳入运行时行为：篡改操作不应再报“未覆盖”，而应执行真实注视并产生字段差异。
+        var focusTamper = CloneFixture();
+        focusTamper["cases"]![0]!["steps"]![0]!["operation"]!.AsObject().Remove("rules");
+        focusTamper["cases"]![0]!["steps"]![0]!["operation"]!["op"] = "focus";
+        focusTamper["cases"]![0]!["steps"]![0]!["operation"]!["targetId"] = "cup.01";
+        var focusTamperResult = ReplayVerifier.VerifyFixture(focusTamper, LoadManifest());
+        Assert.True(!focusTamperResult.Ok, "篡改 focus 操作应产生真实行为差异");
+        Assert.True(focusTamperResult.Diffs.Any(d => d.Path == "$.cases[0].steps[0].operation" && d.Message.Contains("操作标识", StringComparison.Ordinal)), "结构校验应报 focus 操作签名不符");
+        Assert.True(!focusTamperResult.Diffs.Any(d => d.Actual.Contains("未覆盖", StringComparison.Ordinal) || d.Message.Contains("未覆盖操作", StringComparison.Ordinal)), "focus 不应再报未覆盖操作");
+        AssertHasDiff(focusTamperResult, "$.cases[0].steps[0].expect.resultHash");
 
         // Follow / Face 已纳入运行时行为：篡改规则会得到真实推演差异，而不是“未覆盖”异常。
         var action = CloneFixture();
@@ -1797,6 +1815,447 @@ internal static class Program
         Assert.True(!bypass.GetCurrent().World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "无宾客/无 cup.06 归属时危险入席不能绕过");
         Assert.True(!afterDangerAttempt["chapter"]!["endingAchieved"]!.GetValue<bool>(), "绕过证明链无法到达安全结局");
         Assert.True(!afterDangerAttempt["chapter"]!["dangerousCompletion"]!.GetValue<bool>(), "绕过证明链不构成危险完成");
+    }
+
+    private static RuleDef?[] ParseRuleSlotsJson(string json)
+    {
+        var arr = JsonNode.Parse(json) as JsonArray ?? throw new Exception("规则槽 JSON 必须为数组");
+        var slots = new RuleDef?[4];
+        for (var i = 0; i < Math.Min(4, arr.Count); i++)
+        {
+            slots[i] = arr[i] is null ? null : RuleParser.Parse(arr[i]!);
+        }
+        return slots;
+    }
+
+    private static RuleDef ParseRuleJson(string json) => RuleParser.Parse(JsonNode.Parse(json)!);
+
+    private static RuleEngine CreateEngineWithGray(JsonObject fixture, params (string Id, string Json)[] customGray)
+    {
+        var gray = RuleEngine.LoadDefaultGrayRules();
+        foreach (var (id, json) in customGray) gray[id] = RuleParser.Parse(JsonNode.Parse(json)!);
+        var root = fixture.AsObject();
+        var cfg = root["engineConfig"]!.AsObject();
+        var world = WorldState.FromJson(root["initialWorld"]!.AsObject());
+        return new RuleEngine(world, new EngineConfig
+        {
+            Version = cfg["version"]!.GetValue<int>(),
+            Seed = cfg["seed"]!.GetValue<int>(),
+            Limits = new SimulationLimits
+            {
+                MaxSteps = cfg["limits"]!["maxSteps"]!.GetValue<int>(),
+                MaxBindingsPerRule = cfg["limits"]!["maxBindingsPerRule"]!.GetValue<int>(),
+                MaxQueue = cfg["limits"]!["maxQueue"]!.GetValue<int>(),
+            },
+        }, gray);
+    }
+
+    private const string ComboBRulesJson = """[{"id":"B.R1","ownerKind":"player","label":"每当操作者注视没有入席者的席位，操作者 成为 宾客。","subject":{"kind":"type","type":"Operator"},"conditions":[{"kind":"Existence","target":{"kind":"occupantOf","of":{"kind":"event","field":"targetId"}},"exists":false}],"trigger":{"event":"ObserveStarted"},"action":{"kind":"Become","polarity":"add","identity":"Guest"}},{"id":"B.R2","ownerKind":"player","label":"若操作者具有宾客身份，且操作者注视没有入席者的席位，操作者 入席 该席位。","subject":{"kind":"type","type":"Operator"},"conditions":[{"kind":"Property","target":{"kind":"self"},"property":"identity","op":"contains","value":"Guest"},{"kind":"Relation","relation":"Observes","left":{"kind":"self"},"right":{"kind":"binding","name":"seat","targetType":"Seat","filters":[{"kind":"EmptySeat"}]}}],"action":{"kind":"SeatAt","polarity":"add","target":{"kind":"binding","name":"seat","targetType":"Seat","filters":[{"kind":"EmptySeat"}]}}},{"id":"B.R3","ownerKind":"player","label":"若杯子与席位对应，杯子 属于 入席该席位的宾客。","subject":{"kind":"type","type":"Cup"},"conditions":[{"kind":"Relation","relation":"CorrespondsTo","left":{"kind":"self"},"right":{"kind":"binding","name":"seat","targetType":"Seat"}}],"action":{"kind":"Belong","polarity":"add","target":{"kind":"occupantOf","of":{"kind":"binding","name":"seat","targetType":"Seat"}}}},{"id":"B.R4","ownerKind":"player","label":"每当钟响起，已入席宾客 举起 与其席位对应且属于自己的杯子。","subject":{"kind":"type","identity":"Guest","seated":"seated"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Raise","polarity":"add","target":{"kind":"corresponding","of":{"kind":"seatOf","of":{"kind":"self"}},"targetType":"Cup"}}}]""";
+
+    private static void TestBadgeDisplayRuntimeAndValidation()
+    {
+        var fixture = LoadFixture();
+        var manifest = LoadManifest();
+        var (engine, _) = CreateEngine(fixture);
+        var set06 = ParseRuleJson("""{"id":"D.badge.06","ownerKind":"player","label":"每当钟响起，badge.06 显示 OperatorName。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""");
+        var setBlank06 = ParseRuleJson("""{"id":"D.badge.06","ownerKind":"player","label":"每当钟响起，badge.06 显示 Blank。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"Blank"}}}""");
+        var setAll = ParseRuleJson("""{"id":"D.allbadges","ownerKind":"player","label":"每当钟响起，工牌 显示 OperatorName。","subject":{"kind":"type","type":"Badge"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""");
+
+        var s1 = engine.Ring(new RuleDef?[] { set06, null, null, null });
+        Assert.Equal("snap.0001", s1.SnapshotId, "Badge 显示首响快照");
+        Assert.Equal("af3427ca2b7e4e8f1f3066bf42886257ba124794a344edfd0024fbcfbb865450", s1.ResultHash, "Badge 显示首响哈希与 TS 一致");
+        Assert.Equal("OperatorName", s1.World.Objects["badge.06"].Name, "badge.06 写入 OperatorName");
+        Assert.Equal("Blank", s1.World.Objects["badge.01"].Name, "其它工牌保持 Blank");
+        Assert.True(s1.World.Objects["seat.06"].Name is null && s1.World.Objects["cup.06"].Name is null, "令牌只写入工牌，不写席位/杯子");
+        var p1 = Projector.ProjectState(engine, manifest);
+        Assert.Equal(1, p1["worldStats"]!["eventCounts"]!["BellRung"]!.GetValue<int>(), "显示规则消费钟响事件");
+
+        var s2 = engine.Ring(new RuleDef?[] { set06, null, null, null });
+        Assert.Equal("snap.0002", s2.SnapshotId, "重复显示生成新快照");
+        Assert.Equal("64ad5e828f7177f6ed0fc75f4d48b55bf2a66e918d80d5eae2c42ae7f37b0944", s2.ResultHash, "重复同值显示哈希与 TS 一致");
+        Assert.Equal("OperatorName", s2.World.Objects["badge.06"].Name, "重复同值显示保持 OperatorName");
+        Assert.True(s2.World.Conflicts.Count == 0 && s2.World.Anomalies.Count == 0, "单提案同值不产生冲突或异常");
+
+        var s3 = engine.Ring(new RuleDef?[] { setBlank06, null, null, null });
+        Assert.Equal("12e6ba42841dc347656ca3aea385154777fb338929e1f8447013e32f9c02d09f", s3.ResultHash, "显示 Blank 回写哈希与 TS 一致");
+        Assert.Equal("Blank", s3.World.Objects["badge.06"].Name, "受控令牌 Blank 可回写工牌");
+
+        var s4 = engine.Ring(new RuleDef?[] { setAll, null, null, null });
+        Assert.Equal("0c8a608a79b7cb123ef7731fed1967313d845d943e1953369f745b38906e435c", s4.ResultHash, "按类型 Badge 批量显示哈希与 TS 一致");
+        for (var i = 1; i <= 6; i++)
+        {
+            Assert.Equal("OperatorName", s4.World.Objects[$"badge.0{i}"].Name, $"badge.0{i} 被显示为 OperatorName");
+        }
+
+        // 负例：席位/杯子令牌、工牌对象目标、未知令牌均被校验拒绝，且不写时间线。
+        var (badEngine, _) = CreateEngine(fixture);
+        var badRules = new (string Json, string Code, string Path)[]
+        {
+            ("""{"id":"N.seat.token","ownerKind":"player","subject":{"kind":"id","id":"seat.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""", "INVALID_ACTION_SUBJECT_TYPE", "subject"),
+            ("""{"id":"N.cup.token","ownerKind":"player","subject":{"kind":"id","id":"cup.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""", "INVALID_ACTION_SUBJECT_TYPE", "subject"),
+            ("""{"id":"N.badge.obj","ownerKind":"player","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"const","id":"cup.06"}}}""", "INVALID_ACTION_TARGET_TYPE", "action.target"),
+            ("""{"id":"N.badge.badtoken","ownerKind":"player","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"Hacker"}}}""", "INVALID_VOCABULARY", "action.target"),
+        };
+        foreach (var (json, code, path) in badRules)
+        {
+            var rule = ParseRuleJson(json);
+            var ex = Assert.Throws<RuleValidationException>(() => badEngine.Ring(new RuleDef?[] { rule, null, null, null }));
+            Assert.True(ex.Issues.Any(i => i.Code == code && i.Path == path),
+                $"非法 Display 草稿应报 {code}@{path}，实际：{string.Join(",", ex.Issues.Select(i => $"{i.Code}@{i.Path}"))}");
+            Assert.Equal("snap.0000", badEngine.GetCurrent().SnapshotId, "非法 Display 草稿不推进时间线");
+            Assert.Equal(1, badEngine.Timeline.Count, "非法 Display 草稿不新增快照");
+            Assert.Equal("Blank", badEngine.GetCurrent().World.Objects["badge.06"].Name, "非法草稿不写入工牌名字");
+            Assert.True(badEngine.GetCurrent().World.Objects["seat.06"].Name is null && badEngine.GetCurrent().World.Objects["cup.06"].Name is null, "非法草稿不写非工牌对象");
+        }
+    }
+
+    private static void TestFocusComboBBacktrack()
+    {
+        var fixture = LoadFixture();
+        var manifest = LoadManifest();
+        var (engine, _) = CreateEngine(fixture);
+        var bRules = ParseRuleSlotsJson(ComboBRulesJson);
+
+        var s1 = engine.Ring(bRules);
+        Assert.Equal("snap.0001", s1.SnapshotId, "组合 B 首响快照");
+        Assert.Equal("27cc0cf98ca3c1bb8454e34d1c67c1480ba2ef7add58b67cb2e112fd6e384f95", s1.ResultHash, "组合 B 首响哈希与 TS 一致");
+        Assert.Equal(5, s1.Goal.Completion, "组合 B 首响 5/6");
+        Assert.True(s1.World.FocusId is null && s1.World.Relations.Observes.Count == 0, "S0 无焦点/注视关系");
+
+        // 看已占席：产生 ObserveStarted 但 B.R1 条件不成立，操作者不被登记。
+        var s2 = engine.Focus("seat.01");
+        Assert.Equal("snap.0002", s2.SnapshotId, "注视已占席生成快照");
+        Assert.Equal("5d71f98e37894f0917badf141960d17b01da6d8756f82ece768daca038cc22d9", s2.ResultHash, "注视已占席哈希与 TS 一致");
+        Assert.Equal(1, s2.Round, "focus 不推进轮次");
+        Assert.Equal("seat.01", s2.World.FocusId, "focusId 记录 seat.01");
+        Assert.Equal("seat.01", s2.World.Relations.Observes[RootIds.Operator], "observes.operator.player=seat.01");
+        Assert.Equal("Operator", string.Join(",", s2.World.Objects[RootIds.Operator].Identities), "看已占席不登记操作者为宾客");
+        Assert.Equal("ObserveStarted", s2.Trace.First().Event!.Type, "focus 首步消费 ObserveStarted 事件");
+        Assert.Equal("system.focusInput", s2.Trace.First().Event!.SourceRuleId, "ObserveStarted 来源 system.focusInput");
+        Assert.Equal("input", s2.Trace.First().Event!.SourceKind, "ObserveStarted 来源类型 input");
+        Assert.Equal("seat.01", s2.Trace.First().Event!.SubjectId, "ObserveStarted 主体为目标席位");
+        Assert.Equal(3, engine.Timeline.Count, "focus 新增 1 个快照");
+
+        // 再次聚焦同一目标：不变、不生成新快照/新事件。
+        var same = engine.Focus("seat.01");
+        Assert.Equal("snap.0002", same.SnapshotId, "重复聚焦同一目标保持快照");
+        Assert.Equal(3, engine.Timeline.Count, "重复聚焦不新增快照");
+        Assert.True(ReferenceEquals(same, s2), "重复聚焦同一目标直接返回当前快照对象（未执行新推演）");
+        Assert.Equal(s2.Trace.Count, same.Trace.Count, "重复聚焦不追加 trace 步");
+
+        // 看空席：B.R1 登记宾客，B.R2 入席，B.R3 杯归操作者。
+        var s3 = engine.Focus("seat.06");
+        Assert.Equal("snap.0003", s3.SnapshotId, "注视空席生成快照");
+        Assert.Equal("e5bf68e80a360aeb03a7bbb753a1dffce59058f90909ffd392dba43d3ee5ac6f", s3.ResultHash, "注视空席哈希与 TS 一致");
+        Assert.Equal(1, s3.Round, "focus 不推进轮次");
+        Assert.Equal("seat.06", s3.World.FocusId, "focusId=seat.06");
+        Assert.Equal("seat.06", s3.World.Relations.Observes[RootIds.Operator], "observes.operator.player=seat.06");
+        Assert.Equal("Guest,Operator", string.Join(",", s3.World.Objects[RootIds.Operator].Identities), "B.R1 使操作者成为宾客");
+        Assert.Equal("seat.06", s3.World.Relations.SeatedAt[RootIds.Operator], "B.R2 使操作者入席 seat.06");
+        Assert.Equal("operator.player", s3.World.Relations.Belongs["cup.06"], "B.R3 使 cup.06 属于操作者");
+        Assert.Equal(5, s3.Goal.Completion, "注视入席后仍 5/6（尚未举杯）");
+        var s3Fires = s3.Trace.SelectMany(t => t.Fires).ToList();
+        Assert.True(s3Fires.Any(f => f.RuleId == "B.R1" && f.Status == "proposed" && f.Outcome == "accepted"), "B.R1 首视提出并被接受");
+        Assert.True(s3Fires.Any(f => f.RuleId == "B.R2" && f.Status == "proposed" && f.Outcome == "accepted"), "B.R2 持续条件重新匹配并入席");
+        Assert.True(s3Fires.Any(f => f.RuleId == "B.R3" && f.Status == "proposed" && f.Outcome == "accepted"), "B.R3 持续条件归杯");
+        var p3 = Projector.ProjectState(engine, manifest);
+        Assert.Equal("seat.06", p3["ruleState"]!["focusId"]!.GetValue<string>(), "投影 ruleState.focusId");
+        Assert.Equal("seat.06", p3["relations"]!["observes"]!["operator.player"]!.GetValue<string>(), "投影 relations.observes 记录注视目标");
+
+        // 再敲一次（沿用已装填规则）：六位宾客举杯 6/6。
+        var activeSlots = engine.GetCurrent().ActivePlayerRules.Select(r => r).ToArray();
+        var s4 = engine.Ring(activeSlots);
+        Assert.Equal("snap.0004", s4.SnapshotId, "组合 B 次响快照");
+        Assert.Equal("03abb58f75227d404093bffca08e9eab0ac7326fc7223283f34958e640a2a912", s4.ResultHash, "组合 B 6/6 哈希与 TS 一致");
+        Assert.Equal(2, s4.Round, "次响推进到第 2 轮");
+        Assert.Equal(6, s4.Goal.Completion, "注视入席 + 再响达 6/6");
+        Assert.Equal(6, s4.World.RoundStats.RaiseRecords.Count, "六条举杯记录含操作者");
+        Assert.True(s4.World.RoundStats.RaiseRecords.Any(r => r.GuestId == RootIds.Operator && r.SeatId == "seat.06" && r.CupId == "cup.06"), "操作者 @ seat.06 举起 cup.06");
+        Assert.Equal("seat.06", s4.World.FocusId, "再响保持 focusId=seat.06");
+
+        // 移开视线：清除 observes/focusId，不产生 ObserveStarted，不撤销已入席事实。
+        var s5 = engine.Focus(null);
+        Assert.Equal("snap.0005", s5.SnapshotId, "移开视线生成快照");
+        Assert.Equal("ae91b2b93b95053d17d801d2aa3e637c55c3661d5f05a913ca15a8f8c9d371e5", s5.ResultHash, "移开视线哈希与 TS 一致");
+        Assert.True(s5.World.FocusId is null && s5.World.Relations.Observes.Count == 0, "移开视线清除 focusId 与 observes");
+        Assert.Equal(2, s5.Round, "移开视线不改变轮次");
+        Assert.Equal("seat.06", s5.World.Relations.SeatedAt[RootIds.Operator], "移开视线不撤销已入席");
+        Assert.True(!s5.World.RoundStats.EventCounts.ContainsKey("ObserveStarted") || s5.World.RoundStats.EventCounts["ObserveStarted"] == 0, "移开视线不产生新 ObserveStarted 事件统计");
+        Assert.True(s5.Trace.Count == 1 && s5.Trace[0].Kind == "review" && s5.Trace[0].Event is null, "移开视线仅一次 review 步且不消费新事件");
+
+        var s6 = engine.Focus("seat.01");
+        Assert.Equal("snap.0006", s6.SnapshotId, "移开后看 seat.01 生成快照");
+        Assert.Equal("e8fd0ebe31134ffaa6bf1eafee7003c67887272cb077c59281fd165f6b14deb6", s6.ResultHash, "移开后看 seat.01 哈希与 TS 一致");
+        var s7 = engine.Focus("seat.06");
+        Assert.Equal("snap.0007", s7.SnapshotId, "再次聚焦 seat.06 生成快照");
+        Assert.Equal("d3f6ff975695b35e911f15641aa7bc12bdf58b679e1830005c6501bf836a22ae", s7.ResultHash, "再次聚焦 seat.06 哈希与 TS 一致");
+        Assert.Equal("seat.06", s7.World.Relations.Observes[RootIds.Operator], "再次聚焦恢复注视关系");
+        var s8 = engine.Focus(null);
+        Assert.Equal("1202aa213b8e5bed00cb19742071183d9b4062ac87712a34061b6a99a11f6b92", s8.ResultHash, "第二次移开哈希与 TS 一致");
+        var s9 = engine.Focus("seat.06");
+        Assert.Equal("22d1bc74616aa8ce132dc96009dd16c118250af5f1abdc19c317caac3c262dfd", s9.ResultHash, "第三次聚焦 seat.06 哈希与 TS 一致");
+
+        // 回溯到注视前：撤销操作者登记；旧分支快照保持不变。
+        var preFocus = engine.Backtrack("snap.0001");
+        Assert.Equal("snap.0001", engine.GetCurrent().SnapshotId, "回溯到注视前 snap.0001");
+        Assert.Equal(10, engine.Timeline.Count, "回溯不新增/删除快照");
+        Assert.Equal("27cc0cf98ca3c1bb8454e34d1c67c1480ba2ef7add58b67cb2e112fd6e384f95", preFocus.ResultHash, "回溯后旧快照哈希不变");
+        Assert.True(!preFocus.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "回溯到注视前操作者不是宾客");
+        Assert.True(!preFocus.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "回溯到注视前操作者未入席");
+        Assert.True(!preFocus.World.Relations.Belongs.ContainsKey("cup.06"), "回溯到注视前 cup.06 仍无主");
+        Assert.Equal(1, preFocus.Round, "回溯保留第 1 轮");
+
+        var s10 = engine.Focus("seat.06");
+        Assert.Equal("snap.0010", s10.SnapshotId, "从已有子节点的注视前快照分叉新快照");
+        Assert.Equal("branch:snap.0010", s10.BranchId, "新分支 branchId=branch:snap.0010");
+        Assert.Equal("snap.0001", s10.ParentId, "新分支父快照 snap.0001");
+        Assert.Equal("1a78a68610f31100f775ff5007bc7a059ca083bb433b191f342969af21c28042", s10.ResultHash, "新分支聚焦哈希与 TS 一致");
+        Assert.Equal("snap.0002,snap.0010", string.Join(",", engine.GetSnapshot("snap.0001")!.Children), "旧子节点保留并追加新分支");
+        var oldBranchSnap5 = engine.GetSnapshot("snap.0005")!;
+        Assert.Equal("ae91b2b93b95053d17d801d2aa3e637c55c3661d5f05a913ca15a8f8c9d371e5", oldBranchSnap5.ResultHash, "旧分支快照哈希不被新分支篡改");
+        Assert.Equal("main", oldBranchSnap5.BranchId, "旧分支保持 main");
+        Assert.True(oldBranchSnap5.World.FocusId is null, "旧分支快照 focusId 保持 null");
+
+        var s11 = engine.Ring(engine.GetCurrent().ActivePlayerRules.Select(r => r).ToArray());
+        Assert.Equal("snap.0011", s11.SnapshotId, "新分支再响 snap.0011");
+        Assert.Equal("branch:snap.0010", s11.BranchId, "新分支线性延伸保持 branch:snap.0010");
+        Assert.Equal("03abb58f75227d404093bffca08e9eab0ac7326fc7223283f34958e640a2a912", s11.ResultHash, "新分支再响与旧分支 6/6 哈希一致");
+        Assert.Equal("snap.0010", s11.ParentId, "线性延伸父快照 snap.0010");
+
+        var back2 = engine.Backtrack("snap.0002");
+        Assert.Equal("5d71f98e37894f0917badf141960d17b01da6d8756f82ece768daca038cc22d9", back2.ResultHash, "回溯到旧分支 snap.0002 哈希不变");
+        Assert.Equal("seat.01", back2.World.FocusId, "旧分支 focusId=seat.01");
+        Assert.True(!back2.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "旧分支 snap.0002 未登记入席");
+        var back5 = engine.Backtrack("snap.0005");
+        Assert.Equal("ae91b2b93b95053d17d801d2aa3e637c55c3661d5f05a913ca15a8f8c9d371e5", back5.ResultHash, "回溯到旧分支 snap.0005 哈希不变");
+        Assert.Equal("branch:snap.0010", s11.BranchId, "旧分支回溯不改变新分支元数据");
+        Assert.Equal(12, engine.Timeline.Count, "全流程新增 11 个快照 + S0 = 12");
+
+        // focus 合法/非法边界：注视操作者/钟/杯子合法；不存在/宴会/缺少 targetId 报 INVALID_FOCUS_TARGET 且不改时间线。
+        var (fresh, _) = CreateEngine(fixture);
+        var f1 = fresh.Focus("cup.03");
+        Assert.Equal("snap.0001", f1.SnapshotId, "S0 可直接注视 cup.03");
+        Assert.Equal("snap.0001", fresh.Focus("cup.03").SnapshotId, "重复注视同一目标不变");
+        Assert.Equal(2, fresh.Timeline.Count, "重复注视不新增快照");
+        var fNull = fresh.Focus(null);
+        Assert.Equal("snap.0002", fNull.SnapshotId, "注视后移开 null 生成快照");
+        Assert.True(fNull.World.FocusId is null && fNull.World.Relations.Observes.Count == 0, "移开清除 focusId/observes");
+        Assert.Equal("snap.0002", fresh.Focus(null).SnapshotId, "S0 空焦点重复移开不变");
+        Assert.Equal(3, fresh.Timeline.Count, "重复移开不新增快照");
+        var fOp = fresh.Focus("operator.player");
+        Assert.Equal("operator.player", fOp.World.Relations.Observes[RootIds.Operator], "可注视操作者自身");
+        var fBell = fresh.Focus("bell.01");
+        Assert.Equal("bell.01", fBell.World.FocusId, "可注视钟");
+        Assert.Equal("seat.06", fresh.Focus("seat.06").World.FocusId, "可注视席位");
+        var countBefore = fresh.Timeline.Count;
+        var focusIdBefore = fresh.GetCurrent().World.FocusId;
+        var bad = new (string? Target, bool Provided, string MessagePart)[]
+        {
+            ("no.such", true, "不能注视目标：no.such"),
+            ("banquet.01", true, "不能注视目标：banquet.01"),
+            (null, false, "焦点输入必须提供 targetId"),
+        };
+        foreach (var (target, provided, part) in bad)
+        {
+            var ex = Assert.Throws<RuleValidationException>(() => fresh.Focus(target, provided));
+            Assert.Equal("INVALID_FOCUS_TARGET", ex.Issues.Single().Code, "非法 focus 问题码");
+            Assert.True(ex.Issues.Single().Message.Contains(part, StringComparison.Ordinal), $"非法 focus 消息应包含 {part}");
+            Assert.Equal(countBefore, fresh.Timeline.Count, "非法 focus 不写时间线");
+            Assert.Equal(focusIdBefore, fresh.GetCurrent().World.FocusId, "非法 focus 不改变当前焦点");
+        }
+        var branchAgain = fresh.Backtrack("snap.0001");
+        Assert.Equal("cup.03", branchAgain.World.FocusId, "回溯回首次注视快照");
+        var branchFocus = fresh.Focus("seat.06");
+        Assert.Equal("branch:snap.0006", branchFocus.BranchId, "从回溯快照重新注视产生新分支");
+        Assert.Equal("cup.03", fresh.GetSnapshot("snap.0001")!.World.FocusId, "原注视快照不被新分支修改");
+    }
+
+    private static void TestGrayOverridePriority()
+    {
+        var fixture = LoadFixture();
+        const string grayName = """{"id":"gray.Xname","ownerKind":"gray","label":"灰：工牌显示操作者名。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""";
+        const string grayBlank = """{"id":"gray.Xblank","ownerKind":"gray","label":"灰：工牌显示空白。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"Blank"}}}""";
+        const string grayOwner = """{"id":"gray.Xowner","ownerKind":"gray","label":"灰：cup.06 属于 seat.06。","subject":{"kind":"id","id":"cup.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Belong","polarity":"add","target":{"kind":"const","id":"seat.06"}}}""";
+        const string grayRemGuest = """{"id":"gray.XremGuest","ownerKind":"gray","label":"灰：操作者不再是宾客。","subject":{"kind":"id","id":"operator.player"},"conditions":[],"trigger":{"event":"ObserveStarted"},"action":{"kind":"Become","polarity":"remove","identity":"Guest"}}""";
+        var pName = ParseRuleJson("""{"id":"P.Xname","ownerKind":"player","label":"每当钟响起，badge.06 显示 Blank。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"Blank"}}}""");
+        var pB = ParseRuleJson("""{"id":"P.Xb","ownerKind":"player","label":"每当钟响起，badge.06 显示 OperatorName。","subject":{"kind":"id","id":"badge.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Display","polarity":"add","target":{"kind":"token","value":"OperatorName"}}}""");
+        var pOwner = ParseRuleJson("""{"id":"P.Xowner","ownerKind":"player","label":"每当钟响起，cup.06 属于 guest.01。","subject":{"kind":"id","id":"cup.06"},"conditions":[],"trigger":{"event":"BellRung"},"action":{"kind":"Belong","polarity":"add","target":{"kind":"const","id":"guest.01"}}}""");
+        var bRules = ParseRuleSlotsJson(ComboBRulesJson);
+
+        // 1) 单值属性 Name：灰色提案优先于普通提案，保留被拒来源与 GrayOverride 异常。
+        var eName = CreateEngineWithGray(fixture, ("gray.Xname", grayName), ("gray.Xblank", grayBlank));
+        var g1 = eName.Ring(new RuleDef?[] { pName, null, null, null }, new[] { "gray.Xname" });
+        Assert.Equal("snap.0001", g1.SnapshotId, "灰规 Name 覆盖首响快照");
+        Assert.Equal("95be573f52c8b6d562bb3b8a7e9a12b74e0995597c310b7bac4837e16c675e96", g1.ResultHash, "灰规 Name 覆盖哈希与 TS 一致");
+        Assert.Equal("OperatorName", g1.World.Objects["badge.06"].Name, "灰色提案 OperatorName 胜出");
+        var nameAnom = g1.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("gray.override:name:badge.06", nameAnom["key"]!.GetValue<string>(), "Name GrayOverride 异常键");
+        Assert.Equal("GrayOverride", nameAnom["type"]!.GetValue<string>(), "Name 异常类型 GrayOverride");
+        Assert.Equal("badge.06", nameAnom["objectId"]!.GetValue<string>(), "Name GrayOverride objectId");
+        Assert.Equal(false, nameAnom["blocking"]!.GetValue<bool>(), "GrayOverride 非阻断");
+        var nd = nameAnom["details"]!.AsObject();
+        Assert.Equal("Name", nd["property"]!.GetValue<string>(), "Name details.property");
+        Assert.Equal("Blank", nd["oldValue"]!.GetValue<string>(), "Name details.oldValue=Blank");
+        Assert.Equal("OperatorName", nd["winner"]!.GetValue<string>(), "Name details.winner");
+        Assert.Equal("gray.Xname", string.Join(",", nd["winnerSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Name winnerSources");
+        Assert.Equal("P.Xname", string.Join(",", nd["rejectedSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Name rejectedSources 保留普通被拒来源");
+        Assert.True(g1.World.Conflicts.Count == 0, "灰色优先已裁决，不留下互斥冲突");
+
+        var g2 = eName.Ring(new RuleDef?[] { pName, null, null, null });
+        Assert.Equal("ae91070f45229791d1abc7d13f9ad423cd53eadb853d27585b6c85c80143f450", g2.ResultHash, "灰规 Name 覆盖次响哈希与 TS 一致");
+        Assert.Equal("OperatorName", g2.World.Objects["badge.06"].Name, "多次触发保持灰色优先赢家");
+
+        // 回溯后换灰规为 Blank，仍由灰色提案胜出。
+        eName.Backtrack("snap.0000");
+        var g3 = eName.Ring(new RuleDef?[] { pB, null, null, null }, new[] { "gray.Xblank" });
+        Assert.Equal("snap.0003", g3.SnapshotId, "回溯后新分支再响");
+        Assert.Equal("branch:snap.0003", g3.BranchId, "回溯后新分支 branch:snap.0003");
+        Assert.Equal("8937d2755e2a52fdedbeda7699512a59dfd732910988b68df26c2ad7d9174419", g3.ResultHash, "回溯后灰规 Blank 覆盖哈希与 TS 一致");
+        Assert.Equal("Blank", g3.World.Objects["badge.06"].Name, "灰色 Blank 覆盖普通 OperatorName");
+        var blankAnom = g3.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("gray.override:name:badge.06", blankAnom["key"]!.GetValue<string>(), "Blank 覆盖异常键");
+        Assert.Equal("Blank", blankAnom["details"]!["winner"]!.GetValue<string>(), "Blank details.winner");
+        Assert.Equal("P.Xb", string.Join(",", blankAnom["details"]!["rejectedSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Blank rejectedSources");
+
+        // 2) 单值属性 Owner：灰色优先覆盖提案来源。
+        var eOwner = CreateEngineWithGray(fixture, ("gray.Xowner", grayOwner));
+        var o1 = eOwner.Ring(new RuleDef?[] { pOwner, null, null, null }, new[] { "gray.Xowner" });
+        Assert.Equal("4f282c8e47356c2278144e80d20f3dbf81c90973171b5f77e6bbba52115cf0dc", o1.ResultHash, "灰规 Owner 覆盖哈希与 TS 一致");
+        Assert.Equal("seat.06", o1.World.Relations.Belongs["cup.06"], "灰色 Owner 提案 seat.06 胜出");
+        var ownerAnom = o1.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("gray.override:owner:cup.06", ownerAnom["key"]!.GetValue<string>(), "Owner GrayOverride 异常键");
+        Assert.Equal("Owner", ownerAnom["details"]!["property"]!.GetValue<string>(), "Owner details.property");
+        Assert.Equal("seat.06", ownerAnom["details"]!["winner"]!.GetValue<string>(), "Owner 赢家 seat.06");
+        Assert.Equal("gray.Xowner", string.Join(",", ownerAnom["details"]!["winnerSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Owner winnerSources");
+        Assert.Equal("P.Xowner", string.Join(",", ownerAnom["details"]!["rejectedSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Owner rejectedSources");
+
+        // 3) 身份增删：灰色移除 Guest 优先于组合 B 的普通添加，阻断 B.R2/B.R3 入席登记。
+        var eId = CreateEngineWithGray(fixture, ("gray.XremGuest", grayRemGuest));
+        var i1 = eId.Ring(bRules, new[] { "gray.XremGuest" });
+        Assert.Equal("aa4f0c0753eec4a124741c010d83142721ca020a787d7b9608be23b46d139cf9", i1.ResultHash, "带灰规移除的组合 B 首响哈希与 TS 一致");
+        var i2 = eId.Focus("seat.06");
+        Assert.Equal("8476cd4065b71a92fe021668dc896a039834fa6e4814124300321f3a7253161e", i2.ResultHash, "灰规移除 Guest 阻断入席哈希与 TS 一致");
+        var idAnom = i2.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("gray.override:identity:operator.player:Guest", idAnom["key"]!.GetValue<string>(), "Identity GrayOverride 异常键");
+        Assert.Equal("remove", idAnom["details"]!["winner"]!.GetValue<string>(), "Identity 灰色 remove 胜出");
+        Assert.Equal("gray.XremGuest", string.Join(",", idAnom["details"]!["winnerSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Identity winnerSources");
+        Assert.Equal("B.R1", string.Join(",", idAnom["details"]!["rejectedSources"]!.AsArray().Select(x => x!.GetValue<string>())), "Identity rejectedSources 记录 B.R1");
+        Assert.True(!i2.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "灰色移除后操作者不成为宾客");
+        Assert.True(!i2.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "无宾客身份后 B.R2 不能入席");
+        Assert.True(!i2.World.Relations.Belongs.ContainsKey("cup.06"), "无入席后 B.R3 不能把 cup.06 归操作者");
+        Assert.Equal(5, i2.Goal.Completion, "阻断后仍 5/6");
+        var i3 = eId.Focus(null);
+        Assert.Equal("690453c6566f82c6955a46c173c8f3af769f4005e6313e4517c7dd47877a8931", i3.ResultHash, "灰规身份移开后哈希与 TS 一致");
+        var i4 = eId.Focus("seat.06");
+        Assert.Equal("8ea578f0f54a8d1a0f7ec927ddd3413b436e68d7457e974123331579d33ff500", i4.ResultHash, "灰规身份再次聚焦仍被移除哈希与 TS 一致");
+        var i5 = eId.Ring(eId.GetCurrent().ActivePlayerRules.Select(r => r).ToArray());
+        Assert.Equal("cb0265559af457554c21bd7682b9d35283cea0e27f85ee84b19af2ebffa49b1d", i5.ResultHash, "灰规身份阻断后再响哈希与 TS 一致");
+        Assert.True(!i5.World.Objects[RootIds.Operator].Identities.Contains("Guest"), "再响后仍无 Guest 身份");
+        Assert.True(!i5.World.Relations.SeatedAt.ContainsKey(RootIds.Operator), "再响后仍未入席");
+        Assert.Equal(5, i5.Goal.Completion, "阻断后再响仍 5/6");
+
+        // 4) 多灰规异值不产生“单灰优先”，而是 MutualExclusion 保留旧锚点。
+        var eMulti = CreateEngineWithGray(fixture, ("gray.Xname", grayName), ("gray.Xblank", grayBlank));
+        var m1 = eMulti.Ring(new RuleDef?[] { pB, null, null, null }, new[] { "gray.Xname", "gray.Xblank" });
+        Assert.Equal("352dded6b79a94f53cf42585dd76fb990810a9798c9c486d4c5195c38b691ea8", m1.ResultHash, "多灰规异值互斥哈希与 TS 一致");
+        Assert.Equal("Blank", m1.World.Objects["badge.06"].Name, "异值互斥保留旧锚点 Blank");
+        var mAnom = m1.World.Anomalies.Single()!.AsObject();
+        Assert.Equal("mutual.exclusion:name:badge.06:\"Blank\"|\"OperatorName\"", mAnom["key"]!.GetValue<string>(), "多灰互斥异常键");
+        Assert.Equal("MutualExclusion", mAnom["type"]!.GetValue<string>(), "多灰异值类型 MutualExclusion 而非 GrayOverride");
+        Assert.Equal(true, mAnom["blocking"]!.GetValue<bool>(), "异值互斥为阻断异常");
+        Assert.True(m1.World.Conflicts.Count(c => c?["key"]?.GetValue<string>() == "name:badge.06") == 1, "写入 name:badge.06 互斥冲突");
+        var mValues = mAnom["details"]!["values"]!.AsArray();
+        Assert.Equal(2, mValues.Count, "互斥包含两个值组");
+        Assert.True(mValues.All(v => v!["gray"]!.GetValue<bool>()), "两组都来自灰色规则时不进入单灰优先分支");
+        Assert.True(!m1.World.Anomalies.Any(a => a?["type"]?.GetValue<string>() == "GrayOverride"), "不产生 GrayOverride 异常");
+    }
+
+    private static void TestInitialWorldFullTree()
+    {
+        var manifest = LoadManifest();
+        var baseResult = ReplayVerifier.VerifyFixture(LoadFixture(), manifest);
+        Assert.True(baseResult.Ok, "基线 initialWorld 全树校验通过");
+        Assert.Equal(292, baseResult.InitialWorldChecked, "initialWorld 全树自洽比较为 292 项");
+        Assert.Equal(291, baseResult.InitialChecked, "initialState 投影比较仍为 291 项");
+        Assert.Equal(24774, baseResult.Checked, "C# 验证总数 24774 与 TS 一致");
+
+        // 未知对象字段曾被 C# 静默裁剪；现在必须按精确 JSON 路径报错。
+        var unknownObj = CloneFixture();
+        unknownObj["initialWorld"]!["objects"]!["guest.01"]!["zzz"] = 1;
+        var rObj = ReplayVerifier.VerifyFixture(unknownObj, manifest);
+        Assert.True(!rObj.Ok, "initialWorld.objects.guest.01.zzz 必须被拒绝而不是静默丢弃");
+        AssertHasDiff(rObj, "$.initialWorld.objects.guest.01.zzz");
+        var objDiff = rObj.Diffs.First(d => d.Path == "$.initialWorld.objects.guest.01.zzz");
+        Assert.Equal("missing", objDiff.Kind, "未知字段应报 expected 存在但 actual 缺失");
+        Assert.Equal("1", objDiff.Expected, "差异保留原始未知字段值");
+
+        var unknownTop = CloneFixture();
+        unknownTop["initialWorld"]!["zzz"] = 1;
+        var rTop = ReplayVerifier.VerifyFixture(unknownTop, manifest);
+        Assert.True(!rTop.Ok, "initialWorld 顶层未知字段也不得静默丢弃");
+        AssertHasDiff(rTop, "$.initialWorld.zzz");
+
+        var unknownRel = CloneFixture();
+        unknownRel["initialWorld"]!["relations"]!["zzz"] = new JsonObject();
+        var rRel = ReplayVerifier.VerifyFixture(unknownRel, manifest);
+        Assert.True(!rRel.Ok, "relations 未知字段不得静默丢弃");
+        AssertHasDiff(rRel, "$.initialWorld.relations.zzz");
+
+        var unknownProof = CloneFixture();
+        unknownProof["initialWorld"]!["proofTags"]!["cup.06"] = new JsonObject { ["zzz"] = true };
+        var rProof = ReplayVerifier.VerifyFixture(unknownProof, manifest);
+        Assert.True(!rProof.Ok, "proofTags 对象内未知字段不得静默丢弃");
+        AssertHasDiff(rProof, "$.initialWorld.proofTags.cup.06.zzz");
+
+        var unknownNested = CloneFixture();
+        unknownNested["initialWorld"]!["objects"]!["badge.01"]!["extra"] = new JsonObject { ["x"] = 1 };
+        var rNested = ReplayVerifier.VerifyFixture(unknownNested, manifest);
+        Assert.True(!rNested.Ok, "嵌套未知字段不得静默丢弃");
+        AssertHasDiff(rNested, "$.initialWorld.objects.badge.01.extra");
+
+        // 缺失已知字段/已知值篡改同样定位到 initialWorld 路径。
+        var missingField = CloneFixture();
+        missingField["initialWorld"]!["objects"]!["guest.01"]!.AsObject().Remove("raised");
+        var rMissing = ReplayVerifier.VerifyFixture(missingField, manifest);
+        Assert.True(!rMissing.Ok, "缺失 known 字段不得被默认值悄悄填补");
+        AssertHasDiff(rMissing, "$.initialWorld.objects.guest.01.raised");
+
+        var changedVisible = CloneFixture();
+        changedVisible["initialWorld"]!["objects"]!["guest.01"]!["visible"] = false;
+        var rVisible = ReplayVerifier.VerifyFixture(changedVisible, manifest);
+        Assert.True(!rVisible.Ok, "initialWorld 已知字段变化应被行为/初态哈希捕获");
+        AssertHasDiff(rVisible, "$.initialState.resultHash");
+        Assert.True(rVisible.Diffs.All(d => !d.Path.StartsWith("$.initialWorld", StringComparison.Ordinal)), "合法形状的已知值变化在自洽全树比对上仍一致，需由独立规格/哈希层捕获");
+
+        // 畸形 initialWorld：返回可读验证问题而非抛异常/NRE。
+        var missingRelations = CloneFixture();
+        missingRelations["initialWorld"]!.AsObject().Remove("relations");
+        VerificationResult rMalformed;
+        try
+        {
+            rMalformed = ReplayVerifier.VerifyFixture(missingRelations, manifest);
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"畸形 initialWorld 不应让校验器抛异常：{ex.GetType().Name}: {ex.Message}");
+        }
+        Assert.True(!rMalformed.Ok, "缺失 relations 必须失败");
+        AssertHasDiff(rMalformed, "$.initialWorld");
+        Assert.True(rMalformed.Diffs.Any(d => d.Message.Contains("initialWorld", StringComparison.Ordinal)), "畸形 initialWorld 应有可读消息");
+
+        var wrongTypeObjects = CloneFixture();
+        wrongTypeObjects["initialWorld"]!["objects"] = new JsonArray();
+        VerificationResult rWrongType;
+        try
+        {
+            rWrongType = ReplayVerifier.VerifyFixture(wrongTypeObjects, manifest);
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"objects 类型错误不应让校验器抛异常：{ex.GetType().Name}: {ex.Message}");
+        }
+        Assert.True(!rWrongType.Ok, "objects 类型错误必须失败");
+        AssertHasDiff(rWrongType, "$.initialWorld");
     }
 
     private static void TestNewCasesInputExpectationTamper()

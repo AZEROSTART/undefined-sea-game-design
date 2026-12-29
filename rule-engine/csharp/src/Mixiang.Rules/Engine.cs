@@ -425,6 +425,62 @@ public sealed class RuleEngine
         return snapshot;
     }
 
+    /// <summary>注视输入：targetId 为 null 表示移开视线；同一目标不生成新快照。非法目标不写时间线。</summary>
+    public Snapshot Focus(string? targetId, bool targetProvided = true)
+    {
+        var baseSnap = GetCurrent();
+        var issues = new List<ValidationIssue>();
+        if (!targetProvided)
+        {
+            issues.Add(new ValidationIssue { Code = "INVALID_FOCUS_TARGET", Message = "焦点输入必须提供 targetId（可为 null）" });
+        }
+        else if (targetId is not null)
+        {
+            if (!baseSnap.World.Objects.TryGetValue(targetId, out var target) || !target.Exists || target.Type == "Banquet")
+            {
+                issues.Add(new ValidationIssue { Code = "INVALID_FOCUS_TARGET", Message = $"不能注视目标：{targetId}" });
+            }
+        }
+        if (issues.Count > 0) throw new RuleValidationException(issues);
+        if (targetId == baseSnap.World.FocusId) return baseSnap;
+
+        var activePlayerRules = baseSnap.ActivePlayerRules.Select(r => r).ToArray();
+        var activeGrayRules = baseSnap.ActiveGrayRules.ToList();
+        var unlocks = baseSnap.Unlocks.ToList();
+        var keptRuleIds = ComputeKeptRuleIds(baseSnap, activePlayerRules, activeGrayRules);
+        var initialLocks = baseSnap.TriggerLocks
+            .Where(key => keptRuleIds.Contains(key.Split('|')[0]))
+            .ToList();
+        var evidenceAtInput = CloneEvidence(_evidenceSlot);
+        var result = Simulate(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks,
+            "focus", null, null, evidenceAtInput, keptRuleIds, targetId);
+        var snapshotId = $"snap.{++_snapshotSeq:D4}";
+        var branchId = baseSnap.Children.Count == 0 ? baseSnap.BranchId : $"branch:{snapshotId}";
+        var snapshot = new Snapshot
+        {
+            SnapshotId = snapshotId,
+            ParentId = baseSnap.SnapshotId,
+            BranchId = branchId,
+            Round = result.Round,
+            World = result.World,
+            ActivePlayerRules = activePlayerRules,
+            ActiveGrayRules = result.ActiveGrayRules,
+            TriggerLocks = result.TriggerLocks,
+            EvidenceAtInput = evidenceAtInput,
+            Unlocks = unlocks,
+            Seed = Seed,
+            Version = Version,
+            Goal = result.Goal,
+            ResultHash = result.ResultHash,
+            EventLog = result.EventLog,
+            Trace = result.Trace,
+        };
+        Timeline[snapshotId] = snapshot;
+        baseSnap.Children.Add(snapshotId);
+        _currentSnapshotId = snapshotId;
+        return snapshot;
+    }
+
     private static RuleDef?[] PadRules(RuleDef?[]? rules)
     {
         var outRules = new RuleDef?[4];
@@ -492,6 +548,7 @@ public sealed class RuleEngine
         public Dictionary<string, List<(string? Value, ProposalSource Source)>> Follows { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<(string? Value, ProposalSource Source)>> Faces { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<(string? Value, ProposalSource Source)>> Reflects { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<(string? Value, ProposalSource Source)>> Names { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, IdentityCollectorEntry> Identities { get; } = new(StringComparer.Ordinal);
         public List<SeatEnterProposal> SeatEnters { get; } = [];
         public List<SeatLeaveProposal> SeatLeaves { get; } = [];
@@ -544,7 +601,8 @@ public sealed class RuleEngine
         string? manualGuestId,
         string? manualSeatId,
         EvidenceSlot? evidenceAtInput,
-        HashSet<string> keptRuleIds)
+        HashSet<string> keptRuleIds,
+        string? focusTargetId = null)
     {
         var isOpen = command is "ring" or "silentOpen";
         var silentOpen = command == "silentOpen";
@@ -622,6 +680,21 @@ public sealed class RuleEngine
             }
             else
             {
+                needsReview = true;
+            }
+        }
+        else if (command == "focus")
+        {
+            if (baseSnap.World.FocusId != focusTargetId)
+            {
+                working.Relations.Observes.Remove(RootIds.Operator);
+                if (focusTargetId is not null) working.Relations.Observes[RootIds.Operator] = focusTargetId;
+                working.FocusId = focusTargetId;
+                if (focusTargetId is not null)
+                {
+                    queue.Add(MakeEvent("ObserveStarted", "system.focusInput", "input",
+                        subjectId: focusTargetId, targetId: focusTargetId));
+                }
                 needsReview = true;
             }
         }
@@ -1427,6 +1500,14 @@ public sealed class RuleEngine
                 }
                 reflectsList.Add((p.Value, p.Source));
                 break;
+            case "name":
+                if (!collector.Names.TryGetValue(p.ObjectId!, out var nameList))
+                {
+                    nameList = [];
+                    collector.Names[p.ObjectId!] = nameList;
+                }
+                nameList.Add((p.Value, p.Source));
+                break;
             case "identityAdd":
             case "identityRemove":
             {
@@ -1759,6 +1840,17 @@ public sealed class RuleEngine
                 var cupId = WorldQueries.GetCorresponding(working, id, "Cup").FirstOrDefault();
                 if (cupId is not null) AddProofTag(working, cupId, "reflection");
             });
+
+        ApplySingleProperty(
+            collector.Names, "name", "Name", "Name",
+            id => working.Objects.TryGetValue(id, out var o) ? o.Name : null,
+            id => view.Objects.TryGetValue(id, out var o) ? o.Name : null,
+            (id, value) =>
+            {
+                if (value is null) return;
+                if (working.Objects.TryGetValue(id, out var o)) o.Name = value;
+            },
+            (_, _) => { });
 
         // 3) IdentitySet：集合可合并；同轮同一身份增删互斥。
         foreach (var entry in collector.Identities.Values

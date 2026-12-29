@@ -180,6 +180,78 @@ public sealed class WorldState
         return clone;
     }
 
+    /// <summary>
+    /// 当前世界模型对应的完整 JSON 形状（不做排序/归一化），用于 initialWorld 全树自洽校验：
+    /// 任何被模型静默丢弃的字段（例如未知对象键）都会在原始夹具与重建世界之间形成字段差异。
+    /// </summary>
+    public JsonObject ToWorldJson()
+    {
+        var objects = new JsonObject();
+        foreach (var (id, obj) in Objects)
+        {
+            objects[id] = obj.ToJson();
+        }
+        JsonObject StringMap(Dictionary<string, string> map)
+        {
+            var o = new JsonObject();
+            foreach (var (key, value) in map) o[key] = value;
+            return o;
+        }
+        JsonObject StringListMap(Dictionary<string, List<string>> map)
+        {
+            var o = new JsonObject();
+            foreach (var (key, value) in map)
+            {
+                o[key] = new JsonArray(value.Select(v => (JsonNode?)JsonValue.Create(v)).ToArray());
+            }
+            return o;
+        }
+        JsonObject IntMap(Dictionary<string, int> map)
+        {
+            var o = new JsonObject();
+            foreach (var (key, value) in map) o[key] = value;
+            return o;
+        }
+        var rel = new JsonObject
+        {
+            ["belongs"] = StringMap(Relations.Belongs),
+            ["seatedAt"] = StringMap(Relations.SeatedAt),
+            ["follows"] = StringMap(Relations.Follows),
+            ["facing"] = StringMap(Relations.Facing),
+            ["observes"] = StringMap(Relations.Observes),
+            ["reflects"] = StringMap(Relations.Reflects),
+            ["corresponds"] = StringListMap(Relations.Corresponds),
+        };
+        var stats = new JsonObject
+        {
+            ["raiseRecords"] = new JsonArray(RoundStats.RaiseRecords.Select(r => (JsonNode?)r.ToJson()).ToArray()),
+            ["legalLeaves"] = new JsonArray(RoundStats.LegalLeaves.Select(r => (JsonNode?)r.ToJson()).ToArray()),
+            ["eventCounts"] = IntMap(RoundStats.EventCounts),
+            ["streaks"] = IntMap(RoundStats.Streaks),
+            ["cumulative"] = IntMap(RoundStats.Cumulative),
+        };
+        var proofTags = new JsonObject();
+        foreach (var (id, tags) in ProofTags) proofTags[id] = tags.ToJson();
+        var frozen = new JsonObject();
+        foreach (var (id, seat) in FrozenSeatPositions)
+        {
+            frozen[id] = seat is null ? null : JsonValue.Create(seat);
+        }
+        return new JsonObject
+        {
+            ["objects"] = objects,
+            ["relations"] = rel,
+            ["roundStats"] = stats,
+            ["anomalies"] = new JsonArray(Anomalies.Select(a => a?.DeepClone()).ToArray()),
+            ["conflicts"] = new JsonArray(Conflicts.Select(c => c?.DeepClone()).ToArray()),
+            ["proofTags"] = proofTags,
+            ["proofLedger"] = new JsonArray(ProofLedger.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+            ["frozenSeatPositions"] = frozen,
+            ["ringOrder"] = new JsonArray(RingOrder.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+            ["focusId"] = FocusId is null ? null : JsonValue.Create(FocusId),
+        };
+    }
+
     public static WorldState FromJson(JsonObject root)
     {
         var world = new WorldState();
