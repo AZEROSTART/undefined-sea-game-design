@@ -1,17 +1,24 @@
-# 《谜向》第一关 · 确定性规则引擎与本地浏览器沙盒（第一、二、三阶段）
+# 《谜向》第一关 · 确定性规则引擎与本地浏览器沙盒（第一至第五阶段）
 
-纯逻辑、零运行时依赖的规则核心 + 本地中文词块规则编辑器 + 第三阶段首关《第六席》可玩逻辑沙盒，对应 `04-rule-engine-and-combination-design.md` 的 §2–§8、§10.1（T01–T19）。规则核心不依赖 Unity、无构建步骤、无第三方依赖；第四阶段在浏览器试玩中接入本地化的 three.js 实时 3D 视图（保留二维降级与高级编辑器，全部判定仍由真实引擎完成）。
+纯逻辑、零运行时依赖的规则核心 + 本地中文词块规则编辑器 + 第三阶段首关《第六席》可玩逻辑沙盒，对应 `04-rule-engine-and-combination-design.md` 的 §2–§8、§10.1（T01–T19）。规则核心不依赖 Unity、无构建步骤、无第三方依赖；第四阶段在浏览器试玩中接入本地化的 three.js 实时 3D 视图（保留二维降级与高级编辑器，全部判定仍由真实引擎完成）；第五阶段新增独立 C# 规则核心与验证程序（`csharp/`）。
+
+## 当前状态与实测口径（代码版本 `c3ad7df`）
+
+- **当前版本与冻结基线**：本轮文档复验针对本地提交 `c3ad7df`（未推送）；冻结基准仍是仓库内 v1 跨引擎夹具 `test/fixtures/cross-engine/v1/replay-suite.json`（SHA-256 `63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`）与 `editor/public/runtime/nodes.json`（SHA-256 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`），本次未修改。
+- **TS 回归**：`npm test` **92/92 通过**（在 `c3ad7df` 前 86 项基础上新增 `test/phase5-focus-badge-validation.test.ts` 6 项）；`npm run replay:verify` 为初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**。
+- **C# 独立验证**：`rule-engine/csharp/` 的独立 .NET 10 控制台程序（不调用 Node/TS）已用便携 .NET SDK 10.0.405 在 macOS arm64 编译并运行：**37/37 通过**，其 `verify` 对同一冻结夹具同样为 6 案例 / 27 操作 **24,774 项、0 差异**（config 102、structure 39、initialWorld 292、initialState 291、27 步行为 24050）。详见 [`csharp/README.md`](csharp/README.md)。
+- **明确边界**：C# 结果是 **.NET 10 控制台**实测，**不是 Unity 运行结果**（本机未安装 Unity，未跑 Editor/EditMode/PlayMode）；第四阶段浏览器 3D 为此前单独在 Orca 内置浏览器 1440px 桌面视口验证的既有记录，本轮文档核查未重跑浏览器 3D；验证仅限 macOS arm64 上的 Node v26.13.0 与 .NET 10.0.405，不宣称 Windows/Linux/移动端/Unity/IL2CPP 全平台等价。历史阶段数字（如 `d865e49` 当时 60 项、第四阶段收尾时 77 项、`c3ad7df` 前 86 项）仅说明各自当时状态。
 
 ## 工具链与运行方式
 
-本机没有 `dotnet` / `mono` / `csc` / `msbuild`，因此没有假装提供未编译的 C# 工程，而是使用 **Node 26 原生 TypeScript 类型擦除 + `node:test`**。源码全部是有明确数据结构的 TS，规则、世界状态、快照和哈希均可直接映射到后续 Unity/C# 数据模型。
+TypeScript 规则核心与编辑器使用 **Node 26 原生 TypeScript 类型擦除 + `node:test`**，无构建步骤、无第三方依赖。历史说明：第一至第三阶段本机没有 .NET 工具链，未编译 C#；第五阶段已新增独立 C# 规则核心与验证程序（见 [`csharp/README.md`](csharp/README.md)），使用便携 .NET SDK 10.0.405 在 macOS arm64 控制台实测；Unity 适配与其他平台仍未验证。
 
-实测环境：`node v26.13.0`（`package.json` 声明 `>=23.6`，因为更低版本需要额外 flag）。
+实测环境：`node v26.13.0`（`package.json` 声明 `>=23.6`，因为更低版本需要额外 flag）；C# 侧为便携 .NET SDK 10.0.405（`Microsoft.NETCore.App 10.0.16` / osx-arm64），详见 [`csharp/README.md`](csharp/README.md)。
 
 ```sh
-cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine
+cd rule-engine   # 从仓库根目录
 
-# 全量测试（T01–T19 + 组合/路径/上限测试）
+# 全量测试（T01–T19 + 组合/路径/上限/跨引擎/第五阶段回归）
 node --test test/*.test.ts
 # 或
 npm test
@@ -32,13 +39,13 @@ npm run replay:generate
 npm run replay:verify
 ```
 
-当前结果：**86 个测试全部通过**（原有 77 个测试：64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 13 个第四阶段 3D 位姿/动画/多命中/玻璃钟点击门/连锁钟声/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`；再新增 9 个跨引擎重放夹具/独立规格结构/配置/容差边界/独立校验/重复生成一致/篡改定位/只读版本测试 `test/cross-engine-replay.test.ts`）。
+当前结果：**92 个测试全部通过**（`c3ad7df`）：19 个 T 规格（`test/t01-t19-specs.test.ts`）+ 5 个组合/最终谎言（`test/combinations-final-lie.test.ts`）+ 8 个硬上限/条件/静态 SCC（`test/engine-limits.test.ts`）+ 12 个 befc765 审核回归（`test/audit-regressions.test.ts`）+ 7 个 fef05a9 M1 审核回归（`test/m1-regressions.test.ts`）+ 5 个无副作用预演/因果追踪（`test/preview-trace.test.ts`）+ 4 个 d865e49 F1/F2 回归（`test/f1-f2-regressions.test.ts`）+ 4 个第三阶段章节/回溯/预演不推进（`test/chapter.test.ts`）+ 13 个第四阶段 3D/HTTP 同步（`test/view3d-sync.test.ts`）+ 9 个跨引擎夹具/独立校验（`test/cross-engine-replay.test.ts`）+ 6 个第五阶段 Badge Display/focus/组合 B/灰规优先/subject 空值/initialWorld（`test/phase5-focus-badge-validation.test.ts`）。`c3ad7df` 前为 86 项（原有 77 + 跨引擎 9），本阶段新增 6 项后为 92 项。
 
 ## 跨引擎可重放测试夹具与 C# 移植规格
 
 - **命令**：`npm run replay:generate` 是唯一显式写入预期的命令（写 `test/fixtures/cross-engine/v1/replay-suite.json`）；`npm run replay:verify` 只读 JSON、从 `initialWorld` 与内嵌规则/操作从零重放并逐字段比对；正常 `npm test` 只读/临时目录比对，不会覆盖预期。
 - **覆盖与证据**：v1 夹具含完整 S0 初态 + 6 案例 / 27 操作（敲钟 5/6、组合 A 两响 6/6、组合 C 三响与三组静默对照、回溯恢复/证据保留/分支隔离、最终谎言危险 6/6 与安全结局 6/6），`npm run replay:verify` 字段级比对 24,774 项 0 差异；独立规格 `replay/spec.ts` 核对完整必测案例 ID/唯一性/步数/步序/操作标识、关键配置与容差可信上限（仅杯位姿分量、有限数且 <= 1e-6）；重复生成字节一致；空集/漏案/截断末步/重复替换/放宽容差+改位姿/逐项改配置均失败并定位 JSON 路径。
-- **C# 规格**：中文数据映射、确定性/规范化哈希（含 JS JSON 非 ASCII 不转义与 localeCompare/Ordinal 差别）、浮点容差与首个 Unity 验证步骤见 [`replay/README.md`](replay/README.md)，其中严格区分已测（Node/TS 真实引擎）与待测（C#/Unity 未编译未运行）。
+- **C# 规格与实现**：中文数据映射、确定性/规范化哈希（含 JS JSON 非 ASCII 不转义与 localeCompare/Ordinal 差别）、浮点容差与首个 Unity 验证步骤见 [`replay/README.md`](replay/README.md)；独立 C# 规则核心、当前 .NET 10 控制台实测（37/37 与 24774 项 0 差异）与 Unity/平台边界见 [`csharp/README.md`](csharp/README.md)。三份说明均以 `c3ad7df` 为当前实测代码版本，冻结夹具 v1 未改，严格区分 Node/TS 与 C# .NET 控制台已测、Unity 尚未实跑。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -111,7 +118,7 @@ npm run replay:verify
   - 1280×720：3D 舞台 623×374，操作条 y153–194、杯条 y284–305、舞台 y311–687、舞台内按钮底 678，全部在首屏；真实点击 cup.06 命中、点钟 5/6，无横向溢出，console 空。
   - 1024×768 单列：操作条 y153–194 置顶、3D 桌面紧随（舞台 703×422，y315–739），杯条 y288–309、舞台内按钮底 730，均在首屏；故事与四槽规则排在其后；无横向溢出。
   - 键盘：`#view3d-stage` 聚焦后按 `1`–`6` 选中对应杯（实测 `5` → `cup.05`）；Tab 顺序可进入杯条（从 Hero 机位按钮 Tab 4 次到 `cup.02`），Enter/空格选中且 `aria-pressed` 更新，选中后焦点仍留在同一杯按钮（`updateCupStrip()` 原地更新而非重建 DOM），再按 Tab 到下一杯仍可继续。
-- **回归测试与截图**：新增 4 项同步测试（点击门极快返回冷却、在途+慢响应、异常重试与撤销取消/过期 token、组合 C 连锁三响与 serial 去重），全套 77/77 通过；新截图 `editor/screenshots/15-three3d-1366x768.png`、`16-three3d-1280x720.png`、`17-three3d-1024x768-single-column.png`、`18-three3d-1280x720-debug-expanded.png`、`19-two-d-fallback-metrics-cleared.png`。
+- **回归测试与截图**：新增 4 项同步测试（点击门极快返回冷却、在途+慢响应、异常重试与撤销取消/过期 token、组合 C 连锁三响与 serial 去重），当时（第四阶段收尾）全套 77/77 通过（历史阶段记录；当前 `c3ad7df` 为 92/92）；新截图 `editor/screenshots/15-three3d-1366x768.png`、`16-three3d-1280x720.png`、`17-three3d-1024x768-single-column.png`、`18-three3d-1280x720-debug-expanded.png`、`19-two-d-fallback-metrics-cleared.png`。
 - **本次局限**：450ms 双击窗口是固定体验值，超慢双击（>450ms）仍按两次有意敲钟处理；真实硬件的超快双击/触摸掌击时序未逐一采集；低端 GPU 帧率、真机移动端未复测；时钟响动画中途逐帧截图未单独归档（以状态采样与单测为准）。
 
 ## 裁定 d 与文档修订
@@ -150,7 +157,7 @@ rule-engine/
     chapter.ts      第三阶段章节状态、分级提示文本、安全结局事实谓词与黑雾/云海/交叠相位派生
     cli.ts          demo
   replay/
-    README.md       跨引擎夹具说明与 C# 移植规格（数据映射/确定性/容差/首个 Unity 步骤/已测待测）
+    README.md       跨引擎夹具说明与 C# 移植规格（数据映射/确定性/容差/首个 Unity 步骤/已测与未测边界）
     schema.ts       夹具 v1 结构定义
     spec.ts         独立版本化验收规格（必测案例/步序/操作标识/容差上限/关键配置基线）
     cases.ts        6 案例操作序列（复用 scenarios.ts 规则构造器）
@@ -170,6 +177,11 @@ rule-engine/
     f1-f2-regressions.test.ts       d865e49 复审 F1 身份集合语义 / F2 绑定条件真值隔离回归
     chapter.test.ts                 第三阶段章节阶段/安全结局/沙盒区分/预演不推进/回溯重开隔离
     view3d-sync.test.ts             第四阶段 3D 位姿/真实事件动画/原位复位/多命中/白名单/HTTP 集成
+    phase5-focus-badge-validation.test.ts 第五阶段 Badge Display/focus/组合B/灰规优先/subject 空值/initialWorld 回归
+  csharp/
+    README.md                       独立 C# 规则验证实现、.NET 10 实测与 Unity/平台边界
+    src/Mixiang.Rules/              独立 C# 规则核心（只读冻结夹具与 nodes.json）
+    tests/Mixiang.Rules.Tests/      零依赖控制台测试套件（37 项）
   editor/
     server.ts                       本地 HTTP 服务（127.0.0.1），直接复用 src 真实引擎
     static-routes.ts                静态资源精确白名单（页面/本地 three/GLB/清单）
@@ -183,7 +195,7 @@ rule-engine/
 
 ## 独立审核 `befc765` 的回归修复
 
-报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-befc765.md`（仓库外只读审核）。对应回归测试在 `test/audit-regressions.test.ts`，修复前先跑出 9 个失败（B1/B2/B3、barrel），修复后全绿。
+报告：仓库外只读审核报告（不纳入仓库）。对应回归测试在 `test/audit-regressions.test.ts`，修复前先跑出 9 个失败（B1/B2/B3、barrel），修复后全绿。
 
 - **B1 持续规则触发锁**：持久规则不再在 `planAction` 后无条件加锁；触发锁键挂在提案来源上，只有提案被实际接受（单值/身份/席位/离席/举杯/响钟写入成功，或灰色优先已裁决）才进入 `triggerLocks`。同级互斥被拒的提案不消耗锁，因此删除冲突规则后同一持久规则能在下一轮生效；冲突稳定存在时复查重试不改变世界，`factChanged=false` 即收敛，不会重试死循环或撞 64 步上限。席位争抢同样适用（条件转假后锁按原规则解除）。
 - **B2 branchId**：线性延伸继承父分支；从已有子节点的快照分叉时，以新分叉根快照 ID 生成 `branch:<snapshotId>`（如 `branch:snap.0004`），跨父节点全局唯一且同命令序列重跑确定；快照 ID/parentId 树、`replayTo` 与 ResultHash 不受影响。
@@ -196,7 +208,7 @@ rule-engine/
 
 ## `fef05a9` 复审 M1 修复
 
-复审报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-fef05a9.md`。对应回归测试 `test/m1-regressions.test.ts`，修复前 7 项中 6 项失败，修复后全绿。
+复审报告：仓库外只读审核（不纳入仓库）。对应回归测试 `test/m1-regressions.test.ts`，修复前 7 项中 6 项失败，修复后全绿。
 
 - **类型归一化与运行时匹配**：`selectorGuaranteesIdentity` 把 `subject={kind:'type', type:'Guest'}` 视为宾客筛选（`MISSING_GUEST_CAPABILITY` 不再误报），`Face` 的 `faceGuestOk` 复用同一判断（`INVALID_ACTION_SUBJECT_TYPE` 不再误报）；若显式 `excludeIdentity:'Guest'` 则明确不具宾客能力。运行时 `Raise` 继续走 `isEligibleGuest`、`SeatAt add` 检查当前 Guest 身份/资格、`SeatAt remove` 新增玩家侧 Guest 身份检查（灰色 L 的合法离席签发仍例外，保留不存在者离席能力）、`Face` 继续要求 `Cup/Seat/Reflection` 或当前 Guest 身份，因此撤销 Guest 身份后 `type='Guest'` 不会绕过拒绝（`GuestNotEligible` / `InvalidFaceSubject` / `MissingGuestIdentity`）。
 - **实际执行回归**：`Guest Raise cup.01` 首响使 guest.01 履约 seat.01（1/6）；`Guest Face seat.06` 写入五名宾客朝向；`Guest SeatAt seat.06` 在未入席世界让 guest.05 入席 seat.06，`Guest SeatAt remove seat.05` 让 guest.05 离席但不签发合法离席记录；`type=Guest + alsoIdentity=Autonomous` 的举杯在授予自主者后仍按动态身份匹配。
@@ -250,7 +262,7 @@ rule-engine/
 
 ## `d865e49` 复审 F1/F2/F3 修复
 
-复审报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-d865e49.md`。新增 `test/f1-f2-regressions.test.ts`（修复前 4 项全失败，修复后全绿），全套 60 项通过。
+复审报告：仓库外只读审核（不纳入仓库）。新增 `test/f1-f2-regressions.test.ts`（修复前 4 项全失败，修复后全绿），当时（`d865e49` 阶段）全套 60 项通过（历史记录；当前 `c3ad7df` 为 92/92）。
 
 - **F1 身份集合语义统一**：`PropertyCondition.value` 支持身份令牌数组；`compareValues` 对集合实际值（身份集合）的 `=`/`≠` 按**集合相等/不等**求值（与顺序、重复无关，旧草稿单字符串按单元素集合兼容，空数组表示空集合）；`contains`/`notContains` 保留为单身份“拥有/不拥有”检查。`validateCondition` 收口身份属性的运算符白名单与值类型（拥有/不拥有只接受单令牌；集合 =/≠ 只接受身份令牌或令牌数组；拒绝数值/布尔/未知身份/数组混入 contains）。编辑器将 identity 运算符明确标为“拥有（含）/不拥有（不含）/身份集合 =/身份集合 ≠”，集合运算显示多选身份令牌；句面/条件摘要同步为“拥有身份「…」/身份集合 = {…}”。预演与真实提交共用同一求值。覆盖多身份、集合顺序、单身份/空集合、撤销后动态身份、旧草稿字符串兼容、正反例及非法值校验。
 - **F2 条件真值归属与不误称“无条件”**：`simulation.ts` 将已通过条件沿绑定链携带，完整绑定展开后再写入 `conditionChecks`，通过的条件与例外结果都带完整 `binding` 和所属 `fireId`；失败条件保留失败时的部分绑定；被例外排除/持续锁跳过的绑定也保留完整检查记录。UI fire 卡片优先按 `fireId`（回退完整绑定）关联条件真值；只有规则确实没有显式条件/例外时才显示“无条件”，有显式条件却缺记录时显示“条件真值未记录…未求值不能显示为无条件”。已验证 A.R3 的 6 个杯-席绑定每个 fire 都有“主体 对应 变量:seat ✓ 通过”，多条件+例外绑定互不串线。
@@ -335,13 +347,13 @@ rule-engine/
 
 ## 未覆盖项与已知边界
 
-1. **不做正式美术/3D/Unity**：第二阶段提供的是本地浏览器纯逻辑编辑器，不含 Unity 工程、3D 场景、Timeline、Shader、音频或正式美术；没有部署、账号或多用户协作。
+1. **不做正式美术/Unity 工程**：仓库提供本地浏览器纯逻辑编辑器与第四阶段浏览器 three.js 3D 视图，但不含 Unity 工程、Unity 场景、Timeline、Shader、音频或正式美术；没有部署、账号或多用户协作。
 2. **非自然语言解析器**：规则由结构化词块（AST）构造；未实现自由中文文本解析，也没有把全部文档中文句式自动抽取为规则。
 3. **编辑器剩余项**：拖拽排序/重排槽位、复制到指定空槽、独立“受影响对象数量”查询、缩放/移动端完整适配、规则命名/导出导入、跨服务重启持久化未做；复制仅放入第一个空槽并强制至少改一个字段；预演面板展示真实 diff 但未单独做“替换某词条预计影响 N 个对象”的专用计数。浏览器冒烟由 Orca 内置浏览器手工驱动记录，未加入独立 Playwright/Cypress 自动化套件，未做 Chrome/Edge/Safari/Firefox 全矩阵回归。
-4. **表现层标签只到逻辑字段**：`PhaseTarget`/`AnomalyLevel`/黑雾/云海权重、双相视觉、延迟倒影的视觉节拍、工牌接取叠印名字（按文档不写 `Name`）属于表现层，未实现或仅在 UI 中做文字/状态提示；逻辑保留 `anomalies`、`proofTags`、`focus` 等可映射数据。`输入源` 直接引用 `operator.player`，未另建匿名代理对象。
+4. **表现层标签只到逻辑字段**：`PhaseTarget`/`AnomalyLevel`/黑雾/云海权重、双相视觉、延迟倒影的视觉节拍、工牌接取叠印的视觉提示属于表现层，未实现或仅在 UI 中做文字/状态提示；引擎逻辑中的受控 `Display` 文字令牌（`Badge.name`，仅 `Blank`/`OperatorName`）已由 TS 与 C# 回归覆盖，按文档不写任意文本；逻辑保留 `anomalies`、`proofTags`、`focus` 等可映射数据。`输入源` 直接引用 `operator.player`，未另建匿名代理对象。
 5. **灰色规则的故事解锁编排**：G 在证明成立后自动启用，L/N 通过裁定轮显式 `activateGray` 启用（测试/场景层），没有章节状态机或 UI 预览。
 6. **静态循环预览是近似**：`analysis.ts` 只做事件类型级 SCC 与“是否带例外”提示，不证明例外可达；运行时以状态哈希精确重复与三级硬上限为准。
 7. **条件覆盖**：T01–T19 实际用到的条件种类为 Event/Existence/Property/Relation；`Count`、`Streak` 已实现并有基础测试，但首关示例未使用，复杂“遇同类不匹配归零”的连续语义未做大规模验证。
 8. **异常保留槽边界**：只支持单个证据槽与 `Ownerless` 类型；版本不兼容/来源缺失在读取时判假（保留入口拒绝悬空来源）；证据替换确认已实现，但证据读取对其他章节类型的扩展未做。
-9. **未验证平台**：仅在 macOS + Node v26.13.0 运行；未在 Windows、低版本 Node 或 Unity/C# 运行时验证。C# 数据模型映射是后续工作。
+9. **未验证平台与实现边界**：TS 仅在 macOS + Node v26.13.0 实测；独立 C# 仅在 macOS arm64 + 便携 .NET SDK 10.0.405（.NET 10 控制台）实测；未在 Windows、Linux、低版本 Node、Unity EditMode/PlayMode、IL2CPP/AOT 或移动端验证，也未验证 Unity JSON 库/坐标手性。C# 控制台已实现规则核心并复跑同一夹具的 6 案例/27 操作，但不等同于 Unity 运行或全平台等价。
 10. **审核/阶段遗留（非阻塞）**：`Display Seat` 已同步到第四份文档 §3.2/§3.6：第一关不支持，校验与运行时一致明确拒绝，待后续章节定义席位公开标记；因果追踪已补真实事件 ID、fireId→producedEventIds 显式边、逐条件/例外真值与 fire 成功/被拒原因，但仍未实现黑雾/云海相位权重与专门因果图布局（当前为步骤列表+详情）；章节专属证明链/灰规自动启用仍留在核心，后续多章扩展可抽成数据/插件；静态 SCC 仍只是类型级近似。

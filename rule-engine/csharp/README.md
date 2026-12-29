@@ -2,39 +2,40 @@
 
 本目录是独立于 TypeScript 引擎的纯 C# 规则核心与验证程序，用于回答“同一份冻结夹具，能否由 C# 从输入独立推演出同样的状态、计分、事件顺序、杯位姿与 ResultHash”。它只读冻结 JSON（`../test/fixtures/cross-engine/v1/replay-suite.json` 与 `../editor/public/runtime/nodes.json`），不包含任何预期代算或按案例写死；所有预期仅用于最后的字段级比对，C# 运行时不调用 Node/TS，也不读取预期来驱动推演。
 
-> **运行边界**：这里是 **.NET 10 控制台程序** 的实测结果，**不是 Unity 运行结果**。本机没有安装 Unity，未启动 Unity Editor、未运行 EditMode/PlayMode 测试，也未验证 Unity 的 `JsonUtility`/Newtonsoft/坐标手性差异。
+> **运行边界**：这里是 **.NET 10 控制台程序** 的实测结果，**不是 Unity 运行结果**。本机没有安装 Unity，未启动 Unity Editor、未运行 EditMode/PlayMode 测试，也未验证 Unity 的 `JsonUtility`/Newtonsoft/坐标手性差异；不宣称 Windows/Linux/移动端/IL2CPP/AOT 全平台等价。第四阶段浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），本轮文档核查未重跑浏览器 3D。
 
 ## 1. 可复现环境与命令
 
 ### 1.1 本机实测环境
 
-- macOS 26.6.2（arm64）；项目基线 `1c4efca`（本轮改动在其上仅本地提交，未推送；复用已核验便携 SDK，不安装软件）。
-- SDK：`/private/tmp/mixiang-dotnet-sdk.GI89oi/dotnet/dotnet`（SDK 10.0.405 / `Microsoft.NETCore.App 10.0.16` / osx-arm64）。
-- 已核验 SHA-512（区分二进制与解压归档，二者哈希不同）：
+- macOS 26.6.2（arm64）；**本轮实测代码版本 `c3ad7df`**（在 `1c4efca` 等历史本地提交之上，仅本地提交、未推送）；**冻结基准** 仍是 v1 夹具与 `nodes.json`（SHA-256 见 §6，本次未修改）。复用已核验便携 .NET SDK，不安装软件。
+- SDK：便携 .NET SDK（SDK 10.0.405 / `Microsoft.NETCore.App 10.0.16` / osx-arm64）；下文以 `dotnet` 代指该便携 SDK 的可执行文件（若未加入 PATH，用其实际路径替换命令中的 `dotnet`）。
+- 已核验 SHA-512（区分实际执行二进制与解压归档 `sdk.tar.gz`，二者哈希不同）：
   - 实际执行的 `dotnet` 二进制：
     `1db34f3f6d3fe608807796e7baa4aa92f28745942976e52182705687ee37e63a178ef11bc84898b1888ef80da9dedad610f21a2bce34d5e5834dc0957732e4ae`
-  - 便携 SDK 归档 `/private/tmp/mixiang-dotnet-sdk.GI89oi/sdk.tar.gz`：
+  - 便携 SDK 归档 `sdk.tar.gz`：
     `4930fde3d05c805ea811953d18fdad639dc5b06d865a24a5cbfa19552ec136b5cd30795d73c9cac5df4ec7e3f8c9236df154d2edb3ee3adbee0156f674cf4543`
-- 禁用遥测且不写系统：`DOTNET_CLI_TELEMETRY_OPTOUT=1`、`DOTNET_NOLOGO=1`、`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`、`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`、`DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1`；独立 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`；未安装/sudo/改 shell 配置。项目零 NuGet 依赖。
+- 禁用遥测且不写系统：`DOTNET_CLI_TELEMETRY_OPTOUT=1`、`DOTNET_NOLOGO=1`、`DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1`、`DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false`、`DOTNET_GENERATE_ASPNET_CERTIFICATE=false`、`DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1`；使用隔离的 `DOTNET_CLI_HOME` / `NUGET_PACKAGES`；未安装/sudo/改 shell 配置。项目零 NuGet 依赖。
 
 ### 1.2 实跑命令
 
+在仓库根目录执行；将 `<便携 SDK 根目录>` / `<隔离 CLI 目录>` / `<隔离包缓存目录>` 替换为本机解压与隔离目录，不写入系统或用户全局目录：
+
 ```sh
-export DOTNET_ROOT=/private/tmp/mixiang-dotnet-sdk.GI89oi/dotnet
+export DOTNET_ROOT="<便携 SDK 根目录>"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
-export DOTNET_CLI_HOME=/private/tmp/mixiang-dotnet-sdk.GI89oi/home
-export NUGET_PACKAGES=/private/tmp/mixiang-dotnet-sdk.GI89oi/nuget
+export DOTNET_CLI_HOME="<隔离 CLI 目录>"
+export NUGET_PACKAGES="<隔离包缓存目录>"
 
-cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine/csharp
-/private/tmp/mixiang-dotnet-sdk.GI89oi/dotnet/dotnet run \
-  --project tests/Mixiang.Rules.Tests/Mixiang.Rules.Tests.csproj -c Release
+cd rule-engine/csharp
+dotnet run --project tests/Mixiang.Rules.Tests/Mixiang.Rules.Tests.csproj -c Release
 
 # 原 TS 回归（只读，不生成/覆盖夹具）：
-cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine
+cd ..   # rule-engine
 node --version          # v26.13.0
-npm test                # 92 passed, 0 failed（新增 6 项 phase5 回归）
+npm test                # 92 passed, 0 failed（c3ad7df 前为 86 项；新增 6 项 phase5 回归）
 npm run replay:verify   # 初态 1 项 + 6 案例 / 27 操作，24774 项字段级比对，0 差异
 ```
 
@@ -42,7 +43,9 @@ npm run replay:verify   # 初态 1 项 + 6 案例 / 27 操作，24774 项字段�
 - 退出码：全部测试通过返回 0，任一失败返回 1；每条差异打印精确 JSON 路径、expected、actual。
 - `bin/`、`obj/` 已在 `.gitignore` 排除；校验器只读，不写夹具与 `nodes.json`。
 
-## 2. 本轮实测结果
+## 2. 本轮实测结果（代码版本 `c3ad7df`；便携 .NET SDK 10.0.405；Unity 未实跑）
+
+以下为 `c3ad7df` 在 macOS arm64 + 便携 .NET SDK 10.0.405 的实跑输出（TS 与 C# 均从同一冻结夹具 v1 重放，夹具与 `nodes.json` 运行前后 SHA-256 不变）：
 
 ```text
 PASS  canonical_json_matches_js_stringify_escaping
@@ -164,7 +167,7 @@ note: C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链
   - 多灰规异值：`gray.Xname` 与 `gray.Xblank` 同时激活且普通提案同轮出现时，`grayGroups.length=2` 不进入单灰优先，而是 `mutual.exclusion:name:badge.06:"Blank"|"OperatorName"`（`MutualExclusion`、`blocking=true`）并保留旧锚点 `Blank`（`snap.0001` `352dded6…`），不产生 `GrayOverride`。
 - **initialWorld 全树自洽校验与未知字段**：`WorldState.ToWorldJson()` 输出模型完整 JSON 形状；`ReplayVerifier.VerifyFixture` 在引擎重建后执行 `JsonComparer.Compare(root["initialWorld"], engine.GetCurrent().World.ToWorldJson(), "$.initialWorld", 0, 0)`，计入 `InitialWorldChecked=292` 与总 `Checked=24774`。回归 `initial_world_full_tree_self_consistency_rejects_unknown_fields` 断言基线 `InitialWorldChecked=292`、`InitialChecked=291`、`Checked=24774`，并验证 `objects.guest.01.zzz`、`objects.badge.01.extra`、顶层 `zzz`、`relations.zzz`、`proofTags.cup.06.zzz`、删除已知 `objects.guest.01.raised` 都产生精确路径差异；已知值篡改 `objects.guest.01.visible=false` 通过自洽层但由 `$.initialState.resultHash` 捕获；缺失 `relations` / `objects` 为数组等畸形 `initialWorld` 返回可读 `$.initialWorld` 差异而不抛异常。
 - **TS 草稿校验空值修复**：`src/rules.ts` 的 `selectorGuaranteesType` / `selectorGuaranteesIdentity` / `selectorStructuralType` 改为可空安全并容忍畸形对象；`subject` 为 `null`、缺失、数字、字符串、数组、布尔、`{}`、`{kind:null}` 时，8 种动作不再抛 `TypeError`，`Ring` 返回 `[INVALID_RULE@subject, ACTION_SUBJECT_MISMATCH@action]`，与 C# `DraftValidator` 诊断序列一致。TS 新增 `test/phase5-focus-badge-validation.test.ts` 6 项回归（P5.1–P5.6）。
-- **独立差分实测（临时 harness，不写入仓库）**：在 `/private/tmp/mixiang-worker-diff/` 用同一份 `scenarios.json` 分别驱动 TS `RuleEngine` + `replay/projection.ts` 与 C# `RuleEngine` + `Projector.ProjectState`，对 **8 个场景 / 50 个步骤**的完整 `ProjectState` 投影、归一化世界树及全部时间线快照元数据（snapshotId/parentId/branchId/children/round/hash/规则槽/灰规/锁/解锁/evidenceAtInput/world）做深度比较，并对 **73 个草稿变体**（8 动作 × 9 种缺失/畸形 subject + 重复 ID）比较 `validateDraft` 输出：**逐字段 0 差异（场景 50/50 步一致，草稿 73/73 一致）**。场景覆盖：`badge_display_operator`、`badge_display_validation_negatives`、`combo_b_focus_backtrack`（15 步）、`focus_basic_and_invalid`（14 步）、`gray_override_name`、`gray_override_owner`、`gray_override_identity_blocks_combo_b`、`gray_multi_conflict_keeps_anchor`。
+- **独立差分实测（本地临时 harness，不写入仓库）**：用同一份 `scenarios.json` 分别驱动 TS `RuleEngine` + `replay/projection.ts` 与 C# `RuleEngine` + `Projector.ProjectState`，对 **8 个场景 / 50 个步骤**的完整 `ProjectState` 投影、归一化世界树及全部时间线快照元数据（snapshotId/parentId/branchId/children/round/hash/规则槽/灰规/锁/解锁/evidenceAtInput/world）做深度比较，并对 **73 个草稿变体**（8 动作 × 9 种缺失/畸形 subject + 重复 ID）比较 `validateDraft` 输出：**逐字段 0 差异（场景 50/50 步一致，草稿 73/73 一致）**。场景覆盖：`badge_display_operator`、`badge_display_validation_negatives`、`combo_b_focus_backtrack`（15 步）、`focus_basic_and_invalid`（14 步）、`gray_override_name`、`gray_override_owner`、`gray_override_identity_blocks_combo_b`、`gray_multi_conflict_keeps_anchor`。
 
 ## 4. 实现内容（纯 C# 可复用逻辑）
 
@@ -195,18 +198,18 @@ note: C# 行为重放覆盖回溯分叉/证据保留/跨分支隔离、证明链
 5. **哈希浮点边界**：当前 ResultHash 载荷只含整数/布尔/字符串/null；`StableJson` 对非哈希浮点字段只做调试用最短往返近似，不作为已验证的 JS 浮点格式实现。
 6. **章节与表现**：`Chapter.cs` 按 `chapter.ts` 公式实现阶段/权重/提示；本机字段验证已覆盖 `prologue`、`bell`、`retain`、`nearest`、`seatMaster`、`reflection`、`proof`、`registration`、`danger`、`dangerSeated`、`ruling`、`ending` 与组合 A 沙盒 6/6；`free` 分支（达成安全结局后继续实验）与更复杂多分支历史路径未在 C# 夹具实测。
 7. **跨分支重复/并发**：C# 单引擎顺序提交与回溯已验证；多引擎并发或同一快照并行提交的线程安全未设计/未测。
-8. **平台与 Unity**：仅在 macOS arm64 + .NET 10.0.405 控制台实测；未在 Unity EditMode/PlayMode、Windows、Linux、移动端或 IL2CPP/AOT 下运行；未验证 Unity 侧 JSON 库、`Quaternion` 符号/手性/坐标转换或动画插值；未测性能/内存与多线程。
+8. **平台与 Unity**：仅在 macOS arm64 + 便携 .NET SDK 10.0.405（.NET 10 控制台）实测；未在 Unity EditMode/PlayMode、Windows、Linux、移动端或 IL2CPP/AOT 下运行；未验证 Unity 侧 JSON 库、`Quaternion` 符号/手性/坐标转换或动画插值；未测性能/内存与多线程；不宣称全平台等价。浏览器 3D 视图为此前在 Orca 内置浏览器桌面视口单独验证的既有记录（见 [`rule-engine/README.md`](../README.md)），不是本轮 C# 复验，也不代表 Unity 运行结果。
 9. **校验边界**：TS `validateDraft` 已修复 `subject` 为 `null`/缺失/畸形时的 `TypeError`，本次差分覆盖 8 动作 × 9 种畸形 subject（73 个草稿变体输出完全一致）；更早复审报告提到的 9 处其他畸形值诊断消息文本差异（如 `null` vs `undefined` 文案）未在本轮统一。C# 对 `initialWorld` 顶层未知字段更严格（TS 自洽比较会忽略顶层额外键而 C# 全树比较报错），这是为落实“未知字段不被静默丢弃”而有意收紧；`initialWorld` 自洽层本身不替代独立 S0 规格/生成器重建，合法形状的已知值篡改由独立 `initialState`/哈希/案例重放层捕获；畸形 `initialWorld` 目前以 `$.initialWorld` 聚合差异报告而非逐字段路径。
 10. **写入边界**：C# 侧只读冻结夹具与 `nodes.json`，不提供重新生成/覆盖夹具命令；TS 仅最小修复 `src/rules.ts` 空值保护并新增测试，未改冻结夹具、玩法设计、美术或编辑器；所有改动仅本地提交，未推送远端。
 
-## 6. TS 回归复跑（仅修复 `src/rules.ts` 空值保护并新增测试；未改动冻结夹具/玩法/美术/系统配置）
+## 6. TS 回归复跑（当前 `c3ad7df`：92/92；冻结夹具/玩法/美术/系统配置未改）
 
 ```sh
-cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine
+cd rule-engine   # 从仓库根目录
 node --version          # v26.13.0
-npm test                # 92 passed, 0 failed（原 86 + 新增 P5.1–P5.6 共 6 项）
+npm test                # 92 passed, 0 failed（c3ad7df 前为 86 项；新增 P5.1–P5.6 共 6 项）
 npm run replay:verify   # 初态 1 项 + 6 案例 / 27 操作，24774 项，0 差异
 ```
 
-- 冻结夹具 SHA-256 仍为 `63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`，`nodes.json` SHA-256 仍为 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`（运行前后一致）。
-- 本轮改动位于 `rule-engine/csharp/`（`Engine.cs`/`Verifier.cs`/`WorldState.cs`、`tests/.../Program.cs`、`README.md`）以及 TS 最小空值修复 `rule-engine/src/rules.ts` 与新增测试 `rule-engine/test/phase5-focus-badge-validation.test.ts`；未修改冻结基准、玩法设计、美术或 `art/`，未安装软件，仅本地提交，未推送远端。
+- 冻结夹具（v1）SHA-256 仍为 `63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`，`nodes.json` SHA-256 仍为 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`（运行前后一致）。
+- 当前实测代码版本 `c3ad7df` 的代码改动位于 `rule-engine/csharp/`（`Engine.cs`/`Verifier.cs`/`WorldState.cs`、`tests/.../Program.cs`）以及 TS 最小空值修复 `rule-engine/src/rules.ts` 与新增测试 `rule-engine/test/phase5-focus-badge-validation.test.ts`；本次仅修订 `rule-engine/README.md`、`rule-engine/replay/README.md`、`rule-engine/csharp/README.md` 三份文档，未改代码、冻结基准、玩法设计、美术或 `art/`，未安装软件，仅本地提交，未推送远端。

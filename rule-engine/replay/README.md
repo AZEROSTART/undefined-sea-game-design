@@ -1,11 +1,11 @@
-# 跨引擎可重放测试夹具与 C# 移植规格（第一关《第六席》）
+# 跨引擎可重放测试夹具与 C# 移植规格（第一关《第六席》，v1 冻结）
 
-本目录把真实 TypeScript 规则引擎的可重放测试固化成**版本化、可读、可字段级比对**的 JSON 夹具，供后续 Unity/C# 移植逐轮对齐。夹具只描述测试输入与真实引擎的逐轮投影，不新增玩法、不改美术，也不引入运行时依赖。
+本目录把真实 TypeScript 规则引擎的可重放测试固化成**版本化、可读、可字段级比对**的 JSON 夹具，供独立 C# 实现与后续 Unity 适配逐轮对齐。夹具只描述测试输入与真实引擎的逐轮投影，不新增玩法、不改美术，也不引入运行时依赖。当前实测代码版本为 `c3ad7df`（本地提交，未推送）；冻结基准仍是本目录的 v1 夹具与 `../editor/public/runtime/nodes.json`，未修改。
 
 ## 1. 交付物与命令
 
 ```sh
-cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine
+cd rule-engine   # 从仓库根目录
 
 # 显式生成夹具（唯一会写预期文件的命令；可指定任意 --out 路径）
 npm run replay:generate
@@ -30,9 +30,11 @@ npm test
 | `replay/projection.ts` | 只读观察器：把真实引擎快照/事件/章节/杯位姿投影成 `ExpectedState`，不含预期常量 |
 | `replay/generate.ts` | 显式生成器；无 `--out` 时拒绝执行；不写时间戳/本机路径 |
 | `replay/compare.ts` | 字段级深度比对器，输出 JSON 路径差异；仅杯位姿分量应用浮点容差 |
-| `replay/verify.ts` | 独立重放校验器/CLI；先按 `spec.ts` 核对关键配置与必测案例结构，再逐步从 JSON 操作重建并字段级比对；差异时退出码 1 并打印路径、expected、actual |
+| `replay/verify.ts` | 独立重放校验器/CLI；先按 `spec.ts` 核对关键配置与必测案例结构，再逐步从 JSON 操作重建并字段级比对（另含 `initialWorld` 全树自洽比较 292 项）；差异时退出码 1 并打印路径、expected、actual |
 | `test/cross-engine-replay.test.ts` | 覆盖结构、重放、重复生成一致、篡改定位、容差边界、独立规格结构（空集/删案/截断/重复替换/步序操作标识）、逐项配置篡改、只读/版本拒绝的 9 项正常测试 |
-| `test/fixtures/cross-engine/v1/replay-suite.json` | 已提交夹具（可读缩进 JSON，当前 1,407,314 字节，`sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`） |
+| `test/fixtures/cross-engine/v1/replay-suite.json` | 已提交冻结夹具（可读缩进 JSON，1,407,314 字节，`sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`） |
+
+> **当前实测状态（代码版本 `c3ad7df`）**：TS `npm test` **92/92**、`npm run replay:verify` **24,774 项 / 0 差异**；独立 C# 程序见 [`../csharp/README.md`](../csharp/README.md)，在同一冻结夹具上 **37/37** 且 `verify` **24,774 项 / 0 差异**（.NET 10 控制台，便携 .NET SDK 10.0.405，macOS arm64）。`initialWorld` 292 项 + `initialState` 291 项 + config 102 + structure 39 + 27 步行为 24050 = 24774。`nodes.json` SHA-256 为 `93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a`；Unity 尚未实跑，不宣称全平台等价。
 
 ### 为什么正常测试不会覆盖预期
 
@@ -71,7 +73,9 @@ npm test
 | 回溯恢复 | `backtrack-recovery` 6 步 | A 首响 5/6 → 保留 cup.06 证据 → 再响 6/6（main）→ 回溯 snap.0001 恢复 5/6 且证据槽仍保留 → 再响生成 `branch:snap.0003` 6/6（同 ResultHash）→ 回溯旧分支 snap.0002 仍为 main 6/6 |
 | 危险与安全结局 | `danger-and-safe-ending` 10 步 | 最近并列异常（guest.01/guest.05）→ 席主 → 倒影 → 证明（杯归 operator.player、`proofLedger`、灰规 G 激活）→ 登记（操作者 Guest 未入席）→ 危险首响入席 5/6 → 危险再响 6/6（`dangerousCompletion=true`、`storyEnding=false`、cup.06 举 y=1.99）→ 裁定 6/6 安全结局（operator 身份 `Guest,Nonexistent,Operator`、未入席、`gray.L` 签发合法离席、灰规 G/L/N 激活、`endingAchieved=true`/`storyEnding=true`、raiseRecords=5） |
 
-## 3. C# 移植规格（中文简述）
+## 3. C# 移植规格（中文简述；已由独立 C# 实现对照，Unity 尚未实跑）
+
+> 以下 3.1–3.3 是 v1 规格与实现对照说明；实际可编译运行的独立 C# 实现位于 `rule-engine/csharp/`（见 [`csharp/README.md`](../csharp/README.md)），已在 macOS arm64 用便携 .NET SDK 10.0.405 控制台实测 **37/37**、同一夹具 **6 案例 / 27 操作 / 24774 项 0 差异**，不调用 Node/TS。3.4 仍是面向未来 Unity 适配的最小验证步骤，不代表 Unity 已运行。
 
 ### 3.1 数据映射
 
@@ -107,26 +111,31 @@ npm test
 - 四元数按夹具 X,Y,Z,W 分量直接比较，不在夹具比对中做符号翻转或归一化；`cup.06` 落碟基准明确为 `[0,0,0,1]`，举起时恢复 `nodes.json` 的 `rotationXYZW`。Unity `Quaternion` 若做坐标手性或符号规范化，应只发生在表现层，不得回写逻辑预期；如未来动画层比较 `q` 与 `-q`，需单独测试并在该层声明，不改变本夹具规则（`baseQuaternion` 分量容差）。
 - 当前夹具中浮点仅出现在杯位姿/位姿常量；生成器不做数值四舍五入，JSON 以 JS double 的最短往返十进制保存。
 
-### 3.4 首个 Unity 验证步骤（建议按最小闭环）
+### 3.4 首个 Unity 验证步骤（未来 Unity 适配建议；C# .NET 控制台已完成对应全套验证）
 
-1. **只读加载 + S0 对齐**：把 `replay-suite.json` 原样放入 Unity 测试资源（不要改写），在 EditMode 测试中反序列化为 C# DTO；校验 `schemaVersion == 1`、`initialWorld` 反序列化成功、`initialState` 字段级比对（尤其 `resultHash == c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1`、`goal.completion=0`、`cup.06` 基准位姿 `[0,1.605,2.0199…]` + `[0,0,0,1]`）。这一步先验证 JSON 解析器（字典/多态 `kind`/null 槽/中文 `≥`）和规范化哈希。
-2. **第一轮真实提交**：在干净 C# 引擎上按 `cases[id=bell-5of6].steps[0].operation` 提交基线敲钟；先比对 `goal.completion=5`、`seatStatus.seat.06.reason=EmptySeatNoLegalLeave`、`counts.popped/dispatched`、`events.dispatched` 顺序、`cupPoses.cup.06`（未举起/异常=true/落碟基准），再全字段比对；任何差异立即抛出带路径（如 `$.cases[0].steps[0].expect.events.dispatched[0].type`）的断言。
-3. **扩展为全套 6 案例/27 操作**：逐案例新建引擎重放，复用同一个字段级比较器与 `1e-6` 位姿容差；之后再把生成器输出作为 C# 测试资产校验（C# 不接受自动覆盖夹具）。这是第一个 Unity 验收门：**S0 + bell-5of6 + combo-a-6of6 逐步全字段通过**，再推进危险/安全结局与分支回溯。
+1. **只读加载 + S0 对齐**（Unity 待做；C# 控制台已覆盖同类 S0/`initialState`/哈希核对）：把 `replay-suite.json` 原样放入 Unity 测试资源（不要改写），在 EditMode 测试中反序列化为 C# DTO；校验 `schemaVersion == 1`、`initialWorld` 反序列化成功、`initialState` 字段级比对（尤其 `resultHash == c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1`、`goal.completion=0`、`cup.06` 基准位姿 `[0,1.605,2.0199…]` + `[0,0,0,1]`）。这一步先验证 JSON 解析器（字典/多态 `kind`/null 槽/中文 `≥`）和规范化哈希。
+2. **第一轮真实提交**（Unity 待做；C# 控制台已完成并覆盖全部 27 步）：在干净 C# 引擎上按 `cases[id=bell-5of6].steps[0].operation` 提交基线敲钟；先比对 `goal.completion=5`、`seatStatus.seat.06.reason=EmptySeatNoLegalLeave`、`counts.popped/dispatched`、`events.dispatched` 顺序、`cupPoses.cup.06`（未举起/异常=true/落碟基准），再全字段比对；任何差异立即抛出带路径（如 `$.cases[0].steps[0].expect.events.dispatched[0].type`）的断言。
+3. **扩展为全套 6 案例/27 操作**（C# 控制台已全部通过；Unity 待做）：逐案例新建引擎重放，复用同一个字段级比较器与 `1e-6` 位姿容差；之后再把生成器输出作为 C# 测试资产校验（C# 不接受自动覆盖夹具）。这是第一个 Unity 验收门：**S0 + bell-5of6 + combo-a-6of6 逐步全字段通过**，再推进危险/安全结局与分支回溯；C# 控制台侧已越过该门并达到 6 案例/27 操作 24774 项 0 差异。
 
-## 4. 已测与待测
+## 4. 已测与未测
 
-### 已测（本机 Node v26.13.0，真实 TypeScript 引擎）
+### 已测（TS：Node v26.13.0，真实 TypeScript 引擎）
 
-- `npm run replay:verify`：初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**（含独立规格配置与案例结构核对）；案例末快照分别为 `snap.0001 5/6`、`snap.0002 6/6`、`snap.0001 5/6`、`snap.0004 0/6`、`snap.0002 6/6`、`snap.0009 6/6`。夹具本身未因本轮校验改动，仍为 `sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`。
-- 重复执行 `npm run replay:generate` 到临时路径两次，输出字节完全一致，且与已提交夹具字节一致；夹具不含本机绝对路径/时间戳；公开 SHA-256 见上。
+- `npm run replay:verify`：初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,774 项、0 差异**（含独立规格配置与案例结构核对，以及 `initialWorld` 全树自洽 292 项、`initialState` 291 项）；案例末快照分别为 `snap.0001 5/6`、`snap.0002 6/6`、`snap.0001 5/6`、`snap.0004 0/6`、`snap.0002 6/6`、`snap.0009 6/6`。冻结夹具未因校验改动，仍为 `sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`。
+- 重复执行 `npm run replay:generate` 到临时路径两次，输出字节完全一致，且与已提交冻结夹具字节一致；夹具不含本机绝对路径/时间戳；公开 SHA-256 见上。
 - 篡改预期测试：修改 `goal.completion`、`cupPoses.cup.06.basePosition[1]`、`events.dispatched[0].type`、删除 `ruleState.focusId` 后，校验器/CLI 精确报告路径并退出 1；`5e-7` 位姿偏移通过、`2e-6` 失败、非位姿计数偏移失败；`schemaVersion=2` 被拒绝；只读文件可校验。
 - 独立规格复验回归：临时副本实测 `cases=[]`、删 `combo-a-6of6`、删 `combo-a-6of6`/`danger-and-safe-ending` 末步、删 `combo-c-silent-controls`、案例重复替换、改回溯目标、放宽容差 `0.01` + 位姿 `+0.005`、逐项改 `poseConstants`/`eventPriority`/`vocabulary`/`limits`/`version`/`seed`/`grayRules`/`tolerances` 全部失败并定位路径；容差边界 `1e-6` 允许、`1.000001e-6` 拒绝、更紧容差 `5e-7` 的正反例（`4e-7` 通过 / `6e-7` 失败）均通过。
 - 正常测试与校验不写夹具：测试前后夹具 SHA-256 与 mtime 不变；`test/cross-engine-replay.test.ts` 9 项通过。
-- 全量回归 `npm test`：**86/86 通过**（原有 77 项 + 新增 9 项），未修改玩法/美术，未重新生成/刷新已提交夹具。
+- 全量回归 `npm test`：**92/92 通过**（`c3ad7df` 前为 86 项：原有 77 项 + 跨引擎 9 项；`c3ad7df` 新增 `test/phase5-focus-badge-validation.test.ts` 6 项后为 92 项），未修改玩法/美术，未重新生成/刷新已提交冻结夹具。
 
-### 待测（当前环境未安装且未安装相关软件）
+### 已测（C#：便携 .NET SDK 10.0.405，macOS arm64 .NET 10 控制台）
 
-- 本机无 `dotnet` / `mono` / `csc` / `msbuild` / Unity，因此上方 C# DTO 映射、转换器、规范化哈希与 C# 重放引擎**尚未编译或运行**；本交付只提供规格与 TS 侧已验证夹具，不代表 C# 已通过。
-- 未在 Unity EditMode/PlayMode 中加载夹具，未验证 Unity 的 JSON 库（Newtonsoft/System.Text.Json）对多态 `kind`、`null` 规则槽、中文比较符与字典的解析差异。
-- 未做 C# 与 TS 的跨语言 ResultHash 实机对拍、未验证 Unity 坐标系/四元数转换、动画插值逐帧表现与性能；未测 Windows/Linux 或真机移动端。
-- 未验证编辑器中真实玩家操作生成的全部未来案例（本次覆盖任务指定六类路径 + 初态）；若后续扩展新规则/玩法，应同时升级夹具 `schemaVersion` 或新增版本目录，而不是改动旧预期。
+- 独立 C# 实现位于 `rule-engine/csharp/`（不调用 Node/TS，只读同一冻结夹具与 `nodes.json`）；运行 `dotnet run --project tests/Mixiang.Rules.Tests/Mixiang.Rules.Tests.csproj -c Release` 实测 **37/37 通过**，其 `verify` 为 **6 案例 / 27 操作 / 24,774 项、0 差异**（config 102、structure 39、initialWorld 292、initialState 291、行为 24050；位姿容差 `1e-6`/`1e-6`）。详见 [`csharp/README.md`](../csharp/README.md)。
+- 当前实测代码版本为 `c3ad7df`；冻结基准仍是 v1 夹具与 `nodes.json`（SHA-256 分别如 §1 与上文，本轮文档核查未改夹具、代码或美术）。
+
+### 未测与限制（不代表全平台等价）
+
+- **Unity 尚未实跑**：未在 Unity EditMode/PlayMode 中加载夹具，未验证 Unity 的 JSON 库（Newtonsoft/System.Text.Json/`JsonUtility`）对多态 `kind`、null 规则槽、中文比较符与字典的解析差异；未验证 Unity 坐标系/四元数转换、动画插值逐帧表现与性能。
+- **平台边界**：TS 仅在 macOS + Node v26.13.0 实测；C# 仅在 macOS arm64 + 便携 .NET SDK 10.0.405（.NET 10 控制台）实测；未测 Windows/Linux/移动端/IL2CPP/AOT，不宣称全平台等价。
+- **浏览器 3D**：第四阶段浏览器 3D 视图为此前单独在 Orca 内置浏览器 1440px 桌面视口验证的既有记录（见 [`rule-engine/README.md`](../README.md)），不是本轮 C#/文档核查的重跑结果，也不代表 Unity 或全平台等价。
+- **未覆盖的玩家生成案例**：未验证编辑器中真实玩家操作生成的全部未来案例（v1 覆盖任务指定六类路径 + 初态）；若后续扩展新规则/玩法，应同时升级夹具 `schemaVersion` 或新增版本目录，而不是改动旧预期。
