@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { RuleEngine, deriveChapterState, validateDraft } from '../src/index.ts';
+import { RuleEngine, deriveChapterState, deriveDiscoveries, validateDraft } from '../src/index.ts';
 import type { EvidenceSlot, RunCommand, Snapshot, ValidationIssue } from '../src/index.ts';
 import { STATIC_SECURITY_HEADERS, resolveStaticRoute } from './static-routes.ts';
 
@@ -59,6 +59,8 @@ function buildState() {
     current,
     timeline,
     chapter: deriveChapterState(engine),
+    // 十条路线的发现投影（只读、TS-only）：与章节阶段/结局判定分开，不改变既有结局条件。
+    discoveries: deriveDiscoveries(engine),
     evidence: engine.getEvidence(),
     grayRules,
     limits: engine.limits,

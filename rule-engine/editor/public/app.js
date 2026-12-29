@@ -483,6 +483,11 @@ let uiMode = 'play'; // play | studio
 let playHintLevel = 1;
 let playCausalOpen = false;
 let playContinued = false;
+let playDiscoveryOpen = false;
+let playDiscoveryHint2 = new Set();
+let playDiscoveryFreshIds = new Set();
+let lastSeenDiscoveryIds = new Set();
+let playDiscoveryInitialized = false;
 let lastPlayStageId = null;
 let selectedStep = null;
 let lastNotice = null; // { type, text }
@@ -2108,6 +2113,8 @@ async function resetSession() {
       if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
       viewMode = 'effective'; selectedStep = null; evidenceNote = null;
       playContinued = false; playHintLevel = 1; lastPlayStageId = null;
+      playDiscoveryOpen = false; playDiscoveryHint2 = new Set(); playDiscoveryFreshIds = new Set();
+      lastSeenDiscoveryIds = new Set(); playDiscoveryInitialized = false;
       setNotice('ok', '已重置到 S0 初态（第 0 轮，0/6）；时间线、证据槽、灰规与解锁均已重置。');
       renderAll();
       resetThreeDFromSnapshot(); // 重开：取消过期动画，从 S0 快照复位
@@ -2441,6 +2448,7 @@ function renderPlayStory() {
     ),
   );
   host.appendChild(wardenStrip);
+  host.appendChild(renderDiscoveryLog());
 
   if (ch.endingAchieved || ch.stageId === 'ruling' || ch.stageId === 'ending') {
     const rulesBox = h('div', { class: 'ending-rules', id: 'play-ending-rules' },
@@ -2449,6 +2457,94 @@ function renderPlayStory() {
     );
     host.appendChild(rulesBox);
   }
+}
+
+function renderDiscoveryLog() {
+  const d = state?.discoveries;
+  if (!d) return h('div', {});
+  const currentIds = new Set(d.entries.filter((e) => e.discovered).map((e) => e.id));
+  const newlySeen = new Set([...currentIds].filter((id) => !lastSeenDiscoveryIds.has(id)));
+  if (playDiscoveryInitialized && newlySeen.size > 0) {
+    playDiscoveryFreshIds = newlySeen;
+    playDiscoveryOpen = true;
+  } else {
+    playDiscoveryFreshIds = new Set();
+  }
+  lastSeenDiscoveryIds = currentIds;
+  playDiscoveryInitialized = true;
+
+  const sixLabel = d.currentSix
+    ? (state.chapter?.dangerousCompletion ? '当前 6/6（危险完成，非安全脱身）' : '当前 6/6（沙盒完成，非安全脱身）')
+    : `当前完成度 ${d.currentCompletion}/6`;
+  const safeLabel = d.safeEscapeCurrent
+    ? '安全脱身：当前已达成'
+    : d.safeEscapeAchieved
+      ? '安全脱身：本分支曾达成'
+      : '安全脱身：未达成';
+
+  const box = h('div', { class: 'discovery-log', id: 'play-discovery' },
+    h('div', { class: 'discovery-head' },
+      h('strong', {}, `桌面手记 · 已发现 ${d.discoveredCount}/${d.total}`),
+      h('span', { class: 'subtle' }, '发现 ≠ 6/6 ≠ 安全脱身'),
+    ),
+    h('div', { class: 'discovery-tally', id: 'play-discovery-tally' },
+      h('span', { class: `tally-chip${d.discoveredCount > 0 ? ' on' : ''}`, id: 'tally-discoveries' }, `路线发现 ${d.discoveredCount}/${d.total}`),
+      h('span', { class: `tally-chip${d.currentSix ? ' on' : ''}`, id: 'tally-six' }, sixLabel),
+      h('span', { class: `tally-chip${d.safeEscapeAchieved ? ' good' : ''}`, id: 'tally-safe' }, safeLabel),
+    ),
+  );
+
+  const details = h('details', {
+    class: 'discovery-list', id: 'play-discovery-details',
+    ...(playDiscoveryOpen ? { open: 'open' } : {}),
+  });
+  details.addEventListener('toggle', () => { playDiscoveryOpen = details.open; });
+  const summary = h('summary', {}, '翻看桌面手记（未发现的条目只给轻提示）');
+  details.appendChild(summary);
+  details.appendChild(h('p', { class: 'small-note discovery-intro' },
+    '世界没有唯一的正确解释。这里只记录真实照做过的后果；未发现的条目不会剧透配方，需要时再点“再看一点”。'));
+
+  for (const e of d.entries) {
+    const fresh = playDiscoveryFreshIds.has(e.id);
+    const card = h('div', {
+      class: `discovery-item ${e.discovered ? `discovered cat-${e.category}` : 'undiscovered'}${fresh ? ' fresh' : ''}`,
+      id: `discovery-${e.id}`,
+      'data-route': e.id,
+      'data-discovered': e.discovered ? 'true' : 'false',
+      'data-category': e.category,
+    });
+    if (e.discovered) {
+      card.appendChild(h('div', { class: 'discovery-item-head' },
+        h('span', { class: 'discovery-mark', 'aria-hidden': 'true' }, '◆'),
+        h('strong', {}, e.title),
+        h('span', { class: 'discovery-cat' }, e.categoryLabel),
+        fresh ? h('span', { class: 'badge badge-effective discovery-new' }, '新发现') : null,
+      ));
+      card.appendChild(h('p', { class: 'discovery-observed' }, h('span', { class: 'small-note' }, '看到了：'), e.observed));
+      card.appendChild(h('p', { class: 'discovery-meaning' }, h('span', { class: 'small-note' }, '意味着：'), e.meaning));
+      card.appendChild(h('div', { class: 'discovery-meta small-note' },
+        `首次出现：${e.firstSnapshotId}（第 ${e.firstRound} 轮） · ${e.activeInCurrent ? '当前快照仍可见' : '仅留在这条分支的记录里'}`));
+    } else {
+      card.appendChild(h('div', { class: 'discovery-item-head' },
+        h('span', { class: 'discovery-mark', 'aria-hidden': 'true' }, '◇'),
+        h('strong', {}, '？？？'),
+        h('span', { class: 'discovery-cat' }, '未发现'),
+      ));
+      card.appendChild(h('p', { class: 'discovery-hint' }, h('span', { class: 'small-note' }, '轻提示：'), e.hint1));
+      if (playDiscoveryHint2.has(e.id)) {
+        card.appendChild(h('p', { class: 'discovery-hint more' }, h('span', { class: 'small-note' }, '再看一点：'), e.hint2));
+      } else {
+        card.appendChild(h('button', {
+          type: 'button', class: 'btn btn-tiny btn-ghost discovery-more-btn', id: `discovery-more-${e.id}`,
+          title: '只多给一个方向，不自动填写任何规则',
+          onclick: () => { playDiscoveryHint2.add(e.id); renderPlayStory(); },
+        }, '再看一点'));
+      }
+    }
+    details.appendChild(card);
+  }
+  box.appendChild(details);
+  return box;
 }
 
 function togglePlayFromButton(kind) {
