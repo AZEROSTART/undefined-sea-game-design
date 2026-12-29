@@ -153,11 +153,31 @@ public sealed class RuleEngine
         if (activateGray is { Count: > 0 }) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
         if (grantUnlocks is { Count: > 0 }) throw new NotSupportedException("UNLOCK_TOKENS_NOT_COVERED");
         var baseSnap = GetCurrent();
+        if (baseSnap.ActiveGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
         var padded = PadRules(rules);
         var activePlayerRules = padded.Select(r => r).ToArray();
         var activeGrayRules = baseSnap.ActiveGrayRules.ToList();
         var unlocks = baseSnap.Unlocks.ToList();
-        var result = SimulateRing(baseSnap, activePlayerRules, activeGrayRules, unlocks);
+
+        // 规则锁名空间：只有 ID 与内容都保持不变的规则保留锁；重装重置（对应 TS canonicalRule 比较）。
+        var keptRuleIds = new HashSet<string>(StringComparer.Ordinal);
+        var baseRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
+        foreach (var r in baseSnap.ActivePlayerRules) if (r is not null) baseRuleMap[r.Id] = r;
+        var newRuleMap = new Dictionary<string, RuleDef>(StringComparer.Ordinal);
+        foreach (var r in activePlayerRules) if (r is not null) newRuleMap[r.Id] = r;
+        foreach (var (rid, rule) in newRuleMap)
+        {
+            if (baseRuleMap.TryGetValue(rid, out var old)
+                && StableJson.Stringify(old.Raw) == StableJson.Stringify(rule.Raw))
+            {
+                keptRuleIds.Add(rid);
+            }
+        }
+        var initialLocks = baseSnap.TriggerLocks
+            .Where(key => keptRuleIds.Contains(key.Split('|')[0]))
+            .ToList();
+
+        var result = SimulateRing(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks);
         var snapshotId = $"snap.{++_snapshotSeq:D4}";
         var branchId = baseSnap.Children.Count == 0 ? baseSnap.BranchId : $"branch:{snapshotId}";
         var snapshot = new Snapshot
@@ -196,7 +216,22 @@ public sealed class RuleEngine
     private sealed class ProposalSource
     {
         public required string RuleId { get; init; }
+        public bool Gray { get; init; }
+        public string? LockKey { get; set; }
         public string? FireId { get; set; }
+    }
+
+    private sealed class Proposal
+    {
+        public required string Kind { get; init; }
+        public string? ObjectId { get; init; }
+        public string? Value { get; init; }
+        public string? Identity { get; init; }
+        public string? GuestId { get; init; }
+        public string? SeatId { get; init; }
+        public string? CupId { get; init; }
+        public bool SignLegalLeave { get; init; }
+        public required ProposalSource Source { get; init; }
     }
 
     private sealed class RaiseProposal
@@ -208,16 +243,37 @@ public sealed class RuleEngine
         public string Key => $"{GuestId}|{SeatId}|{CupId}";
     }
 
-    private sealed class RingProposal
+    private sealed class IdentityCollectorEntry
     {
-        public required string BellId { get; init; }
+        public required string ObjectId { get; init; }
+        public required string Identity { get; init; }
+        public List<ProposalSource> Adds { get; } = [];
+        public List<ProposalSource> Removes { get; } = [];
+    }
+
+    private sealed class SeatEnterProposal
+    {
+        public required string GuestId { get; init; }
+        public required string SeatId { get; init; }
+        public required ProposalSource Source { get; init; }
+    }
+
+    private sealed class SeatLeaveProposal
+    {
+        public required string GuestId { get; init; }
+        public required string SeatId { get; init; }
+        public bool SignLegalLeave { get; init; }
         public required ProposalSource Source { get; init; }
     }
 
     private sealed class Collector
     {
+        public Dictionary<string, List<(string? Value, ProposalSource Source)>> Owners { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, IdentityCollectorEntry> Identities { get; } = new(StringComparer.Ordinal);
+        public List<SeatEnterProposal> SeatEnters { get; } = [];
+        public List<SeatLeaveProposal> SeatLeaves { get; } = [];
+        public List<Proposal> Rings { get; } = [];
         public Dictionary<string, RaiseProposal> Raises { get; } = new(StringComparer.Ordinal);
-        public List<RingProposal> Rings { get; } = [];
     }
 
     private sealed class PlanResult
@@ -226,9 +282,7 @@ public sealed class RuleEngine
         public List<string>? TargetIds { get; init; }
         public string? TargetKey { get; init; }
         public string? Reason { get; init; }
-        public string? ProposalKind { get; init; }
-        public RaiseProposal? Raise { get; init; }
-        public RingProposal? Ring { get; init; }
+        public Proposal? Proposal { get; init; }
     }
 
     private sealed class ApplyResult
@@ -237,6 +291,7 @@ public sealed class RuleEngine
         public HashSet<string> AcceptedFireIds { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, string> RejectedFireIds { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<int>> ProducedEventIdsByFire { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> AcceptedLockKeys { get; } = new(StringComparer.Ordinal);
         public List<string> Diff { get; } = [];
     }
 
@@ -251,7 +306,7 @@ public sealed class RuleEngine
         public List<string> TriggerLocks { get; init; } = [];
     }
 
-    private SimResult SimulateRing(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules, List<string> unlocks)
+    private SimResult SimulateRing(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules, List<string> unlocks, List<string> initialLocks)
     {
         if (activeGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
         var working = baseSnap.World.Clone();
@@ -305,7 +360,7 @@ public sealed class RuleEngine
         var steps = 0;
         var needsReview = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var locksList = new List<string>();
+        var locks = new HashSet<string>(initialLocks, StringComparer.Ordinal);
 
         var orderedRules = activePlayerRules
             .Where(r => r is not null)
@@ -319,7 +374,7 @@ public sealed class RuleEngine
             {
                 throw new SimulationAbortException("StepLimitExceeded", "推演无法收束：超过单次输入最大步数，已回滚整个输入", steps);
             }
-            var fingerprint = Fingerprint(working, queue, needsReview, locksList);
+            var fingerprint = Fingerprint(working, queue, needsReview, locks);
             if (!seen.Add(fingerprint))
             {
                 throw new SimulationAbortException("ExactStateCycle", "推演无法收束：规范化状态精确重复且无出口，已回滚整个输入", steps);
@@ -388,6 +443,9 @@ public sealed class RuleEngine
             var fires = new List<TraceFire>();
             var misses = new List<TraceMiss>();
             var collector = new Collector();
+            var effectiveByRule = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            var immediateLocks = new List<string>();
+            var processedPersistent = new List<string>();
 
             foreach (var rule in orderedRules)
             {
@@ -398,12 +456,16 @@ public sealed class RuleEngine
                         ? isPersistent
                         : isPersistent || (rule.Trigger is not null && popped is not null && TriggerMatches(rule.Trigger, popped));
                 if (!shouldEvaluate) continue;
-                if (isPersistent) throw new NotSupportedException("PERSISTENT_RULE_NOT_COVERED");
 
                 var subjects = SelectSubjects(rule.Subject, ctx);
                 if (subjects.Count == 0)
                 {
                     misses.Add(new TraceMiss { RuleId = rule.Id, Reason = "NoSubjectMatch" });
+                    if (isPersistent)
+                    {
+                        processedPersistent.Add(rule.Id);
+                        effectiveByRule[rule.Id] = new HashSet<string>(StringComparer.Ordinal);
+                    }
                     continue;
                 }
                 if (subjects.Count > Config.Limits.MaxBindingsPerRule)
@@ -440,6 +502,11 @@ public sealed class RuleEngine
                         }
                     }
                 }
+                if (isPersistent)
+                {
+                    processedPersistent.Add(rule.Id);
+                    if (!effectiveByRule.ContainsKey(rule.Id)) effectiveByRule[rule.Id] = new HashSet<string>(StringComparer.Ordinal);
+                }
 
                 foreach (var env in completeBindings)
                 {
@@ -467,28 +534,30 @@ public sealed class RuleEngine
                         misses.Add(new TraceMiss { RuleId = rule.Id, SubjectId = env["self"], Reason = plan.Reason ?? "Skipped" });
                         continue;
                     }
-                    if (plan.Raise is not null)
+                    if (plan.Proposal is not null) plan.Proposal.Source.FireId = fireId;
+
+                    if (isPersistent)
                     {
-                        var source = new ProposalSource { RuleId = rule.Id, FireId = fireId };
-                        plan.Raise.Sources.Add(source);
-                        if (!collector.Raises.TryGetValue(plan.Raise.Key, out var existing))
+                        var envNode = new JsonObject();
+                        foreach (var (k, v) in env) envNode[k] = v;
+                        var key = $"{rule.Id}|{StableJson.Stringify(envNode)}|{plan.TargetKey ?? string.Empty}";
+                        effectiveByRule[rule.Id].Add(key);
+                        if (locks.Contains(key))
                         {
-                            collector.Raises[plan.Raise.Key] = plan.Raise;
+                            misses.Add(new TraceMiss { RuleId = rule.Id, SubjectId = env["self"], Reason = "AlreadyTriggered" });
+                            continue;
+                        }
+                        if (plan.Status == "ambiguous" || plan.Proposal is null)
+                        {
+                            immediateLocks.Add(key);
                         }
                         else
                         {
-                            existing.Sources.Add(source);
+                            plan.Proposal.Source.LockKey = key;
                         }
                     }
-                    else if (plan.Ring is not null)
-                    {
-                        plan.Ring.Source.FireId = fireId;
-                        collector.Rings.Add(plan.Ring);
-                    }
-                    else
-                    {
-                        throw new NotSupportedException("PROPOSAL_NOT_COVERED");
-                    }
+
+                    CollectPlan(collector, plan);
                     fires.Add(new TraceFire
                     {
                         FireId = fireId,
@@ -496,10 +565,21 @@ public sealed class RuleEngine
                         RuleId = rule.Id,
                         Binding = new Dictionary<string, string>(env, StringComparer.Ordinal),
                         Action = rule.Action.Kind,
-                        Status = plan.Status,
+                        Status = plan.Status == "ambiguous" ? "ambiguous" : plan.Status == "noop" ? "noop" : "proposed",
                         TargetIds = plan.TargetIds,
                         Reason = plan.Reason,
                     });
+                }
+            }
+
+            // 持久规则触发锁：条件变假/目标缺失则解除（在 apply 前按本步有效绑定清理）。
+            foreach (var rid in processedPersistent)
+            {
+                var effective = effectiveByRule.TryGetValue(rid, out var eff) ? eff : new HashSet<string>(StringComparer.Ordinal);
+                var prefix = $"{rid}|";
+                foreach (var key in locks.Where(k => k.StartsWith(prefix, StringComparison.Ordinal) && !effective.Contains(k)).ToList())
+                {
+                    locks.Remove(key);
                 }
             }
 
@@ -523,6 +603,10 @@ public sealed class RuleEngine
                     fire.Outcome = "skipped";
                     fire.RejectionReason = fire.RejectionReason ?? "提案未写入";
                 }
+            }
+            foreach (var key in immediateLocks.Concat(applied.AcceptedLockKeys))
+            {
+                locks.Add(key);
             }
 
             var batch = NormalizeEventBatch(applied.Events);
@@ -567,7 +651,7 @@ public sealed class RuleEngine
 
         var normalized = working.Normalize();
         var finalGoal = WorldQueries.ComputeGoal(normalized, activeGrayRules);
-        var locksSorted = locksList.OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var locksSorted = locks.OrderBy(x => x, StringComparer.Ordinal).ToList();
         var resultHash = ComputeResultHash(
             Version,
             Seed,
@@ -591,7 +675,7 @@ public sealed class RuleEngine
         };
     }
 
-    private static string Fingerprint(WorldState world, List<EventInstance> queue, bool needsReview, List<string> locks)
+    private static string Fingerprint(WorldState world, List<EventInstance> queue, bool needsReview, HashSet<string> locks)
     {
         var queueArr = new JsonArray();
         foreach (var e in queue)
@@ -627,7 +711,6 @@ public sealed class RuleEngine
         if (trigger.Event != ev.Type) return false;
         if (trigger.Legal is not null && ev.Legal != trigger.Legal) return false;
         if (trigger.GuestId is not null && ev.GuestId != trigger.GuestId && ev.SubjectId != trigger.GuestId) return false;
-        // EventInstance 当前没有 observerId 字段；与 TS 一致，undefined 时不拦。
         return true;
     }
 
@@ -675,9 +758,9 @@ public sealed class RuleEngine
     {
         var view = ctx.World;
         var selfId = env["self"];
-        var source = new ProposalSource { RuleId = rule.Id };
+        var source = new ProposalSource { RuleId = rule.Id, Gray = rule.OwnerKind == "gray" };
         var act = rule.Action;
-        var polarity = act.Polarity;
+        var polarity = string.IsNullOrEmpty(act.Polarity) ? "add" : act.Polarity;
         if (!view.Objects.TryGetValue(selfId, out var subject)) return new PlanResult { Status = "skipped", Reason = "SubjectMissing" };
         if (subject.Type == "Banquet") return new PlanResult { Status = "skipped", Reason = "TargetProtected" };
 
@@ -689,10 +772,27 @@ public sealed class RuleEngine
                 Status = "proposed",
                 TargetIds = [selfId],
                 TargetKey = selfId,
-                Ring = new RingProposal { BellId = selfId, Source = source },
+                Proposal = new Proposal { Kind = "ring", ObjectId = selfId, Source = source },
             };
         }
-        if (act.Kind != "Raise")
+        if (act.Kind == "Become")
+        {
+            if (string.IsNullOrEmpty(act.Identity)) return new PlanResult { Status = "skipped", Reason = "MissingIdentity" };
+            return new PlanResult
+            {
+                Status = "proposed",
+                TargetIds = [selfId],
+                TargetKey = $"identity:{act.Identity}",
+                Proposal = new Proposal
+                {
+                    Kind = polarity == "remove" ? "identityRemove" : "identityAdd",
+                    ObjectId = selfId,
+                    Identity = act.Identity,
+                    Source = source,
+                },
+            };
+        }
+        if (act.Kind is not ("Belong" or "SeatAt" or "Raise"))
         {
             throw new NotSupportedException($"ACTION_NOT_COVERED:{act.Kind}");
         }
@@ -707,6 +807,99 @@ public sealed class RuleEngine
         if (resolved.Count > 1) throw new NotSupportedException("AMBIGUOUS_TARGET_NOT_COVERED");
         var targetId = resolved[0];
         var targetObj = view.Objects[targetId];
+
+        if (act.Kind == "Belong")
+        {
+            if (subject.Type is not ("Cup" or "Badge" or "Reflection"))
+            {
+                return new PlanResult { Status = "skipped", Reason = "InvalidBelongSubject", TargetIds = resolved };
+            }
+            if (polarity == "remove")
+            {
+                var current = view.Relations.Belongs.TryGetValue(selfId, out var curOwner) ? curOwner : null;
+                if (current != targetId) return new PlanResult { Status = "skipped", Reason = "NotCurrentOwner", TargetIds = resolved };
+                return new PlanResult
+                {
+                    Status = "proposed",
+                    TargetIds = resolved,
+                    TargetKey = targetId,
+                    Proposal = new Proposal { Kind = "owner", ObjectId = selfId, Value = null, Source = source },
+                };
+            }
+            if (targetObj.Type == "Banquet")
+            {
+                return new PlanResult { Status = "skipped", Reason = "TargetProtected", TargetIds = resolved };
+            }
+            var already = view.Relations.Belongs.TryGetValue(selfId, out var existingOwner) && existingOwner == targetId;
+            return new PlanResult
+            {
+                Status = already ? "noop" : "proposed",
+                TargetIds = resolved,
+                TargetKey = targetId,
+                Proposal = new Proposal { Kind = "owner", ObjectId = selfId, Value = targetId, Source = source },
+            };
+        }
+
+        if (act.Kind == "SeatAt")
+        {
+            if (targetObj.Type != "Seat")
+            {
+                return new PlanResult { Status = "skipped", Reason = "TargetNotSeat", TargetIds = resolved };
+            }
+            var guest = view.Objects[selfId];
+            if (polarity == "remove")
+            {
+                if (!view.Relations.SeatedAt.TryGetValue(selfId, out var currentSeat) || currentSeat is null)
+                {
+                    return new PlanResult { Status = "skipped", Reason = "NotSeated", TargetIds = resolved };
+                }
+                if (currentSeat != targetId) return new PlanResult { Status = "skipped", Reason = "DifferentSeat", TargetIds = resolved };
+                if (!(rule.OwnerKind == "gray" && act.SignLegalLeave) && !guest.Identities.Contains("Guest"))
+                {
+                    return new PlanResult { Status = "skipped", Reason = "MissingGuestIdentity", TargetIds = resolved };
+                }
+                return new PlanResult
+                {
+                    Status = "proposed",
+                    TargetIds = resolved,
+                    TargetKey = targetId,
+                    Proposal = new Proposal
+                    {
+                        Kind = "seatLeave",
+                        GuestId = selfId,
+                        SeatId = targetId,
+                        SignLegalLeave = act.SignLegalLeave,
+                        Source = source,
+                    },
+                };
+            }
+            if (!guest.Identities.Contains("Guest")) return new PlanResult { Status = "skipped", Reason = "MissingGuestIdentity", TargetIds = resolved };
+            if (guest.Identities.Contains("Nonexistent")) return new PlanResult { Status = "skipped", Reason = "NonexistentCannotSeat", TargetIds = resolved };
+            if (!WorldQueries.IsEligibleGuest(view, selfId)) return new PlanResult { Status = "skipped", Reason = "GuestNotEligible", TargetIds = resolved };
+            var current = view.Relations.SeatedAt.TryGetValue(selfId, out var cs) ? cs : null;
+            if (current is not null && current != targetId)
+            {
+                return new PlanResult { Status = "skipped", Reason = "AlreadySeatedElsewhere", TargetIds = resolved };
+            }
+            var status = current == targetId ? "noop" : "proposed";
+            if (current is null)
+            {
+                var occupant = WorldQueries.GetOccupant(view, targetId);
+                if (occupant is not null && occupant != selfId)
+                {
+                    return new PlanResult { Status = "skipped", Reason = "SeatOccupied", TargetIds = resolved };
+                }
+            }
+            return new PlanResult
+            {
+                Status = status,
+                TargetIds = resolved,
+                TargetKey = targetId,
+                Proposal = new Proposal { Kind = "seatEnter", GuestId = selfId, SeatId = targetId, Source = source },
+            };
+        }
+
+        // Raise
         if (targetObj.Type != "Cup")
         {
             return new PlanResult { Status = "skipped", Reason = "TargetNotCup", TargetIds = resolved };
@@ -734,14 +927,117 @@ public sealed class RuleEngine
             Status = "proposed",
             TargetIds = resolved,
             TargetKey = $"{seatId}|{targetId}",
-            ProposalKind = "raise",
-            Raise = new RaiseProposal { GuestId = selfId, SeatId = seatId, CupId = targetId },
+            Proposal = new Proposal { Kind = "raise", GuestId = selfId, SeatId = seatId, CupId = targetId, Source = source },
         };
+    }
+
+    private static void CollectPlan(Collector collector, PlanResult plan)
+    {
+        var p = plan.Proposal;
+        if (p is null) return;
+        switch (p.Kind)
+        {
+            case "owner":
+                if (!collector.Owners.TryGetValue(p.ObjectId!, out var list))
+                {
+                    list = [];
+                    collector.Owners[p.ObjectId!] = list;
+                }
+                list.Add((p.Value, p.Source));
+                break;
+            case "identityAdd":
+            case "identityRemove":
+            {
+                var key = $"{p.ObjectId}\u0000{p.Identity}";
+                if (!collector.Identities.TryGetValue(key, out var entry))
+                {
+                    entry = new IdentityCollectorEntry { ObjectId = p.ObjectId!, Identity = p.Identity! };
+                    collector.Identities[key] = entry;
+                }
+                if (p.Kind == "identityAdd") entry.Adds.Add(p.Source);
+                else entry.Removes.Add(p.Source);
+                break;
+            }
+            case "seatEnter":
+                collector.SeatEnters.Add(new SeatEnterProposal { GuestId = p.GuestId!, SeatId = p.SeatId!, Source = p.Source });
+                break;
+            case "seatLeave":
+                collector.SeatLeaves.Add(new SeatLeaveProposal
+                {
+                    GuestId = p.GuestId!,
+                    SeatId = p.SeatId!,
+                    SignLegalLeave = p.SignLegalLeave,
+                    Source = p.Source,
+                });
+                break;
+            case "ring":
+                collector.Rings.Add(p);
+                break;
+            case "raise":
+            {
+                var key = $"{p.GuestId}|{p.SeatId}|{p.CupId}";
+                if (!collector.Raises.TryGetValue(key, out var existing))
+                {
+                    existing = new RaiseProposal { GuestId = p.GuestId!, SeatId = p.SeatId!, CupId = p.CupId! };
+                    collector.Raises[key] = existing;
+                }
+                existing.Sources.Add(p.Source);
+                break;
+            }
+            default:
+                throw new NotSupportedException($"PROPOSAL_KIND_NOT_COVERED:{p.Kind}");
+        }
     }
 
     private static List<string> FireIdsOf(IEnumerable<ProposalSource> sources)
     {
         return ExprEvaluator.SortedUnique(sources.Select(s => s.FireId).Where(id => !string.IsNullOrEmpty(id)).Select(id => id!));
+    }
+
+    private static bool AddAnomaly(WorldState world, JsonObject anomaly)
+    {
+        var key = anomaly["key"]?.GetValue<string>();
+        if (world.Anomalies.Any(a => a?["key"]?.GetValue<string>() == key)) return false;
+        world.Anomalies.Add(anomaly);
+        return true;
+    }
+
+    private static void UpsertConflict(WorldState world, JsonObject conflict)
+    {
+        var key = conflict["key"]?.GetValue<string>();
+        for (var i = 0; i < world.Conflicts.Count; i++)
+        {
+            if (world.Conflicts[i]?["key"]?.GetValue<string>() == key)
+            {
+                world.Conflicts[i] = conflict;
+                return;
+            }
+        }
+        world.Conflicts.Add(conflict);
+    }
+
+    private static void RemoveConflict(WorldState world, string key)
+    {
+        world.Conflicts.RemoveAll(c => c?["key"]?.GetValue<string>() == key);
+    }
+
+    private static bool RemoveRaiseRecordsByGuest(WorldState world, string guestId)
+    {
+        var before = world.RoundStats.RaiseRecords.Count;
+        world.RoundStats.RaiseRecords.RemoveAll(r => r.GuestId == guestId);
+        return world.RoundStats.RaiseRecords.Count != before;
+    }
+
+    private static bool RemoveRaiseRecordsByCup(WorldState world, string cupId)
+    {
+        var before = world.RoundStats.RaiseRecords.Count;
+        world.RoundStats.RaiseRecords.RemoveAll(r => r.CupId == cupId);
+        return world.RoundStats.RaiseRecords.Count != before;
+    }
+
+    private static string ValueKey(string? value)
+    {
+        return value is null ? "null" : StableJson.Stringify(JsonValue.Create(value));
     }
 
     private static ApplyResult ApplyProposals(
@@ -755,10 +1051,17 @@ public sealed class RuleEngine
         {
             foreach (var s in sources)
             {
-                if (s.FireId is not null)
+                if (s.LockKey is not null) result.AcceptedLockKeys.Add(s.LockKey);
+                if (s.FireId is not null) result.AcceptedFireIds.Add(s.FireId);
+            }
+        }
+        void RejectSources(IEnumerable<ProposalSource> sources, string reason)
+        {
+            foreach (var fireId in FireIdsOf(sources))
+            {
+                if (!result.AcceptedFireIds.Contains(fireId) && !result.RejectedFireIds.ContainsKey(fireId))
                 {
-                    result.AcceptedFireIds.Add(s.FireId);
-                    if (!result.ProducedEventIdsByFire.ContainsKey(s.FireId)) result.ProducedEventIdsByFire[s.FireId] = [];
+                    result.RejectedFireIds[fireId] = reason;
                 }
             }
         }
@@ -775,14 +1078,418 @@ public sealed class RuleEngine
             }
         }
 
+        // 2) 单值属性（Owner）：同值合并；异值互斥保留旧值；灰色优先未覆盖。
+        foreach (var objectId in collector.Owners.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+        {
+            var proposals = collector.Owners[objectId];
+            var oldValue = view.Relations.Belongs.TryGetValue(objectId, out var ov) ? ov : null;
+            var key = $"owner:{objectId}";
+            var groups = proposals
+                .GroupBy(p => ValueKey(p.Value), StringComparer.Ordinal)
+                .Select(g => new
+                {
+                    Value = g.First().Value,
+                    Key = g.Key,
+                    Raw = g.Select(x => x.Source).ToList(),
+                    Sources = ExprEvaluator.SortedUnique(g.Select(x => x.Source.RuleId)),
+                })
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .ToList();
+            if (groups.Count == 1)
+            {
+                RemoveConflict(working, key);
+                AcceptSources(groups[0].Raw);
+                var value = groups[0].Value;
+                var current = working.Relations.Belongs.TryGetValue(objectId, out var cv) ? cv : null;
+                if (current != value)
+                {
+                    if (value is null) working.Relations.Belongs.Remove(objectId);
+                    else working.Relations.Belongs[objectId] = value;
+                    if (RemoveRaiseRecordsByCup(working, objectId)) result.Diff.Add($"clearRaiseRecords:cup:{objectId}");
+                    if (value is not null && value == objectId)
+                    {
+                        AddAnomaly(working, new JsonObject
+                        {
+                            ["key"] = $"self.owner:{objectId}",
+                            ["type"] = "SelfReference",
+                            ["message"] = "自己属于自己：自指关系合法，仅提示越界",
+                            ["objectId"] = objectId,
+                            ["blocking"] = false,
+                            ["details"] = new JsonObject { ["objectId"] = objectId, ["ownerId"] = value },
+                        });
+                    }
+                }
+            }
+            else
+            {
+                var valuesArr = new JsonArray();
+                foreach (var g in groups)
+                {
+                    valuesArr.Add(new JsonObject
+                    {
+                        ["value"] = g.Value is null ? null : JsonValue.Create(g.Value),
+                        ["sources"] = new JsonArray(g.Sources.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                        ["gray"] = false,
+                    });
+                }
+                var sourcesAll = ExprEvaluator.SortedUnique(groups.SelectMany(g => g.Sources));
+                var message = "同轮互斥：Owner 收到不同值，保留旧值作为稳定锚点";
+                UpsertConflict(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "Owner",
+                    ["property"] = "Owner",
+                    ["objectId"] = objectId,
+                    ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                    ["values"] = valuesArr.DeepClone(),
+                    ["sources"] = new JsonArray(sourcesAll.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                    ["message"] = message,
+                });
+                var valueKey = string.Join("|", groups.Select(g => g.Key));
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"mutual.exclusion:owner:{objectId}:{valueKey}",
+                    ["type"] = "MutualExclusion",
+                    ["message"] = message,
+                    ["objectId"] = objectId,
+                    ["blocking"] = true,
+                    ["details"] = new JsonObject
+                    {
+                        ["property"] = "Owner",
+                        ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                        ["values"] = valuesArr.DeepClone(),
+                    },
+                });
+                RejectSources(groups.SelectMany(g => g.Raw), "同轮互斥：Owner 保留旧值");
+            }
+        }
+
+        // 3) IdentitySet：集合可合并；同轮同一身份增删互斥。
+        foreach (var entry in collector.Identities.Values
+                     .OrderBy(e => $"{e.ObjectId}|{e.Identity}", StringComparer.Ordinal)
+                     .ToList())
+        {
+            if (!working.Objects.TryGetValue(entry.ObjectId, out var obj)) continue;
+            if (obj.Type == "Banquet") continue;
+            var key = $"identity:{entry.ObjectId}:{entry.Identity}";
+            var oldValue = obj.Identities.Contains(entry.Identity);
+            void ApplyAdd()
+            {
+                if (oldValue) return;
+                obj.Identities = ExprEvaluator.SortedUnique([.. obj.Identities, entry.Identity]);
+                if (entry.Identity == "Guest" && obj.Type is not ("Guest" or "Operator"))
+                {
+                    AddAnomaly(working, new JsonObject
+                    {
+                        ["key"] = $"cross.identity:{entry.ObjectId}:Guest",
+                        ["type"] = "CrossCategoryIdentity",
+                        ["message"] = "身份越界：非宾客类别获得宾客身份，原类型保留",
+                        ["objectId"] = entry.ObjectId,
+                        ["blocking"] = false,
+                        ["details"] = new JsonObject { ["objectId"] = entry.ObjectId, ["identity"] = "Guest" },
+                    });
+                }
+                if (entry.Identity == "Nonexistent") RemoveRaiseRecordsByGuest(working, entry.ObjectId);
+            }
+            void ApplyRemove()
+            {
+                if (!oldValue) return;
+                obj.Identities = obj.Identities.Where(i => i != entry.Identity).ToList();
+                if (entry.Identity == "Guest") RemoveRaiseRecordsByGuest(working, entry.ObjectId);
+            }
+            if (entry.Adds.Count > 0 && entry.Removes.Count > 0)
+            {
+                var valuesArr = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["value"] = true,
+                        ["sources"] = new JsonArray(ExprEvaluator.SortedUnique(entry.Adds.Select(s => s.RuleId)).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                        ["gray"] = entry.Adds.Any(s => s.Gray),
+                    },
+                    new JsonObject
+                    {
+                        ["value"] = false,
+                        ["sources"] = new JsonArray(ExprEvaluator.SortedUnique(entry.Removes.Select(s => s.RuleId)).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                        ["gray"] = entry.Removes.Any(s => s.Gray),
+                    },
+                };
+                var sourcesAll = ExprEvaluator.SortedUnique(entry.Adds.Concat(entry.Removes).Select(s => s.RuleId));
+                var message = $"同轮互斥：身份 {entry.Identity} 同时被增删，保留旧成员资格作为锚点";
+                UpsertConflict(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "Identity",
+                    ["property"] = "Identity",
+                    ["objectId"] = entry.ObjectId,
+                    ["oldValue"] = oldValue,
+                    ["values"] = valuesArr.DeepClone(),
+                    ["sources"] = new JsonArray(sourcesAll.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                    ["message"] = message,
+                });
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"mutual.exclusion:identity:{entry.ObjectId}:{entry.Identity}",
+                    ["type"] = "MutualExclusion",
+                    ["message"] = message,
+                    ["objectId"] = entry.ObjectId,
+                    ["blocking"] = true,
+                    ["details"] = new JsonObject
+                    {
+                        ["property"] = "Identity",
+                        ["identity"] = entry.Identity,
+                        ["oldValue"] = oldValue,
+                        ["values"] = valuesArr.DeepClone(),
+                    },
+                });
+                RejectSources(entry.Adds.Concat(entry.Removes), $"同轮互斥：身份 {entry.Identity} 保留旧锚点");
+                continue;
+            }
+            if (entry.Adds.Count > 0)
+            {
+                RemoveConflict(working, key);
+                AcceptSources(entry.Adds);
+                ApplyAdd();
+            }
+            else if (entry.Removes.Count > 0)
+            {
+                RemoveConflict(working, key);
+                AcceptSources(entry.Removes);
+                ApplyRemove();
+            }
+        }
+
+        // 4) 席位：同轮争抢/一人多席/入席离席冲突互斥；同值重复收敛。
+        var guestValues = new Dictionary<string, Dictionary<string, List<ProposalSource>>>(StringComparer.Ordinal);
+        var seatValues = new Dictionary<string, Dictionary<string, List<ProposalSource>>>(StringComparer.Ordinal);
+        void AddSeatValue(Dictionary<string, Dictionary<string, List<ProposalSource>>> map, string id, string? value, ProposalSource source)
+        {
+            if (!map.TryGetValue(id, out var inner))
+            {
+                inner = new Dictionary<string, List<ProposalSource>>(StringComparer.Ordinal);
+                map[id] = inner;
+            }
+            var vk = ValueKey(value);
+            if (!inner.TryGetValue(vk, out var list))
+            {
+                list = [];
+                inner[vk] = list;
+            }
+            list.Add(source);
+        }
+        foreach (var p in collector.SeatEnters.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", StringComparer.Ordinal))
+        {
+            AddSeatValue(guestValues, p.GuestId, p.SeatId, p.Source);
+            AddSeatValue(seatValues, p.SeatId, p.GuestId, p.Source);
+        }
+        foreach (var p in collector.SeatLeaves.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", StringComparer.Ordinal))
+        {
+            AddSeatValue(guestValues, p.GuestId, null, p.Source);
+            AddSeatValue(seatValues, p.SeatId, null, p.Source);
+        }
+        var conflictedGuests = new HashSet<string>(StringComparer.Ordinal);
+        var conflictedSeats = new HashSet<string>(StringComparer.Ordinal);
+        JsonArray ToConflictValues(Dictionary<string, List<ProposalSource>> inner)
+        {
+            var arr = new JsonArray();
+            foreach (var (vk, sources) in inner.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                var value = vk == "null" ? null : JsonNode.Parse(vk);
+                arr.Add(new JsonObject
+                {
+                    ["value"] = value,
+                    ["sources"] = new JsonArray(ExprEvaluator.SortedUnique(sources.Select(s => s.RuleId)).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                    ["gray"] = sources.Any(s => s.Gray),
+                });
+            }
+            return arr;
+        }
+        foreach (var guestId in guestValues.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            var inner = guestValues[guestId];
+            var key = $"guestSeat:{guestId}";
+            if (inner.Count > 1)
+            {
+                conflictedGuests.Add(guestId);
+                var valuesArr = ToConflictValues(inner);
+                var oldValue = view.Relations.SeatedAt.TryGetValue(guestId, out var os) ? os : null;
+                var sourcesAll = ExprEvaluator.SortedUnique(inner.Values.SelectMany(x => x).Select(s => s.RuleId));
+                var message = $"同轮互斥：{guestId} 同时被安排到多个席位/离席，保留旧边作为锚点";
+                UpsertConflict(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "Seat",
+                    ["property"] = "SeatedAt",
+                    ["objectId"] = guestId,
+                    ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                    ["values"] = valuesArr.DeepClone(),
+                    ["sources"] = new JsonArray(sourcesAll.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                    ["message"] = message,
+                });
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"seat.contention:guest:{guestId}:{string.Join("|", inner.Keys)}",
+                    ["type"] = "SeatContention",
+                    ["message"] = "一人抢两席或同轮入席与离席冲突，不静默覆盖",
+                    ["subjectId"] = guestId,
+                    ["blocking"] = true,
+                    ["details"] = new JsonObject
+                    {
+                        ["guestId"] = guestId,
+                        ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                        ["values"] = valuesArr.DeepClone(),
+                    },
+                });
+            }
+            else
+            {
+                RemoveConflict(working, key);
+            }
+        }
+        foreach (var seatId in seatValues.Keys.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            var inner = seatValues[seatId];
+            var key = $"seat:{seatId}";
+            if (inner.Count > 1)
+            {
+                conflictedSeats.Add(seatId);
+                var valuesArr = ToConflictValues(inner);
+                var oldValue = WorldQueries.GetOccupant(view, seatId);
+                var sourcesAll = ExprEvaluator.SortedUnique(inner.Values.SelectMany(x => x).Select(s => s.RuleId));
+                var message = $"同轮互斥：多个主体争抢 {seatId}，保留旧占座作为锚点";
+                UpsertConflict(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "Seat",
+                    ["property"] = "SeatedAt",
+                    ["objectId"] = seatId,
+                    ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                    ["values"] = valuesArr.DeepClone(),
+                    ["sources"] = new JsonArray(sourcesAll.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
+                    ["message"] = message,
+                });
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"seat.contention:seat:{seatId}:{string.Join("|", inner.Keys)}",
+                    ["type"] = "SeatContention",
+                    ["message"] = "争抢同席，不静默覆盖",
+                    ["seatId"] = seatId,
+                    ["blocking"] = true,
+                    ["details"] = new JsonObject
+                    {
+                        ["seatId"] = seatId,
+                        ["oldValue"] = oldValue is null ? null : JsonValue.Create(oldValue),
+                        ["values"] = valuesArr.DeepClone(),
+                    },
+                });
+            }
+            else
+            {
+                RemoveConflict(working, key);
+            }
+        }
+
+        // 离席提案（灰色 L 合法离席未在本轮覆盖，但保持通用实现）。
+        foreach (var group in collector.SeatLeaves
+                     .GroupBy(p => $"{p.GuestId}|{p.SeatId}", StringComparer.Ordinal)
+                     .OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var list = group.ToList();
+            var guestId = list[0].GuestId;
+            var seatId = list[0].SeatId;
+            if (conflictedGuests.Contains(guestId) || conflictedSeats.Contains(seatId))
+            {
+                RejectSources(list.Select(p => p.Source), "同轮互斥：席位冲突，离席提案未写入");
+                continue;
+            }
+            if (!working.Relations.SeatedAt.TryGetValue(guestId, out var cur) || cur != seatId)
+            {
+                RejectSources(list.Select(p => p.Source), "离席前置条件已失效");
+                continue;
+            }
+            working.Relations.SeatedAt.Remove(guestId);
+            AcceptSources(list.Select(p => p.Source));
+            RemoveRaiseRecordsByGuest(working, guestId);
+            var sign = list.Any(p => p.SignLegalLeave);
+            if (sign)
+            {
+                var signer = list.Where(p => p.SignLegalLeave).Select(p => p.Source.RuleId).OrderBy(x => x, StringComparer.Ordinal).First();
+                if (!working.RoundStats.LegalLeaves.Any(r => r.SeatId == seatId && r.GuestId == guestId && r.IssuerRuleId == signer))
+                {
+                    working.RoundStats.LegalLeaves.Add(new LegalLeaveRecord { SeatId = seatId, GuestId = guestId, IssuerRuleId = signer });
+                }
+                var leaveEvent = makeEvent("Leave", signer, "rule",
+                    guestId, seatId, guestId, seatId, null, true, signer, null, FireIdsOf(list.Select(p => p.Source)));
+                result.Events.Add(leaveEvent);
+                RecordProduced(list.Select(p => p.Source), leaveEvent);
+            }
+            else
+            {
+                var sourceIds = ExprEvaluator.SortedUnique(list.Select(p => p.Source.RuleId));
+                var leaveEvent = makeEvent("Leave", sourceIds[0], "rule",
+                    guestId, seatId, guestId, seatId, null, false, null, null, FireIdsOf(list.Select(p => p.Source)));
+                result.Events.Add(leaveEvent);
+                RecordProduced(list.Select(p => p.Source), leaveEvent);
+            }
+        }
+
+        // 入席提案合并：同 guest|seat 合并，冲突/前置失效拒绝。
+        foreach (var group in collector.SeatEnters
+                     .GroupBy(p => $"{p.GuestId}|{p.SeatId}", StringComparer.Ordinal)
+                     .OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var list = group.ToList();
+            var guestId = list[0].GuestId;
+            var seatId = list[0].SeatId;
+            var sources = list.Select(p => p.Source).ToList();
+            if (conflictedGuests.Contains(guestId) || conflictedSeats.Contains(seatId))
+            {
+                RejectSources(sources, "同轮互斥：席位冲突，入席提案未写入");
+                continue;
+            }
+            var currentSeat = working.Relations.SeatedAt.TryGetValue(guestId, out var cs) ? cs : null;
+            if (currentSeat == seatId)
+            {
+                AcceptSources(sources);
+                continue;
+            }
+            if (currentSeat is not null)
+            {
+                RejectSources(sources, "目标主体已另有席位");
+                continue;
+            }
+            if (WorldQueries.GetOccupant(working, seatId) is not null)
+            {
+                RejectSources(sources, "目标席位已被占用");
+                continue;
+            }
+            working.Relations.SeatedAt[guestId] = seatId;
+            AcceptSources(sources);
+            RemoveRaiseRecordsByGuest(working, guestId);
+            working.RoundStats.LegalLeaves.RemoveAll(r => r.SeatId == seatId);
+            if (guestId == seatId)
+            {
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"self.seat:{guestId}",
+                    ["type"] = "SelfReference",
+                    ["message"] = "自我入席：席位成为宾客并坐上自己（合法，仅提示）",
+                    ["subjectId"] = guestId,
+                    ["seatId"] = seatId,
+                    ["blocking"] = false,
+                    ["details"] = new JsonObject { ["guestId"] = guestId, ["seatId"] = seatId },
+                });
+            }
+        }
+
         // 5) Ring：每个成功提案产生一次钟响事件（计数在消费事件时递增）
         foreach (var r in collector.Rings
-                     .OrderBy(x => $"{x.Source.RuleId}|{x.BellId}", StringComparer.Ordinal)
+                     .OrderBy(x => $"{x.Source.RuleId}|{x.ObjectId}", StringComparer.Ordinal)
                      .ToList())
         {
             AcceptSources([r.Source]);
             var bellEvent = makeEvent("BellRung", r.Source.RuleId, "rule",
-                r.BellId, r.BellId, null, null, null, null, null, null, FireIdsOf([r.Source]));
+                r.ObjectId, r.ObjectId, null, null, null, null, null, null, FireIdsOf([r.Source]));
             result.Events.Add(bellEvent);
             RecordProduced([r.Source], bellEvent);
         }
@@ -810,7 +1517,16 @@ public sealed class RuleEngine
             RecordProduced(r.Sources, raiseEvent);
             if (r.GuestId == r.CupId)
             {
-                throw new NotSupportedException("SELF_RAISE_ANOMALY_NOT_COVERED");
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = $"self.raise:{r.GuestId}:{r.CupId}",
+                    ["type"] = "SelfReference",
+                    ["message"] = "自己举起自己：合法收敛，显示自指/悬浮越界",
+                    ["subjectId"] = r.GuestId,
+                    ["objectId"] = r.CupId,
+                    ["blocking"] = false,
+                    ["details"] = new JsonObject { ["guestId"] = r.GuestId, ["cupId"] = r.CupId, ["seatId"] = r.SeatId },
+                });
             }
         }
         if (successfulRaisers.Count > 0 && stepStartSeated.Count > 0)

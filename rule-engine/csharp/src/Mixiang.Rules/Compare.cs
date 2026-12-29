@@ -210,6 +210,16 @@ public static partial class JsonComparer
             return;
         }
 
+        var expectedBool = expectedKind is JsonValueKind.True or JsonValueKind.False;
+        var actualBool = actualKind is JsonValueKind.True or JsonValueKind.False;
+        if (expectedBool && actualBool)
+        {
+            if (expected.GetValue<bool>() != actual.GetValue<bool>())
+            {
+                Push(options, path, "value", Preview(expected), Preview(actual), $"值不一致：expected={Preview(expected)} actual={Preview(actual)}");
+            }
+            return;
+        }
         if (expectedKind != actualKind)
         {
             Push(options, path, "type", TypeName(expected), TypeName(actual), $"类型不一致：expected={TypeName(expected)} actual={TypeName(actual)}");
@@ -219,7 +229,6 @@ public static partial class JsonComparer
         var same = expectedKind switch
         {
             JsonValueKind.String => expected.GetValue<string>() == actual.GetValue<string>(),
-            JsonValueKind.True or JsonValueKind.False => expected.GetValue<bool>() == actual.GetValue<bool>(),
             JsonValueKind.Null => true,
             _ => Preview(expected) == Preview(actual),
         };

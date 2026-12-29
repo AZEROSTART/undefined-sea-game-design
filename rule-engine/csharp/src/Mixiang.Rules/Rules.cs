@@ -567,32 +567,100 @@ public static class ExprEvaluator
         };
     }
 
+    private static bool IsBindingVar(EntityExpr expr, Dictionary<string, string> env)
+    {
+        return expr.Kind == "binding" && !env.ContainsKey(expr.Name!);
+    }
+
+    private static string EnvKey(Dictionary<string, string> env)
+    {
+        var o = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (k, v) in env) o[k] = v;
+        return StableJson.Stringify(o);
+    }
+
     public static List<Dictionary<string, string>> ExpandCondition(Condition cond, Dictionary<string, string> env, EvalContext ctx)
     {
         if (cond.Kind != "Relation")
         {
             return EvalConditionBoolean(cond, env, ctx) ? [new Dictionary<string, string>(env, StringComparer.Ordinal)] : [];
         }
-        var leftIsBinding = cond.Left!.Kind == "binding" && !env.ContainsKey(cond.Left.Name!);
-        var rightIsBinding = cond.Right!.Kind == "binding" && !env.ContainsKey(cond.Right.Name!);
-        if (leftIsBinding || rightIsBinding)
+        var leftBinding = IsBindingVar(cond.Left!, env) ? cond.Left : null;
+        var rightBinding = IsBindingVar(cond.Right!, env) ? cond.Right : null;
+        var leftIds = leftBinding is null ? ResolveEntities(cond.Left!, env, ctx) : [];
+        var rightIds = rightBinding is null ? ResolveEntities(cond.Right!, env, ctx) : [];
+        if (leftBinding is null && leftIds.Count == 0) return [];
+        if (rightBinding is null && rightIds.Count == 0) return [];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var output = new List<Dictionary<string, string>>();
+        void Emit(Dictionary<string, string> next)
         {
-            // 绑定展开仅用于实验性条件链；当前 S0/bell 不触发，显式拒绝以免静默算错。
-            throw new NotSupportedException("RELATION_BINDING_CONDITION_NOT_COVERED");
+            var key = EnvKey(next);
+            if (seen.Add(key))
+            {
+                output.Add(next);
+            }
         }
-        var leftIds = ResolveEntities(cond.Left, env, ctx);
-        var rightIds = ResolveEntities(cond.Right, env, ctx);
-        foreach (var l in leftIds)
+        if (leftBinding is null && rightBinding is null)
         {
-            foreach (var r in rightIds)
+            foreach (var l in leftIds)
+            {
+                foreach (var r in rightIds)
+                {
+                    if (RelationHolds(cond.Relation!, l, r, ctx.World))
+                    {
+                        return [new Dictionary<string, string>(env, StringComparer.Ordinal)];
+                    }
+                }
+            }
+            return [];
+        }
+        if (leftBinding is not null && rightBinding is null)
+        {
+            foreach (var l in CandidateBindingIds(leftBinding, ctx))
+            {
+                foreach (var r in rightIds)
+                {
+                    if (RelationHolds(cond.Relation!, l, r, ctx.World))
+                    {
+                        var next = new Dictionary<string, string>(env, StringComparer.Ordinal) { [leftBinding.Name!] = l };
+                        Emit(next);
+                    }
+                }
+            }
+            return output;
+        }
+        if (leftBinding is null && rightBinding is not null)
+        {
+            foreach (var l in leftIds)
+            {
+                foreach (var r in CandidateBindingIds(rightBinding, ctx))
+                {
+                    if (RelationHolds(cond.Relation!, l, r, ctx.World))
+                    {
+                        var next = new Dictionary<string, string>(env, StringComparer.Ordinal) { [rightBinding.Name!] = r };
+                        Emit(next);
+                    }
+                }
+            }
+            return output;
+        }
+        foreach (var l in CandidateBindingIds(leftBinding!, ctx))
+        {
+            foreach (var r in CandidateBindingIds(rightBinding!, ctx))
             {
                 if (RelationHolds(cond.Relation!, l, r, ctx.World))
                 {
-                    return [new Dictionary<string, string>(env, StringComparer.Ordinal)];
+                    var next = new Dictionary<string, string>(env, StringComparer.Ordinal)
+                    {
+                        [leftBinding!.Name!] = l,
+                        [rightBinding!.Name!] = r,
+                    };
+                    Emit(next);
                 }
             }
         }
-        return [];
+        return output;
     }
 
     public static bool EvalConditionBoolean(Condition cond, Dictionary<string, string> env, EvalContext ctx)
@@ -617,6 +685,10 @@ public static class ExprEvaluator
             }
             case "Relation":
             {
+                if (IsBindingVar(cond.Left!, env) || IsBindingVar(cond.Right!, env))
+                {
+                    return ExpandCondition(cond, env, ctx).Count > 0;
+                }
                 var leftIds = ResolveEntities(cond.Left!, env, ctx);
                 var rightIds = ResolveEntities(cond.Right!, env, ctx);
                 return leftIds.Any(l => rightIds.Any(r => RelationHolds(cond.Relation!, l, r, ctx.World)));
