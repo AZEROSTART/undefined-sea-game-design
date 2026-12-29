@@ -487,6 +487,8 @@ let playDiscoveryOpen = false;
 let playDiscoveryRevealed = new Map(); // 路线 ID -> 已查看的追加线索层数（0..2）
 let playDiscoveryLockNote = new Set(); // 点了“再看一点”但线索尚未随探索解锁的路线
 let playDiscoveryFreshIds = new Set();
+let playDiscoveryFreshHintIds = new Set();
+let lastSeenHintsUnlocked = new Map();
 let lastSeenDiscoveryIds = new Set();
 let playDiscoveryInitialized = false;
 let lastPlayStageId = null;
@@ -2115,6 +2117,7 @@ async function resetSession() {
       viewMode = 'effective'; selectedStep = null; evidenceNote = null;
       playContinued = false; playHintLevel = 1; lastPlayStageId = null;
       playDiscoveryOpen = false; playDiscoveryRevealed = new Map(); playDiscoveryLockNote = new Set(); playDiscoveryFreshIds = new Set();
+      playDiscoveryFreshHintIds = new Set(); lastSeenHintsUnlocked = new Map();
       lastSeenDiscoveryIds = new Set(); playDiscoveryInitialized = false;
       setNotice('ok', '已重置到 S0 初态（第 0 轮，0/6）；时间线、证据槽、灰规与解锁均已重置。');
       renderAll();
@@ -2471,6 +2474,22 @@ function renderDiscoveryLog() {
   } else {
     playDiscoveryFreshIds = new Set();
   }
+  // 渐进线索解锁：已有发现/第 2 轮后，相关路线会解锁更细线索；手记自动展开并标“新线索已解锁”。
+  const currentHints = new Map(d.entries.map((e) => [e.id, e.hintsUnlocked || 1]));
+  const newlyUnlockedHintIds = new Set(
+    [...currentHints.entries()]
+      .filter(([id, count]) => count > (lastSeenHintsUnlocked.get(id) ?? 1))
+      .map(([id]) => id)
+      .filter((id) => !currentIds.has(id)),
+  );
+  if (playDiscoveryInitialized && newlyUnlockedHintIds.size > 0) {
+    playDiscoveryFreshHintIds = newlyUnlockedHintIds;
+    playDiscoveryOpen = true;
+    for (const id of newlyUnlockedHintIds) playDiscoveryLockNote.delete(id);
+  } else {
+    playDiscoveryFreshHintIds = new Set();
+  }
+  lastSeenHintsUnlocked = currentHints;
   lastSeenDiscoveryIds = currentIds;
   playDiscoveryInitialized = true;
 
@@ -2530,10 +2549,12 @@ function renderDiscoveryLog() {
       const revealed = Math.max(0, Math.min(unlocked - 1, playDiscoveryRevealed.get(e.id) || 0));
       const canRevealMore = revealed < unlocked - 1;
       const allUnlockedRevealed = revealed >= 2 || (revealed >= unlocked - 1 && unlocked >= 3);
+      const hasFreshHint = playDiscoveryFreshHintIds.has(e.id) && canRevealMore;
       card.appendChild(h('div', { class: 'discovery-item-head' },
         h('span', { class: 'discovery-mark', 'aria-hidden': 'true' }, '◇'),
         h('strong', {}, '？？？'),
         h('span', { class: 'discovery-cat' }, '未发现'),
+        hasFreshHint ? h('span', { class: 'badge badge-preview discovery-new-hint' }, '新线索已解锁') : null,
       ));
       card.appendChild(h('p', { class: 'discovery-hint' }, h('span', { class: 'small-note' }, '轻提示：'), e.hint1));
       if (revealed >= 1 && e.hint2) {
@@ -2551,6 +2572,7 @@ function renderDiscoveryLog() {
             if (canRevealMore) {
               playDiscoveryRevealed.set(e.id, Math.min(unlocked - 1, nowRevealed + 1));
               playDiscoveryLockNote.delete(e.id);
+              playDiscoveryFreshHintIds.delete(e.id);
             } else {
               playDiscoveryLockNote.add(e.id);
             }

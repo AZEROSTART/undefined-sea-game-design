@@ -2419,3 +2419,7 @@ body[data-phase="overlap"] {
   color: #c7b58a;
   line-height: 1.55;
 }
+.discovery-item-head .discovery-new-hint {
+  font-size: 10px;
+  padding: 1px 5px;
+}

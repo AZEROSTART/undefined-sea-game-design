@@ -31,8 +31,13 @@ export interface DiscoverySpec {
   observed: string;
   /** 发现后展示的矛盾/含义（失踪守界员与定界局）。 */
   meaning: string;
-  /** 按快照事实与截至该快照的分支历史（含本快照）判定；history 为 S0..snapshot。 */
+  /**
+   * 按真实触发链、绑定对象与有效状态变化判定；history 为 S0..snapshot（最后一项即 snapshot）。
+   * 不得把互不相关的历史布尔值与当前状态跨轮拼接。
+   */
   detect: (snapshot: Snapshot, history: Snapshot[]) => boolean;
+  /** 已取得发现后，当前快照是否仍可见该路线的状态后果（只用于手记“当前仍可见”，不参与发现判定）。 */
+  active?: (snapshot: Snapshot) => boolean;
   /** 玩家在本分支是否已经碰过与该路线相关的机制（只用于解锁渐进线索）。 */
   warmup: (history: Snapshot[]) => boolean;
 }
@@ -67,6 +72,17 @@ function isMissingWardenBadge(world: WorldState, badge: WorldObject): boolean {
   return !!owner && owner.identities.includes('MissingWarden');
 }
 
+function operatorOf(world: WorldState): WorldObject | undefined {
+  return existingObjects(world).find((o) => o.type === 'Operator');
+}
+
+/** 与快照同一 parent 链上的紧邻父快照（history 末项为 snapshot）。 */
+function parentOf(snapshot: Snapshot, history: Snapshot[]): Snapshot | undefined {
+  if (history.length < 2) return undefined;
+  const previous = history[history.length - 2];
+  return previous.snapshotId === snapshot.parentId ? previous : undefined;
+}
+
 /** 某一快照是否出现“一轮内钟响 ≥ 3 次”的事实（本轮计数或本轮事件计数）。 */
 function snapshotHasThreeRings(snapshot: Snapshot): boolean {
   const w = snapshot.world;
@@ -86,22 +102,153 @@ function observedSeatId(snapshot: Snapshot): string | null {
   return null;
 }
 
-/** 操作者在历史里是否曾通过一次真实注视（看向当时为空的席位）入席该席位。 */
-function operatorSeatedThroughGaze(snapshot: Snapshot, history: Snapshot[]): boolean {
-  const world = snapshot.world;
-  const operator = existingObjects(world).find((o) => o.type === 'Operator');
+/**
+ * B：必须在同一次注视输入内成立——该 focus 快照产生 ObserveStarted 且目标席在父快照为空，
+ * 同时操作者在该快照已是宾客并联入席该目标席。历史里随手看过的空席不算，之后用纯规则入席也不算。
+ */
+function operatorSeatedByThisGaze(snapshot: Snapshot, history: Snapshot[]): boolean {
+  const seat = observedSeatId(snapshot);
+  if (!seat) return false;
+  const parent = parentOf(snapshot, history);
+  if (!parent) return false;
+  const seatOccupiedBefore = Object.values(parent.world.relations.seatedAt).includes(seat);
+  if (seatOccupiedBefore) return false;
+  const operator = operatorOf(snapshot.world);
   if (!operator || !operator.identities.includes('Guest')) return false;
-  const operatorSeat = world.relations.seatedAt[operator.id];
-  if (!operatorSeat) return false;
-  for (let index = 1; index < history.length; index += 1) {
-    const candidate = history[index];
-    if (observedSeatId(candidate) !== operatorSeat) continue;
-    const parent = history[index - 1];
-    if (parent.snapshotId !== candidate.parentId) continue;
-    const seatOccupiedBefore = Object.values(parent.world.relations.seatedAt).includes(operatorSeat);
-    if (!seatOccupiedBefore) return true;
+  return snapshot.world.relations.seatedAt[operator.id] === seat;
+}
+
+/** B 的状态可见性：操作者以宾客身份入席（不用于发现判定）。 */
+function operatorSeatedAsGuestState(snapshot: Snapshot): boolean {
+  const operator = operatorOf(snapshot.world);
+  return !!operator && operator.identities.includes('Guest') && isSeated(snapshot.world, operator.id);
+}
+
+/**
+ * C：自主觉醒必须发生在同一次输入的真实循环链里——按 trace 顺序数到第 3 次 BellRung 之后，
+ * 有被绑定的已入席宾客对象发生有效状态变化（diff 出现 identity:+<id>:Autonomous 且 Become 成功）。
+ * 上一轮的三响或同轮很早就直接贴上的自主者标签都不能拼成 C。
+ */
+function autonomousGuestAfterThreeRingsInTrace(snapshot: Snapshot): boolean {
+  const world = snapshot.world;
+  const autonomousGuests = new Set(
+    existingObjects(world)
+      .filter((o) => o.type === 'Guest' && o.identities.includes('Autonomous') && isSeated(world, o.id))
+      .map((o) => o.id),
+  );
+  if (autonomousGuests.size === 0) return false;
+  let bellRingsSeen = 0;
+  for (const step of snapshot.trace) {
+    if (step.event?.type === 'BellRung') bellRingsSeen += 1;
+    if (bellRingsSeen < 3) continue;
+    for (const fire of step.fires) {
+      if (fire.outcome !== 'accepted' || fire.action !== 'Become') continue;
+      const selfId = fire.binding?.self;
+      if (!selfId || !autonomousGuests.has(selfId)) continue;
+      if (step.diff.includes(`identity:+${selfId}:Autonomous`)) return true;
+    }
   }
   return false;
+}
+
+/** C 的状态可见性：仍存在已入席宾客拥有自主者身份（不用于发现判定）。 */
+function autonomousGuestState(snapshot: Snapshot): boolean {
+  return existingObjects(snapshot.world).some(
+    (o) => o.type === 'Guest' && o.identities.includes('Autonomous') && isSeated(snapshot.world, o.id),
+  );
+}
+
+/** H1 的状态事实：某倒影以宾客身份入席，且其映照对象是操作者。 */
+function reflectionGuestMirrorsOperatorState(snapshot: Snapshot): boolean {
+  const world = snapshot.world;
+  const operator = operatorOf(world);
+  if (!operator) return false;
+  return existingObjects(world).some(
+    (o) =>
+      o.type === 'Reflection' &&
+      o.identities.includes('Guest') &&
+      isSeated(world, o.id) &&
+      world.relations.reflects[o.id] === operator.id,
+  );
+}
+
+/**
+ * H1：除状态事实外，还要求“让该倒影显示操作者”是真实发生过的规则动作（trace 里该倒影绑定上
+ * 有 outcome=accepted 的 Display，目标为该操作者），且发生在当前快照或紧邻上一快照。
+ * 这样既保留“上一轮主动映出操作者、下一轮倒影入席”的分轮等价解，也不会把主线安全结局残留的
+ * reflection.reflects=operator 误当成玩家在自由实验里主动构造的 H1。
+ */
+function reflectionDisplayedOperatorRecently(snapshot: Snapshot, history: Snapshot[]): boolean {
+  const world = snapshot.world;
+  const operator = operatorOf(world);
+  if (!operator) return false;
+  const displayedReflections = new Set<string>();
+  const parent = parentOf(snapshot, history);
+  for (const source of [snapshot, ...(parent ? [parent] : [])]) {
+    const sourceOperator = operatorOf(source.world);
+    const operatorId = sourceOperator?.id ?? operator.id;
+    for (const step of source.trace) {
+      for (const fire of step.fires) {
+        if (
+          fire.outcome === 'accepted' &&
+          fire.action === 'Display' &&
+          fire.binding?.self &&
+          (fire.targetIds ?? []).includes(operatorId)
+        ) {
+          displayedReflections.add(fire.binding.self);
+        }
+      }
+    }
+  }
+  if (displayedReflections.size === 0) return false;
+  return existingObjects(world).some(
+    (o) =>
+      o.type === 'Reflection' &&
+      o.identities.includes('Guest') &&
+      isSeated(world, o.id) &&
+      world.relations.reflects[o.id] === operator.id &&
+      displayedReflections.has(o.id),
+  );
+}
+
+/**
+ * H2：时钟以宾客身份入席，并在同一轮里由规则自己额外敲响（roundRingCount ≥ 2）。
+ * 要求该输入的事件日志里确有绑定到该钟、非 system.ringInput 的 BellRung；且钟的“宾客+入席”
+ * 发生在本轮（父快照已具备，或本快照 trace 的 diff 同时出现该钟的 identity:+Guest 与 seat 变化）。
+ * 上一轮旧额外钟响不会残留到下一轮通用钟骨架。
+ */
+function bellSelfRangWhileSeatedGuest(snapshot: Snapshot, history: Snapshot[]): boolean {
+  const world = snapshot.world;
+  const parent = parentOf(snapshot, history);
+  const diffs = snapshot.trace.flatMap((step) => step.diff);
+  return existingObjects(world).some((bell) => {
+    if (bell.type !== 'Bell' || !bell.identities.includes('Guest') || !isSeated(world, bell.id)) return false;
+    if ((bell.roundRingCount ?? 0) < 2) return false;
+    const ruleDrivenBellRung = snapshot.eventLog.some(
+      (entry) =>
+        entry.type === 'BellRung' &&
+        entry.sourceRuleId !== 'system.ringInput' &&
+        (entry.subjectId === bell.id || entry.targetId === bell.id),
+    );
+    if (!ruleDrivenBellRung) return false;
+    const parentBell = parent?.world.objects[bell.id];
+    const guestBefore = !!parentBell && parentBell.exists && parentBell.identities.includes('Guest');
+    const seatedBefore = !!parent && parent.world.relations.seatedAt[bell.id] !== undefined;
+    const guestAddedNow = diffs.includes(`identity:+${bell.id}:Guest`);
+    const seatedAddedNow = diffs.some((line) => line.startsWith(`seat:${bell.id}@`));
+    return (guestBefore || guestAddedNow) && (seatedBefore || seatedAddedNow);
+  });
+}
+
+/** H2 的状态可见性：某钟以宾客身份入席，且累计钟响多于轮数（不用于发现判定）。 */
+function bellSeatedWithExtraRingState(snapshot: Snapshot): boolean {
+  return existingObjects(snapshot.world).some(
+    (o) =>
+      o.type === 'Bell' &&
+      o.identities.includes('Guest') &&
+      isSeated(snapshot.world, o.id) &&
+      (o.totalRingCount ?? 0) > snapshot.round,
+  );
 }
 
 function anySnapshot(history: Snapshot[], predicate: (snapshot: Snapshot) => boolean): boolean {
@@ -145,7 +292,8 @@ export const DISCOVERY_SPECS: DiscoverySpec[] = [
     hint3: '被看见之后，还得有人把空位和你连在一起；杯子与举杯才会跟上。',
     observed: '被你注视的空席记住了操作者：你成为宾客、入席该空席并拥有对应杯；再敲钟得到危险的 6/6。',
     meaning: '“被看见”就足以被登记——世界会把你写进它正在等待的位置。',
-    detect: (snapshot, history) => operatorSeatedThroughGaze(snapshot, history),
+    detect: (snapshot, history) => operatorSeatedByThisGaze(snapshot, history),
+    active: (snapshot) => operatorSeatedAsGuestState(snapshot),
     warmup: (history) =>
       anySnapshot(
         history,
@@ -166,15 +314,8 @@ export const DISCOVERY_SPECS: DiscoverySpec[] = [
     hint3: '循环需要一条停下来的边界；响到第三次之后，看看回合开始时的变化，而不是只盯完成度。',
     observed: '钟声与举杯在一轮内连锁三次后，已入席宾客获得“自主者”身份；本轮仍停在 5/6。静默开新轮时，他们会不等你敲钟就举杯。',
     meaning: '重复的规则会让人学会规则本身。5/6 不是失败，是世界已经变了而席位没变。',
-    detect: (snapshot, history) => {
-      const w = snapshot.world;
-      const autonomousGuest = existingObjects(w).some(
-        (o) => o.type === 'Guest' && o.identities.includes('Autonomous') && isSeated(w, o.id),
-      );
-      if (!autonomousGuest) return false;
-      // 必须在本分支（含本快照）曾出现过一轮 ≥ 3 次钟响的真实事件，排除单纯给杯子/钟贴“自主者”标签。
-      return history.some(snapshotHasThreeRings);
-    },
+    detect: (snapshot) => autonomousGuestAfterThreeRingsInTrace(snapshot),
+    active: (snapshot) => autonomousGuestState(snapshot),
     warmup: (history) =>
       anySnapshot(
         history,
@@ -209,15 +350,9 @@ export const DISCOVERY_SPECS: DiscoverySpec[] = [
     hint3: '映出你、再入席只是前半句；杯子归谁、谁举杯，可以留到下一轮再补。',
     observed: '空席对应的倒影先映出操作者，再以宾客身份入席；补上归属后再敲钟，影子举起对应杯，完成 6/6。',
     meaning: '倒影先承认了屏幕外的你，才被允许入席；世界认“到场”，依据的是名册上被写成什么，而不是谁有身体。',
-    detect: (snapshot) => {
-      const w = snapshot.world;
-      return existingObjects(w).some((o) => {
-        if (o.type !== 'Reflection' || !o.identities.includes('Guest') || !isSeated(w, o.id)) return false;
-        const targetId = w.relations.reflects[o.id];
-        const target = targetId ? w.objects[targetId] : undefined;
-        return !!target && target.exists && target.type === 'Operator';
-      });
-    },
+    detect: (snapshot, history) =>
+      reflectionGuestMirrorsOperatorState(snapshot) && reflectionDisplayedOperatorRecently(snapshot, history),
+    active: (snapshot) => reflectionGuestMirrorsOperatorState(snapshot),
     warmup: (history) =>
       anyReflection(history, (reflection, snapshot) => {
         const w = snapshot.world;
@@ -239,16 +374,8 @@ export const DISCOVERY_SPECS: DiscoverySpec[] = [
     hint3: '让它响到某一声就停，别没完没了；归属和举杯是后面的事。',
     observed: '钟先成为宾客、入席空席，并在无人再敲时自己额外响起；补上归属后再敲钟，钟以宾客身份举起对应杯，完成 6/6。',
     meaning: '连定界局用来启动规则的钟，也能被写成赴宴者，还能自己替自己敲响——谁有资格入席并没有不可跨越的底线。',
-    detect: (snapshot) => {
-      const w = snapshot.world;
-      return existingObjects(w).some(
-        (o) =>
-          o.type === 'Bell' &&
-          o.identities.includes('Guest') &&
-          isSeated(w, o.id) &&
-          (o.totalRingCount ?? 0) > snapshot.round,
-      );
-    },
+    detect: (snapshot, history) => bellSelfRangWhileSeatedGuest(snapshot, history),
+    active: (snapshot) => bellSeatedWithExtraRingState(snapshot),
     warmup: (history) =>
       anyBell(
         history,
@@ -415,7 +542,10 @@ export function deriveDiscoveriesFromHistory(history: Snapshot[]): DiscoveryStat
     }
   }
   const current = history[history.length - 1];
-  const activeFacts = detectDiscoveryFacts(current, history);
+  const activeById = new Map<DiscoveryRouteId, boolean>();
+  for (const spec of DISCOVERY_SPECS) {
+    activeById.set(spec.id, spec.active ? spec.active(current) : spec.detect(current, history));
+  }
   const maxRound = Math.max(...history.map((s) => s.round));
   const discoveredCount = firstSeen.size;
   // 探索层级只决定“能解锁多细的方向提示”，不改变路线判定：0=S0；1=已运行过；2=再开过一轮或已有发现。
@@ -441,7 +571,7 @@ export function deriveDiscoveriesFromHistory(history: Snapshot[]): DiscoveryStat
       discovered,
       firstSnapshotId: first ? first.snapshotId : null,
       firstRound: first ? first.round : null,
-      activeInCurrent: activeFacts[spec.id],
+      activeInCurrent: discovered && !!activeById.get(spec.id),
     };
   });
 

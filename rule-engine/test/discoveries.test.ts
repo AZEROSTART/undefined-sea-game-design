@@ -886,7 +886,7 @@ test('识别不依赖具体对象 ID：把同样的状态事实放到其他对�
   assert.equal(f.D, true);
   assert.equal(Object.values(f).filter(Boolean).length, 1);
 
-  // H1 放到 reflection.02：必须映出操作者才算
+  // H1 放到 reflection.02：必须映出操作者，且有真实 Display 触发证据（同快照或紧邻上一快照）
   s = mk();
   s.world.objects['reflection.02'].identities = ['Guest'];
   s.world.relations.seatedAt['reflection.02'] = 'seat.02';
@@ -894,20 +894,52 @@ test('识别不依赖具体对象 ID：把同样的状态事实放到其他对�
   assert.equal(f.H1, false, '只入席、未映出操作者不算 H1');
   s.world.relations.reflects['reflection.02'] = 'operator.player';
   f = detectDiscoveryFacts(s);
+  assert.equal(f.H1, false, '只有残留状态、没有真实 Display 动作不算 H1');
+  s.trace = [{
+    fires: [{ ruleId: 'any.display', action: 'Display', status: 'proposed', outcome: 'accepted', binding: { self: 'reflection.02' }, targetIds: ['operator.player'] }],
+    diff: ['reflects:reflection.02:cup.02->operator.player'],
+  } as unknown as Snapshot['trace'][number]];
+  f = detectDiscoveryFacts(s);
   assert.equal(f.H1, true);
   assert.equal(Object.values(f).filter(Boolean).length, 1);
 
-  // H2：钟入席且存在额外钟响（totalRingCount > round）才算；只入席不算
+  // H2：钟以宾客身份入席，且同一轮里有绑定到该钟的规则额外钟响（roundRingCount ≥ 2 + 事件/状态证据）
   s = mk();
   s.round = 1;
   s.world.objects['bell.01'].identities = ['Guest'];
-  s.world.objects['bell.01'].totalRingCount = 1; // 每轮一次钟响，没有额外自鸣
+  s.world.objects['bell.01'].roundRingCount = 1;
+  s.world.objects['bell.01'].totalRingCount = 2; // 旧口径的“历史累计盈余”不算本轮额外自鸣
   s.world.relations.seatedAt['bell.01'] = 'seat.02';
   f = detectDiscoveryFacts(s);
-  assert.equal(f.H2, false, '钟没有额外自鸣不算 H2');
-  s.world.objects['bell.01'].totalRingCount = 2; // 2 > round 1 → 存在额外自鸣
-  f = detectDiscoveryFacts(s);
+  assert.equal(f.H2, false, '本轮只有 1 响，历史累计更多不算 H2');
+  const h2Parent = mk();
+  h2Parent.snapshotId = 'snap.0000';
+  s.snapshotId = 'snap.0001';
+  s.parentId = 'snap.0000';
+  s.world.objects['bell.01'].roundRingCount = 2;
+  s.trace = [{ fires: [], diff: ['identity:+bell.01:Guest', 'seat:bell.01@seat.02'] } as unknown as Snapshot['trace'][number]];
+  s.eventLog = [{ step: 1, direction: 'dispatched', eventId: 2, type: 'BellRung', sourceRuleId: 'any.bellRule', subjectId: 'bell.01', targetId: 'bell.01' } as unknown as Snapshot['eventLog'][number]];
+  f = detectDiscoveryFacts(s, [h2Parent, s]);
   assert.equal(f.H2, true);
+  assert.equal(Object.values(f).filter(Boolean).length, 1);
+
+  // C：同一次输入 trace 里第 3 次钟响之后，绑定的已入席宾客发生 Autonomous 有效状态变化才算
+  s = mk();
+  s.world.objects['guest.03'].identities = ['Guest', 'MissingWarden', 'Autonomous'];
+  const bellStep = () => ({ event: { type: 'BellRung' }, fires: [], diff: [] } as unknown as Snapshot['trace'][number]);
+  s.trace = [bellStep(), bellStep(), bellStep()];
+  assert.equal(detectDiscoveryFacts(s).C, false, '只有三轮状态、没有自主者有效变化的触发证据不算 C');
+  s.trace = [
+    bellStep(),
+    { event: { type: 'BellRung' }, fires: [{ ruleId: 'x.auto', action: 'Become', status: 'proposed', outcome: 'accepted', binding: { self: 'guest.03' } }], diff: ['identity:+guest.03:Autonomous'] } as unknown as Snapshot['trace'][number],
+  ];
+  assert.equal(detectDiscoveryFacts(s).C, false, '自主者在第 2 响就被直接赋予，不算三轮后的觉醒');
+  s.trace = [
+    bellStep(), bellStep(),
+    { event: { type: 'BellRung' }, fires: [{ ruleId: 'x.auto', action: 'Become', status: 'proposed', outcome: 'accepted', binding: { self: 'guest.03' } }], diff: ['identity:+guest.03:Autonomous'] } as unknown as Snapshot['trace'][number],
+  ];
+  f = detectDiscoveryFacts(s);
+  assert.equal(f.C, true);
   assert.equal(Object.values(f).filter(Boolean).length, 1);
 
   // H3 放到 badge.03：需要无主 + 已亮操作者名 + 宾客入席；有主不算
@@ -955,23 +987,260 @@ test('识别不依赖具体对象 ID：把同样的状态事实放到其他对�
   s.world.roundStats.legalLeaves.push({ seatId: 'seat.06', guestId: 'operator.player', issuerRuleId: 'gray.L' });
   assert.equal(detectDiscoveryFacts(s).W, false);
 
-  // B：需要历史中的注视空席事件，而不是只看操作者已入席
-  s = mk();
-  s.world.objects['operator.player'].identities = ['Operator', 'Guest'];
-  s.world.relations.seatedAt['operator.player'] = 'seat.06';
-  assert.equal(detectDiscoveryFacts(s).B, false, '没有注视证据不算 B');
+  // B：必须在同一次 focus 输入快照内成立（目标席在父快照为空，操作者在该快照成为宾客并联入席该席）
   const parent = mk();
   const focusSnap = mk();
   focusSnap.snapshotId = 'snap.0001';
   focusSnap.parentId = 'snap.0000';
   focusSnap.inputRecord = { command: 'focus', targetId: 'seat.06' };
   focusSnap.eventLog = [{ step: 0, direction: 'popped', eventId: 1, type: 'ObserveStarted', sourceRuleId: 'system.focusInput', subjectId: 'seat.06', targetId: 'seat.06' }];
-  s.inputRecord = null;
-  const withFocus = [parent, focusSnap, s];
-  assert.equal(detectDiscoveryFacts(s, withFocus).B, true);
+  focusSnap.world.objects['operator.player'].identities = ['Operator', 'Guest'];
+  focusSnap.world.relations.seatedAt['operator.player'] = 'seat.06';
+  assert.equal(detectDiscoveryFacts(focusSnap, [parent, focusSnap]).B, true);
   // 注视时席位已有人 → 不算注视空席登记
   parent.world.relations.seatedAt['guest.03'] = 'seat.06';
-  assert.equal(detectDiscoveryFacts(s, withFocus).B, false);
+  assert.equal(detectDiscoveryFacts(focusSnap, [parent, focusSnap]).B, false);
+  // 注视快照本身没有任何登记，之后另一轮纯规则让操作者入席 → 不能跨轮拼成 B
+  const later = mk();
+  later.snapshotId = 'snap.0002';
+  later.parentId = 'snap.0001';
+  later.world.objects['operator.player'].identities = ['Operator', 'Guest'];
+  later.world.relations.seatedAt['operator.player'] = 'seat.06';
+  const emptyFocus = mk();
+  emptyFocus.snapshotId = 'snap.0001';
+  emptyFocus.parentId = 'snap.0000';
+  emptyFocus.inputRecord = { command: 'focus', targetId: 'seat.06' };
+  emptyFocus.eventLog = [{ step: 0, direction: 'popped', eventId: 1, type: 'ObserveStarted', sourceRuleId: 'system.focusInput', subjectId: 'seat.06', targetId: 'seat.06' }];
+  assert.equal(detectDiscoveryFacts(later, [mk(), emptyFocus, later]).B, false);
+});
+
+/* ===================== 跨轮无关事件与同轮碰巧并存反例（验收 d0c314c） ===================== */
+
+function selfRingOnlyRules(maxRoundRings = 3): (RuleDef | null)[] {
+  return [
+    baselineRaiseRule('X.ring.base'),
+    playerRule(
+      'X.ring.bell',
+      '每当本轮已入席宾客全部完成举杯，钟 响起；例外：钟.本轮响起次数 ≥ 上限。',
+      { kind: 'type', type: 'Bell' },
+      action('Ring'),
+      { trigger: { event: 'AllSeatedRaised' }, exception: propertyCond(self, 'roundRingCount', '≥', maxRoundRings) },
+    ),
+  ];
+}
+
+test('H2 跨轮反例：上一轮旧额外钟响不把下一轮通用钟骨架记成 H2；C 分支后通用钟骨架也不误记 H2', () => {
+  // 第 1 轮让钟在“不是宾客”时额外多响（3 响），第 2 轮只跑通用钟骨架（无任何自鸣规则）
+  {
+    const e = new RuleEngine();
+    const r1 = run(e, { kind: 'ring', rules: selfRingOnlyRules(3) }, '旧额外钟响 首响');
+    assert.equal(formatCompletion(r1.snapshot.goal), '5/6');
+    assert.equal(r1.snapshot.world.objects['bell.01'].roundRingCount, 3);
+    assert.equal(r1.snapshot.world.objects['bell.01'].totalRingCount, 3);
+    assert.equal(r1.snapshot.world.objects['bell.01'].identities.includes('Guest'), false);
+    assert.deepEqual(discoveredIds(e), [], '钟不是宾客时多响不算 H2');
+    const r2 = run(e, { kind: 'ring', rules: genericBellSkeleton() }, '之后通用钟骨架');
+    assert.equal(formatCompletion(r2.snapshot.goal), '5/6');
+    assert.equal(r2.snapshot.world.objects['bell.01'].roundRingCount, 1, '本轮只响了输入的 1 次');
+    assert.equal(r2.snapshot.world.objects['bell.01'].totalRingCount, 4);
+    assert.equal(r2.snapshot.world.relations.seatedAt['bell.01'], 'seat.06');
+    assert.deepEqual(discoveredIds(e), [], '旧额外钟响发生在钟入席之前，不得跨轮拼成 H2');
+  }
+  // C 路线首响（3 响、5 名自主者）后，下一轮通用钟骨架：只保留 C，不得新增 H2
+  {
+    const e = new RuleEngine();
+    run(e, { kind: 'ring', rules: comboCRules() }, 'C 首响');
+    assert.deepEqual(discoveredIds(e), ['C']);
+    const r2 = run(e, { kind: 'ring', rules: genericBellSkeleton() }, 'C 后通用钟骨架');
+    assert.equal(r2.snapshot.world.objects['bell.01'].roundRingCount, 1);
+    assert.equal(r2.snapshot.world.objects['bell.01'].totalRingCount, 4);
+    assert.deepEqual(discoveredIds(e), ['C'], 'C 的额外钟响发生在钟成为宾客之前，不得拼成 H2');
+  }
+});
+
+test('C 跨轮反例：上一轮三轮钟响 + 下一轮直接赋自主者不算 C；同轮无关的直接赋自主者也不算 C', () => {
+  // 第 1 轮三轮钟响但无自主者；第 2 轮只写“已入席宾客成为自主者”（本轮仅 1 响）
+  {
+    const e = new RuleEngine();
+    run(e, { kind: 'ring', rules: selfRingOnlyRules(3) }, '三轮无自主者');
+    assert.deepEqual(discoveredIds(e), []);
+    const direct = playerRule(
+      'X.c.direct',
+      '已入席宾客 成为 自主者。',
+      { kind: 'type', identity: 'Guest', seated: 'seated' },
+      action('Become', { identity: 'Autonomous', polarity: 'add' }),
+    );
+    const r2 = run(e, { kind: 'ring', rules: slotRules(baselineRaiseRule('X.c.base'), direct) }, '下一轮直接赋自主者');
+    assert.equal(formatCompletion(r2.snapshot.goal), '5/6');
+    assert.equal(r2.snapshot.world.objects['bell.01'].roundRingCount, 1, '本轮没有任何三轮循环');
+    assert.equal(Object.values(r2.snapshot.world.objects).filter((o) => o.identities.includes('Autonomous')).length, 5);
+    assert.deepEqual(discoveredIds(e), [], '上一轮三轮与下一轮自主者没有因果/同轮关系，不得拼成 C');
+  }
+  // 同一轮里：直接赋自主者在第一次钟响就生效，随后另有规则把钟响到三次——不是自主觉醒
+  {
+    const e = new RuleEngine();
+    const direct = playerRule(
+      'X.c.same',
+      '已入席宾客 成为 自主者。',
+      { kind: 'type', identity: 'Guest', seated: 'seated' },
+      action('Become', { identity: 'Autonomous', polarity: 'add' }),
+    );
+    const rules = [selfRingOnlyRules(3)[0], selfRingOnlyRules(3)[1], direct];
+    assertDraftValid(e, rules);
+    const out = run(e, { kind: 'ring', rules }, '同轮直接赋自主者+三响');
+    assert.equal(formatCompletion(out.snapshot.goal), '5/6');
+    assert.equal(out.snapshot.world.objects['bell.01'].roundRingCount, 3);
+    assert.equal(Object.values(out.snapshot.world.objects).filter((o) => o.identities.includes('Autonomous')).length, 5);
+    assert.deepEqual(discoveredIds(e), [], '自主者在第一响就被直接赋予，与之后凑满三响无因果，不得记 C');
+  }
+});
+
+test('B 跨轮反例：上一轮无反应的空席注视 + 下一轮纯规则让操作者入席，不得拼成 B；同一次注视已入席仍正常记 B', () => {
+  const e = new RuleEngine();
+  run(e, { kind: 'ring', rules: slotRules(baselineRaiseRule('B.x.base')) }, '基线首响');
+  run(e, { kind: 'focus', targetId: 'seat.06' }, '无反应注视');
+  assert.deepEqual(discoveredIds(e), []);
+  assert.equal(e.getCurrent().world.objects['operator.player'].identities.includes('Guest'), false);
+  const rules = [
+    baselineRaiseRule('B.x.base'),
+    playerRule('B.x.guest', '操作者 成为 宾客。', { kind: 'type', type: 'Operator' }, action('Become', { identity: 'Guest' })),
+    playerRule(
+      'B.x.seat',
+      '若操作者具有宾客身份且尚未入席，操作者 入席 第六席。',
+      { kind: 'type', type: 'Operator', identity: 'Guest', seated: 'unseated' },
+      action('SeatAt', { target: constRef('seat.06') }),
+    ),
+  ];
+  assertDraftValid(e, rules);
+  const out = run(e, { kind: 'ring', rules }, '之后纯规则入席');
+  assert.equal(out.snapshot.world.relations.seatedAt['operator.player'], 'seat.06');
+  assert.equal(out.snapshot.world.objects['operator.player'].identities.includes('Guest'), true);
+  assert.deepEqual(discoveredIds(e), [], '注视发生在上一轮且无任何规则响应，本轮入席与注视无因果，不得记 B');
+});
+
+test('H1 安全结局边界反例：主线残留“倒影映照操作者”后，自由实验只跑通用倒影骨架不得记 H1；主动先映出再入席仍可记 H1', () => {
+  // 主线安全结局后继续实验：残留 reflection.06.reflects = operator.player，只跑通用倒影骨架（没有任何 Display）
+  {
+    const fl = runFinalLie();
+    const e = fl.engine;
+    assert.equal(e.getCurrent().world.relations.reflects['reflection.06'], 'operator.player');
+    assert.deepEqual(discoveredIds(e), []);
+    const generic = genericReflectionSkeleton();
+    const r1 = run(e, { kind: 'ring', rules: generic }, '自由实验 通用倒影首响');
+    assert.equal(formatCompletion(r1.snapshot.goal), '5/6');
+    assert.equal(r1.snapshot.world.objects['reflection.06'].identities.includes('Guest'), true);
+    assert.equal(r1.snapshot.world.relations.seatedAt['reflection.06'], 'seat.06');
+    assert.deepEqual(discoveredIds(e), [], '倒影映照操作者是主线残留，本轮没有主动让它映出操作者，不得记 H1');
+    const r2 = run(e, { kind: 'ring', rules: generic }, '自由实验 通用倒影再响');
+    assert.equal(formatCompletion(r2.snapshot.goal), '6/6');
+    assert.deepEqual(discoveredIds(e), [], '6/6 的通用倒影骨架仍不得因主线残留而记 H1');
+    assert.equal(deriveDiscoveries(e).safeEscapeAchieved, true);
+    assert.equal(deriveDiscoveries(e).safeEscapeCurrent, false);
+  }
+  // 主动分轮构造仍保留：第 1 轮只让空席倒影显示操作者（5/6、0 发现），第 2 轮用倒影骨架入席/归属 → 记 H1
+  {
+    const e = new RuleEngine();
+    const displayOnly = h1Ring1Rules().slice(0, 2);
+    const r1 = run(e, { kind: 'ring', rules: displayOnly }, '只映出操作者');
+    assert.equal(formatCompletion(r1.snapshot.goal), '5/6');
+    assert.equal(r1.snapshot.world.relations.reflects['reflection.06'], 'operator.player');
+    assert.deepEqual(discoveredIds(e), [], '只映出还没入席，不记 H1');
+    const r2 = run(e, { kind: 'ring', rules: genericReflectionSkeleton() }, '下一轮倒影入席补归属');
+    assert.equal(formatCompletion(r2.snapshot.goal), '5/6');
+    assert.deepEqual(discoveredIds(e), ['H1'], '上一轮主动映出操作者、本轮入席，保留等价解法');
+  }
+});
+
+test('已取得发现跨轮保留与换序等价解：H1/H2/H3 首响发现后换槽补归属仍保留；H2 的 RoundStarted / RaiseSucceeded 自鸣同样记 H2', () => {
+  // H1：首响发现，二响、三响换槽后仍保留发现与“当前可见”
+  {
+    const e = new RuleEngine();
+    run(e, { kind: 'ring', rules: h1Ring1Rules() }, 'H1 首响');
+    assert.deepEqual(discoveredIds(e), ['H1']);
+    run(e, { kind: 'ring', rules: h1CompleteRules() }, 'H1 二响');
+    let d = deriveDiscoveries(e);
+    assert.deepEqual(discoveredIds(e), ['H1']);
+    assert.equal(d.entries.find((x) => x.id === 'H1')?.activeInCurrent, true);
+    run(e, { kind: 'ring', rules: h1CompleteRules() }, 'H1 三响');
+    d = deriveDiscoveries(e);
+    assert.equal(formatCompletion(e.getCurrent().goal), '6/6');
+    assert.deepEqual(discoveredIds(e), ['H1']);
+    assert.equal(d.entries.find((x) => x.id === 'H2')?.discovered, false);
+  }
+  // H2：首响发现，二响换掉自鸣规则（本轮仅 1 响）后发现仍保留
+  {
+    const e = new RuleEngine();
+    run(e, { kind: 'ring', rules: h2Ring1Rules() }, 'H2 首响');
+    assert.deepEqual(discoveredIds(e), ['H2']);
+    const r2 = run(e, { kind: 'ring', rules: h2CompleteRules() }, 'H2 二响');
+    assert.equal(r2.snapshot.world.objects['bell.01'].roundRingCount, 1, '二响已换掉自鸣规则，本轮只响 1 次');
+    assert.deepEqual(discoveredIds(e), ['H2'], '首响已取得的 H2 发现不得因换槽而丢失');
+    assert.equal(deriveDiscoveries(e).entries.find((x) => x.id === 'H2')?.activeInCurrent, true);
+    run(e, { kind: 'ring', rules: h2CompleteRules() }, 'H2 三响');
+    assert.equal(formatCompletion(e.getCurrent().goal), '6/6');
+    assert.deepEqual(discoveredIds(e), ['H2']);
+  }
+  // H3：首响发现，二响、三响仍保留
+  {
+    const e = new RuleEngine();
+    run(e, { kind: 'ring', rules: h3Ring1Rules() }, 'H3 首响');
+    assert.deepEqual(discoveredIds(e), ['H3']);
+    run(e, { kind: 'ring', rules: h3CompleteRules() }, 'H3 二响');
+    assert.deepEqual(discoveredIds(e), ['H3']);
+    run(e, { kind: 'ring', rules: h3CompleteRules() }, 'H3 三响');
+    assert.equal(formatCompletion(e.getCurrent().goal), '6/6');
+    assert.deepEqual(discoveredIds(e), ['H3']);
+  }
+  // H2 换序等价解 1：RoundStarted 时让钟自己响（发生在钟成为宾客之前，但仍在同一轮/同一次输入内）
+  {
+    const seat = bindVar('seat', 'Seat');
+    const base = baselineRaiseRule('eq.rs.base');
+    const become = playerRule('eq.rs.become', '钟成为宾客', { kind: 'type', type: 'Bell' }, action('Become', { identity: 'Guest' }));
+    const seatRule = playerRule(
+      'eq.rs.seat',
+      '钟入席空席',
+      { kind: 'type', type: 'Bell', identity: 'Guest', seated: 'unseated' },
+      action('SeatAt', { target: seat }),
+      { conditions: [relationCond('CorrespondsTo', seat, bindVar('cup', 'Cup')), existenceCond(occupantOf(seat), false)] },
+    );
+    const roundRing = playerRule('eq.rs.ring', '每当回合开始，钟响起', { kind: 'type', type: 'Bell' }, action('Ring'), { trigger: { event: 'RoundStarted' } });
+    const owner = ownerBySeatOccupantRule('eq.rs.owner');
+    const e = new RuleEngine();
+    const r1 = run(e, { kind: 'ring', rules: [base, become, seatRule, roundRing] }, 'RoundStarted 自鸣 首响');
+    assert.equal(formatCompletion(r1.snapshot.goal), '5/6');
+    assert.equal(r1.snapshot.world.objects['bell.01'].roundRingCount, 2);
+    assert.deepEqual(discoveredIds(e), ['H2']);
+    run(e, { kind: 'ring', rules: [base, become, seatRule, owner] }, 'RoundStarted 自鸣 二响');
+    assert.deepEqual(discoveredIds(e), ['H2']);
+    const r3 = run(e, { kind: 'ring', rules: [base, become, seatRule, owner] }, 'RoundStarted 自鸣 三响');
+    assert.equal(formatCompletion(r3.snapshot.goal), '6/6');
+    assert.deepEqual(discoveredIds(e), ['H2']);
+  }
+  // H2 换序等价解 2：RaiseSucceeded 触发钟响 + 例外 ≥2（一轮内响到 6 次后收敛）
+  {
+    const seat = bindVar('seat', 'Seat');
+    const base = baselineRaiseRule('eq.raise.base');
+    const become = playerRule('eq.raise.become', '钟成为宾客', { kind: 'type', type: 'Bell' }, action('Become', { identity: 'Guest' }));
+    const seatRule = playerRule(
+      'eq.raise.seat',
+      '钟入席空席',
+      { kind: 'type', type: 'Bell', identity: 'Guest', seated: 'unseated' },
+      action('SeatAt', { target: seat }),
+      { conditions: [relationCond('CorrespondsTo', seat, bindVar('cup', 'Cup')), existenceCond(occupantOf(seat), false)] },
+    );
+    const raiseRing = playerRule(
+      'eq.raise.ring',
+      '每当举杯成功，钟响起；例外：钟.本轮响起次数 ≥ 2。',
+      { kind: 'type', type: 'Bell' },
+      action('Ring'),
+      { trigger: { event: 'RaiseSucceeded' }, exception: propertyCond(self, 'roundRingCount', '≥', 2) },
+    );
+    const e = new RuleEngine();
+    const r1 = run(e, { kind: 'ring', rules: [base, become, seatRule, raiseRing] }, 'RaiseSucceeded 自鸣 首响');
+    assert.equal(formatCompletion(r1.snapshot.goal), '5/6');
+    assert.equal(r1.snapshot.world.objects['bell.01'].roundRingCount, 6);
+    assert.deepEqual(discoveredIds(e), ['H2']);
+  }
 });
 
 /* ===================== 渐进线索与不泄露配方 ===================== */
