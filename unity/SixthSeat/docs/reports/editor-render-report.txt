@@ -3,17 +3,17 @@ INFO  unityVersion=6000.7.1f1 platform=OSXEditor batchmode=True graphicsDevice=A
 INFO  renderPipeline=UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset PC_RPAsset
 INFO  screenshotsDir=<shots>
 PASS  editor-urp-active  [UniversalRenderPipelineAsset]
-PASS  editor-glb-loaded  [meshes=31 cameras=2 materials=18 triangles=133936]
+PASS  editor-glb-loaded  [meshes=31 cameras=2 materials=42 triangles=284352]
 PASS  editor-s0-state  [snapshot=snap.0000 completion=0 cup06Lift=0.0000]
-PASS  editor-render-s0  [S0 初态 0/6：7996/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-01-s0-0of6.png (620593 bytes)]
+PASS  editor-render-s0  [S0 初态 0/6：7990/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-01-s0-0of6.png (646009 bytes)]
 PASS  editor-first-ring-5of6  [completion=5 cup01Lift=0.3850 cup06Lift=0.3629 anomalyOn=True]
-PASS  editor-render-5of6-anomaly  [首响 5/6 第六杯悬空：7827/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-02-5of6-anomaly.png (590465 bytes)]
+PASS  editor-render-5of6-anomaly  [首响 5/6 第六杯悬空：7794/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-02-5of6-anomaly.png (619389 bytes)]
 PASS  editor-combo-a-draft-valid  [issues=0]
 PASS  editor-combo-a-first-5of6  [completion=5 cup06Lift=0.0000]
-PASS  editor-render-combo-a-first  [组合 A 首响 5/6：7827/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-03-combo-a-first-5of6.png (588692 bytes)]
+PASS  editor-render-combo-a-first  [组合 A 首响 5/6：7794/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-03-combo-a-first-5of6.png (617830 bytes)]
 PASS  editor-combo-a-second-6of6  [completion=6 cup06Lift=0.3850 hash=ebbda346a159]
-PASS  editor-render-combo-a-second  [组合 A 再响 6/6：7827/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-04-combo-a-second-6of6.png (591048 bytes)]
-PASS  editor-render-survey  [Survey 机位 6/6：8667/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-05-survey-6of6.png (435890 bytes)]
+PASS  editor-render-combo-a-second  [组合 A 再响 6/6：7794/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-04-combo-a-second-6of6.png (619973 bytes)]
+PASS  editor-render-survey  [Survey 机位 6/6：8725/14630 画布采样像素非背景（1500x900 离屏 URP 渲染，无 IMGUI 叠层） → <shots>/editor-05-survey-6of6.png (454939 bytes)]
 PASS  editor-camera-survey-active
 MIXIANG_UNITY_EDITOR_RENDER_RESULT PASS passed=13 failed=0
 === MIXIANG_UNITY_EDITOR_RENDER_END ===

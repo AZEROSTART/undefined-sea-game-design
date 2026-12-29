@@ -1,6 +1,6 @@
 # 《谜向》第六席 · Unity URP 首个可玩接入
 
-本目录是仓库内可重建的 Unity 6 URP 工程（`unity/SixthSeat`），把已有 `sixth.glb`、`nodes.json` 双机位、真实 netstandard2.1 C# 规则核心与冻结夹具 `initialWorld` 接成可玩场景。**不包含任何新美术资产**：模型与材质复用既有 `art/first-level/runtime/sixth.glb`（原样复制到 StreamingAssets，SHA-256 一致），灯光/背景沿用 `art/first-level/runtime/README.md` 与 `three3d.js` 已定的基础四灯方案，选中/注视/异常指示环沿用既有 `three3d-core.js` 的尺寸、颜色与摆放参数。
+本目录是仓库内可重建的 Unity 6 URP 工程（`unity/SixthSeat`），把暗黑未来版（nocturne）`sixth.glb`、`nodes.json` 双机位、真实 netstandard2.1 C# 规则核心与冻结夹具 `initialWorld` 接成可玩场景。**不制作新美术**：Unity 默认运行时资产原样取自 `art/first-level/nocturne/runtime/sixth.glb` 与 `nodes.json`（来源 `art/keepers-nocturne` 5b0f53b，SHA-256 与 `tools/sync_runtime_assets.sh` 预期一致，复制到 StreamingAssets）；**浏览器默认资源 `art/first-level/runtime`、`rule-engine/editor/public/runtime` 与冻结规则夹具 `replay-suite.json` 均未改动**。灯光/背景沿用既有基础四灯方案，选中/注视/异常指示环沿用既有 `three3d-core.js` 的尺寸、颜色与摆放参数。
 
 - 引擎：Unity `6000.7.1f1`（arm64，Personal）、URP `17.7.0`
 - 规则核心：`Assets/Plugins/Mixiang/Mixiang.Rules.dll`（由 `rule-engine/csharp/src/Mixiang.Rules` 的 `netstandard2.1` 目标真实编译；Unity 自带 `System.Text.Json 10.0.0.0` 在运行时统一接管，工程内不放 STJ 8 插件）
@@ -50,8 +50,8 @@ open -na "$BUILD_APP"                                          # 默认 1500×90
 
 ## 2. 已实现范围
 
-- **既有资产接入**：运行时最小 GLB 2.0 解析器（`GlbRuntimeLoader.cs`，无第三方 glTF 包），读取 `sixth.glb` 的 31 个网格节点、133,936 个三角面、18 个材质与 `Hero`/`Survey` 两台透视相机；glTF 右手坐标镜像到 Unity 左手坐标（`x,y,-z`、四元数 `-x,-y,z,w`、镜像后保持原三角形绕序）。
-- **URP 渲染**：`PC_RPAsset` + `PC_Renderer`；现有材质按 glTF PBR 因子在运行时生成 `Universal Render Pipeline/Lit` 材质，`Crystal` 按既有 three3d 行为走透明混合、`ZWrite Off`、Cull Off。
+- **暗黑版资产接入**：运行时最小 GLB 2.0 解析器（`GlbRuntimeLoader.cs`，无第三方 glTF 包），读取 `sixth.glb` 的 31 个网格节点、**284,352 个三角面**（151,753 顶点、141 个子网格/绘制批次）、**42 个材质**与 `Hero`/`Survey` 两台透视相机；glTF 右手坐标镜像到 Unity 左手坐标（`x,y,-z`、四元数 `-x,-y,z,w`、镜像后保持原三角形绕序）。31 个节点名、26 个引擎 ID、杯子/钟/相机位置与旋转均与旧版节点契约一致。
+- **URP 渲染**：`PC_RPAsset` + `PC_Renderer`；42 个材质按 glTF PBR 因子在运行时生成 `Universal Render Pipeline/Lit` 材质；两个 BLEND 材质——`Crystal`（桌面/玻璃钟/工牌，alpha 0.38）与暗黑版新增 `Smoked quartz`（第二席面罩，alpha 0.53）——均按既有透明语义（透明队列 3000、ZWrite Off、Cull Off、SrcAlpha/OneMinusSrcAlpha）；其余 40 个为不透明材质。
 - **规则核心**：同一 `Mixiang.Rules.dll` 在 Editor 与 Player 进程内实际加载；`ReplayVerifier.VerifyFixture` 在 Unity 进程内跑完 **24,774 项字段比对，0 差异**；夹具原始操作规则（`F.base`/`A.Rn` 等 ID 与标签）直接进引擎得到夹具哈希 `740341b3f4bc…`、`ca0424ff975c…`、`035e3c6ff4b5…`。
 - **六杯选取注视（两机位）**：CPU 射线-三角形拾取（`WorldView.HitStackFromScreen`）与 `three3d-core.js` 同语义的多命中解析：碟子忽略、桌面/人物/坐席/工牌实体遮挡、透明玻璃钟后杯子保留为次候选并支持切换；选中后 `Focus` 走真实引擎快照并产生 `ObserveStarted`。Hero 与 Survey 两机位各六杯逐一点击→注视→移开已在播放器自动巡检与真实系统输入中覆盖。
 - **点击玻璃钟（两机位）**：命中 `bell.01` 即用当前四槽提交 `Engine.Ring`；有 0.45s 双击节流门（`BellTriggerGate`）；撤销/重开/复位会清空门。Hero 与 Survey 均可真实点击玻璃钟并触发真实举杯。
@@ -86,9 +86,9 @@ unity/SixthSeat/
 │   │   ├── Autopilot.cs                # 自动巡检（真实输入路径、双机位/多尺寸/组合 A/撤销重开/截图/报告）
 │   │   └── SelfTest.cs                 # 无画面集成自检（核心回放 + 加载 + 目录 + 控制器 + 动画 + 拾取）
 │   ├── Settings/                       # URP 管线/渲染器/全局设置
-│   └── StreamingAssets/Mixiang/        # 既有 sixth.glb、nodes.json、冻结夹具 replay-suite.json（哈希校验）
+│   └── StreamingAssets/Mixiang/        # nocturne sixth.glb、nodes.json（源 art/first-level/nocturne/runtime）、冻结夹具 replay-suite.json（哈希校验）
 ├── Packages/                           # manifest.json + packages-lock.json
-├── ProjectSettings/                    # Unity 6000.7.1f1 工程设置（activeInputHandler=0 旧输入）
+├── ProjectSettings/                    # Unity 6000.7.1f1 工程设置（activeInputHandler=2 同时启用旧输入与 Input System）
 ├── docs/reports/                       # 最终验证报告与真实输入回归记录
 ├── docs/screenshots/                   # 播放器/编辑器/Editor Play/真实输入验证截图
 ├── tools/                              # 资产同步 / 核心 DLL 可重复构建 / 播放器构建 / 一键验证
@@ -103,12 +103,13 @@ unity/SixthSeat/
 
 | 验证 | 命令/入口 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| 编辑器进程内自检 | `RunSelfTest`（`-batchmode`） | **PASS 61 / 0** | `docs/reports/editor-selftest-report.txt` |
-| 编辑器 URP 离屏出图 | `RunEditorRenderVerify`（`-batchmode`，`SubmitRenderRequest`） | **PASS 13 / 0**，5 张 1500×900 | `docs/reports/editor-render-report.txt`、`docs/screenshots/editor-*.png` |
-| 本机播放器自动巡检（1500×900） | 构建 `SixthSeat.app` 后 `-mixiang-autoplay` | **PASS 60 / 0**（含 11 张截图） | `docs/reports/player-autoplay-report.txt`、`docs/screenshots/player-*.png` |
-| 多尺寸自动巡检 | 1280×800、1024×768（另开发构建实跑 1440×900、1600×900） | 各 **PASS 49 / 0** | `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt` |
-| 图形 Editor Play | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
-| 真实系统级输入回归 | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动最终构建 | 1500×900 全流程（双机位、组合 A、撤销/重开、非法草稿）与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
+| 编辑器进程内自检（nocturne 默认） | `RunSelfTest`（`-batchmode`） | **PASS 62 / 0**（含 `glb-materials-42`、`glb-triangles-284352`、`glb-smoked-quartz-transparent`） | `docs/reports/editor-selftest-report.txt` |
+| 编辑器 URP 离屏出图（nocturne 默认） | `RunEditorRenderVerify`（`-batchmode`，`SubmitRenderRequest`） | **PASS 13 / 0**，5 张 1500×900 | `docs/reports/editor-render-report.txt`、`docs/screenshots/editor-*.png` |
+| 本机独立播放器自动巡检（1500×900，nocturne 默认） | 重建 `Builds/SixthSeat.app` 后 `-mixiang-autoplay` | 构建 Succeeded（0 error / 0 warning，90,593,602 B）；**PASS 60 / 0**（含 11 张截图） | `docs/reports/player-autoplay-report.txt`、`docs/screenshots/player-*.png` |
+| 多尺寸自动巡检（nocturne 默认） | 1280×800、1024×768 | 各 **PASS 49 / 0** | `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt` |
+| Editor 控制实测（nocturne 默认） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘，Glass Box 编译恢复、双机位、cup.05/06、点钟 5/6、四槽组合 A 6/6、撤销、截图） | **89 / 0**，10 张 1500×900 截图 | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
+| 图形 Editor Play（507ca37 发布基线历史证据，旧版人物） | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
+| 真实系统级输入回归（507ca37 发布基线历史证据，旧版人物） | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动发布构建 | 1500×900 全流程与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
 | 规则核心 DLL 可重复构建 | `tools/build_core_dll.sh` | 不同目录两次构建 SHA-256 完全一致，产物无本机绝对路径 | 见 §5 |
 
 关键自动巡检断言（1500×900）：
@@ -135,7 +136,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 
 ### 重建步骤（从干净检出）
 
-1. 同步既有运行时资源（只复制并校验哈希，不改模型）：
+1. 同步 nocturne 运行时资源（只复制并校验 SHA-256，不改模型；浏览器默认与冻结夹具不动）：
    ```sh
    sh unity/SixthSeat/tools/sync_runtime_assets.sh
    ```
@@ -149,7 +150,9 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 
 ## 5. 截图
 
-| 播放器（含 UI，自动巡检 / 真实输入） | 说明 |
+> 说明：以下 `player-*.png`、`editor-*.png` 为本次 nocturne 默认资产的真实 Unity/独立 Player 实测截图；`editor-control/` 为 Editor Pipeline Input System 真实输入截图；`real-*.png` 与 `editor-play-*.png` 是 507ca37 发布基线的历史证据（旧版人物），未在本次暗黑版接入中重跑图形 Editor/CGEvent，仅作历史保留。
+
+| 播放器（含 UI，自动巡检；nocturne 默认） | 说明 |
 | --- | --- |
 | ![](docs/screenshots/player-01-s0-initial.png) | S0 初态：0/6，第六杯已落碟清倾斜；右栏收窄后 Hero 右前杯 `cup.05` 完全露出可见面板 |
 | ![](docs/screenshots/player-02-focus-cup06.png) | 经 `ProcessCanvasPointer` 点击选中 `cup.06` 并注视：`ObserveStarted`、青色注视环 + 金色选中环 |
@@ -162,7 +165,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 | ![](docs/screenshots/player-09-undo-combo-a-5of6.png) | 6/6 撤销一步回 5/6：`cup.06` 落回碟、四槽回载生效规则 |
 | ![](docs/screenshots/player-10-restart-s0.png) | 重开回 S0：槽 1 基线 + 其余空、保留槽清空 |
 | ![](docs/screenshots/player-11-survey-bell-5of6.png) | Survey 机位点击玻璃钟首响：俯视 5/6 与第六杯悬空异常 |
-| ![](docs/screenshots/real-01-hero-cup05-selected.png) | **真实系统级鼠标**点 Hero 右前杯 `cup.05` (1027,486)：选中成功（修复前被透明 UI 命中区吞掉） |
+| ![](docs/screenshots/real-01-hero-cup05-selected.png) | **507ca37 基线历史截图（旧版人物）**：真实系统级鼠标点 Hero 右前杯 `cup.05` (1027,486)：选中成功（修复前被透明 UI 命中区吞掉） |
 | ![](docs/screenshots/real-02-combo-a-ready-real-clicks.png) | **真实系统级鼠标**逐项点 ◀/▶/添加规则拼好四槽组合 A |
 | ![](docs/screenshots/real-03-combo-a-6of6.png) | 真实点击玻璃钟两响：5/6 `386fd55a…` → **6/6 `ebbda346a159…`** |
 | ![](docs/screenshots/real-04-survey-cup05-selected.png) | 真实点击 Survey 按钮并俯视点选 `cup.05` |
@@ -192,21 +195,21 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - **四槽词条**：`RuleCatalog` 为受限白名单（8 主体、5 触发、5 条件、8 动作），可拼出组合 A 及若干变体，不等价于浏览器版全部词条编辑器组合；未发现规则组合的结果仍由真实引擎给出（非法草稿显示 `DraftValidator` 诊断码）。
 - **哈希口径**：播放器用 `u.slotN` 稳定 ID 与目录中文标签，`ResultHash` 与夹具中使用 `F.base`/`A.Rn` ID 的哈希不同；自检已用夹具原始操作规则在 Unity 进程内直接复现夹具哈希，并用独立第二次运行验证播放器路径哈希确定性（真实输入组合 A 6/6 哈希 `ebbda346a159…` 与 Editor 离屏/自动巡检一致）。
 - **编辑器/核心源码**：核心源码按 C# 10+ 语法编译到 `netstandard2.1` 托管插件（需 .NET SDK 10 重建，推荐用 `tools/build_core_dll.sh` 获得跨路径可重复、无本机路径的产物）；Unity 脚本只消费核心，不在 Unity 内编译核心源码。`EvidenceInput` 的 `required/init` 成员在 Unity C# 9 中改用反射填充后调用真实 `Engine.RetainEvidence`。
-- **性能**：未做 60FPS/GPU/内存基准与 Profiler 采样；CPU 射线在每次点击时对 133,936 三角面做包围球剔除后的逐面求交（自动巡检与真实点击可接受）。
+- **性能**：未做完整 GPU/内存基准与 Profiler 采样；CPU 拾取在 284,352 三角面上做包围球剔除后的逐面求交，实测相对旧版 133,936 三角面 CPU 拾取均值约 ×2（约 1.5 ms/次，最坏 ~3.4 ms），自动巡检与真实点击可接受；60 帧上限下 FPS 无可见下降，目标设备 GPU 余量仍需另行 Profiler 复测。
 - **条款状态**：Unity Editor Software Terms 的接受状态保存在本机 Unity 偏好中，由本次按原授权点击写入；公开仓库不包含该弹窗截图或任何本机路径。
 
 ## 7. 交美术（GPT-6.3 Astra）的工作区、接口与需求
 
 当前技术接入只复用既有模型/材质与既有基础灯位，没有新做或调整美术、灯光、VFX。需要美术深化时可在同一工程内按以下边界交接：
 
-- **工作区**：`unity/SixthSeat`（URP 17.7.0 / Unity 6000.7.1f1）；模型与材质源仍以 `art/first-level/runtime/sixth.glb` 为准（当前 StreamingAssets 副本只读同步，勿在 Unity 里改源模型）。
+- **工作区**：`unity/SixthSeat`（URP 17.7.0 / Unity 6000.7.1f1）；Unity 当前默认模型与节点源为 `art/first-level/nocturne/runtime/sixth.glb` 与 `nodes.json`（`tools/sync_runtime_assets.sh` 只读同步并校验 SHA-256；浏览器默认源 `art/first-level/runtime` 不变，勿在 Unity 里改源模型）。
 - **资源接口**：
   - 导入/材质：`Assets/Scripts/GlbRuntimeLoader.cs` 的 `CreateUnityMaterial(GlbMaterialInfo)` 与 `Assets/Resources/MixiangLit.mat`（URP/Lit 模板）；要换正式 Shader/材质时保持 `WorldView.Load` 的 `Glb.ObjectsByEngineId`、`Glb.MeshByEngineId` 节点索引契约与 `nodes.json` 节点名/id 稳定。
   - 灯光/背景：`Assets/Scripts/WorldView.cs::BuildLightRig`（当前 Key/Back/Warm 方向光 + Trilight 环境色 + 深蓝背景 `0x06111f`）。
   - 英雄物件/异常/指示：`WorldView.cs::UpdateIndicators`、`UpdateBell`、`Tick`（当前只有功能性环/钟摆/杯位姿）；`Assets/Resources/MixiangIndicator.shader` 仅作选中/注视/异常覆盖指示，不是场景材质。
   - 相机：`GlbRuntimeLoader` 从 GLB 读取 `Hero`/`Survey` 两台相机，`WorldView.SetCamera` 切换；保持「一台权威活动相机 + 5:3 构图留边」约定；UI 面板宽度由 `HudUI` 响应式计算，左侧 276–304、右侧 360–420 逻辑像素。
-- **需求清单**：① 黑雾/云上双相共享 URP Shader（全局 `Phase` 连续混合）与 `PhaseDirector` 接线约定；② 深度雾/局部雾卡、云海天空、轻 Bloom/暗角 Volume 与固定曝光；③ 第六椅/钟/第六杯英雄物件的双相表现与叠相遮罩；④ 杯内星空、花瓣椅边缘、纸鸟/漂浮生物等 VFX；⑤ 正式光照与材质调校（当前 URP/Lit 直接换算 glTF 因子 + 既有四灯，画面对比 `art/first-level/runtime/Hero.png` 偏亮/偏饱和属可预期差异）；⑥ 音频分层与钟/杯/异常音效资源（需提供 AudioClip 与 Mixer 约定，代码侧接 `WorldView`/`GameController` 事件）。
-- **不要改动**：`GameController.cs` 的快照判定来源、`RuleCatalog.cs` 的规则语义、`Mixiang.Rules.dll`、`Assets/StreamingAssets/Mixiang/*` 哈希（如确需新模型版本请先更新 `art/first-level/runtime` 与 `tools/sync_runtime_assets.sh` 的预期哈希并通知技术侧）。
+- **需求清单**：① 黑雾/云上双相共享 URP Shader（全局 `Phase` 连续混合）与 `PhaseDirector` 接线约定；② 深度雾/局部雾卡、云海天空、轻 Bloom/暗角 Volume 与固定曝光；③ 第六椅/钟/第六杯英雄物件的双相表现与叠相遮罩；④ 杯内星空、花瓣椅边缘、纸鸟/漂浮生物等 VFX；⑤ 正式光照与材质调校（当前 URP/Lit 直接换算 glTF 因子 + 既有四灯，画面对比 `art/first-level/nocturne/runtime/Hero.png` 偏亮/偏饱和属可预期差异）；⑥ 音频分层与钟/杯/异常音效资源（需提供 AudioClip 与 Mixer 约定，代码侧接 `WorldView`/`GameController` 事件）。
+- **不要改动**：`GameController.cs` 的快照判定来源、`RuleCatalog.cs` 的规则语义、`Mixiang.Rules.dll`、冻结夹具 `replay-suite.json`、浏览器默认资源 `art/first-level/runtime` 与 `rule-engine/editor/public/runtime`。Unity 默认资产（nocturne runtime）与 `tools/sync_runtime_assets.sh` 的预期哈希必须保持一致；如确需更新 Unity 模型版本，sync 同时更新 `art/first-level/nocturne/runtime`、StreamingAssets 与预期哈希并通知技术侧。
 
 ## 8. 验证报告索引
 
@@ -215,4 +218,6 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - `docs/reports/player-autoplay-report.txt`：1500×900 播放器自动巡检 60 项（含进程内 61 项 SELFTEST、双机位六杯+钟真实路径、组合 A 两响 6/6、撤销/重开/保留异常/双击门、11 张截图）。
 - `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt`：多尺寸播放器自动巡检各 49 项。
 - `docs/reports/editor-play-report.txt`：图形 Unity Editor Play 自动巡检 60 项（含 11 张 Game 视图截图）。
-- `docs/reports/real-input-regression.md`：真实系统级 CGEvent 输入回归记录、条款证据与修复验证，截图见 `docs/screenshots/real-*.png`。
+- `docs/reports/real-input-regression.md`：507ca37 发布基线真实系统级 CGEvent 输入回归记录、条款证据与修复验证（旧版人物历史证据），截图见 `docs/screenshots/real-*.png`。
+- `docs/reports/nocturne-unity-integration-report.md`：本次暗黑版 nocturne（5b0f53b）接入 Unity 默认的改动、哈希、双机位/杯钟/四槽/撤销复测、独立 Player 构建与 Editor 控制实测汇总。
+- `docs/editor-control/run-summary.json` 与 `docs/editor-control/evidence/`：暗黑版默认下 Editor 控制 89 项实测的脱敏结构化证据与 10 张截图。

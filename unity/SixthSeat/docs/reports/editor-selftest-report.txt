@@ -9,10 +9,11 @@ PASS  fixture-bell-5of6-result-hash  [hash=740341b3f4bc completion=5]
 PASS  fixture-combo-a-result-hashes  [first=ca0424ff975c/5 second=035e3c6ff4b5/6]
 PASS  glb-cameras-hero-survey  [Hero,Survey]
 PASS  glb-mesh-nodes-31  [meshNodes=31]
-PASS  glb-materials-18  [materials=18]
-PASS  glb-triangles-133936  [triangles=133936 vertices=69750]
+PASS  glb-materials-42  [materials=42]
+PASS  glb-triangles-284352  [triangles=284352 vertices=151753]
 PASS  glb-engine-ids  [mappedIds=25]
 PASS  glb-crystal-transparent  [surface=1 alpha=0.380]
+PASS  glb-smoked-quartz-transparent  [surface=1 alpha=0.530]
 PASS  glb-shader-is-urp-lit  [Universal Render Pipeline/Lit]
 PASS  glb-table-bounds-match-manifest  [loadedMin=(-2.66, -0.50, -2.66) loadedMax=(2.66, 0.01, 2.66) manifestMin=(-2.66, -0.50, -2.66) manifestMax=(2.66, 0.01, 2.66)]
 PASS  glb-table-go-transform  [pos=(0.00, 1.56, 0.00) active=True]
@@ -65,5 +66,5 @@ PASS  pick-bell-through-glass-then-cycle-to-cup  [bell.01->cup.03->bell.01]
 PASS  pick-blocked-by-guest
 PASS  pick-only-saucer-is-none
 PASS  bell-gate-cooldown-and-cancel  [inFlightReason=in-flight cooldownReason=double-click]
-MIXIANG_UNITY_EDITOR_SELFTEST_RESULT PASS passed=61 failed=0
+MIXIANG_UNITY_EDITOR_SELFTEST_RESULT PASS passed=62 failed=0
 === MIXIANG_UNITY_EDITOR_SELFTEST_END ===

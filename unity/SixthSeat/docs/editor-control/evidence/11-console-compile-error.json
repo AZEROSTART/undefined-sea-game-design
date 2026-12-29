@@ -3,7 +3,7 @@
   "status": {
     "entries": [],
     "cursor": 5,
-    "session": "2a791fe207d54a188ba5e465f840b9e8",
+    "session": "4f19a8360796474bac175d9bab929e06",
     "returned": 0,
     "dropped": false,
     "reset": false,
@@ -13,8 +13,8 @@
       "log": 0
     },
     "groundTruth": {
-      "sampledUtc": "2026-12-29T17:05:32.689288Z",
-      "ageMs": 93,
+      "sampledUtc": "2026-12-29T20:40:16.217646Z",
+      "ageMs": 14,
       "compilationFailed": true,
       "compiling": false,
       "consoleErrors": 1,

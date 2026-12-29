@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "startedAt": "2026-12-29T17:05:19Z",
-  "finishedAt": "2026-12-29T17:06:08Z",
+  "startedAt": "2026-12-29T20:40:02Z",
+  "finishedAt": "2026-12-29T20:40:51Z",
   "project": "<project>",
   "branch": "feat/unity-editor-control-clean",
-  "baseCommit": "507ca379620021c9450e136abfa4cb73c3f9bb31",
+  "baseCommit": "13a555c6fc461dd5f578780d4340a0f1b9c8f6bd",
   "checks": [
     {
       "name": "packages.com.unity.pipeline.locked-at-1.2.0",
@@ -24,7 +24,7 @@
     {
       "name": "launch.instance-pid-matches-launched",
       "ok": true,
-      "detail": "pid=49961 port=7800 batchmode=True"
+      "detail": "pid=72183 port=7800 batchmode=True"
     },
     {
       "name": "launch.batchmode-target",
@@ -39,12 +39,12 @@
     {
       "name": "launch.editor-ready",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T17:05:29.974733Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:13.503292Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "initial-console.no-compile-errors",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T17:05:29.867782Z', 'ageMs': 147, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-29T20:40:13.393501Z', 'ageMs': 136, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "compile.error-exit-code-nonzero",
@@ -59,7 +59,7 @@
     {
       "name": "compile-error.console-ground-truth-failed",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T17:05:32.689288Z', 'ageMs': 93, 'compilationFailed': True, 'compiling': False, 'consoleErrors': 1, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-29T20:40:16.217646Z', 'ageMs': 14, 'compilationFailed': True, 'compiling': False, 'consoleErrors': 1, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "compile-error.play-mode-start-rejected",
@@ -69,7 +69,7 @@
     {
       "name": "compile-error.editor-still-stopped",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T17:05:32.864443Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:16.317993Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "compile.recovery-exit-zero",
@@ -79,12 +79,12 @@
     {
       "name": "compile.recovery-editor-ready",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T17:05:37.285672Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:20.380358Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "compile.recovery-console-clean",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T17:05:37.314853Z', 'ageMs': 15, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-29T20:40:20.320247Z', 'ageMs': 87, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "scene.baseline-opened",
@@ -104,7 +104,7 @@
     {
       "name": "play.editor-playing",
       "ok": true,
-      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T17:05:40.298797Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:21.896366Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "play.runtime-is-playing-sixthseat",
@@ -114,7 +114,7 @@
     {
       "name": "capture.01-s0-initial.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/01-s0-initial.png', 'bytes': 188990, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/01-s0-initial.png', 'bytes': 733018, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.01-s0-initial.png.game-view-1500x900",
@@ -144,7 +144,7 @@
     {
       "name": "capture.02-select-cup06.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/02-select-cup06.png', 'bytes': 268388, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/02-select-cup06.png', 'bytes': 728960, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.02-select-cup06.png.game-view-1500x900",
@@ -157,6 +157,26 @@
       "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 1, 'timelineCount': 1}"
     },
     {
+      "name": "select.real-pointer-selected-cup05",
+      "ok": true,
+      "detail": "{'selectedId': 'cup.05', 'uiLastAction': 'canvas:cup.05', 'lastPickStatus': 'pick', 'lastPickTarget': 'cup.05', 'lastPickTotal': 1, 'lastPickNotice': '已选 cup.05 · 按“注视选中 (F)”提交注视'}"
+    },
+    {
+      "name": "capture.02b-select-cup05.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/02b-select-cup05.png', 'bytes': 738792, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.02b-select-cup05.png.game-view-1500x900",
+      "ok": true,
+      "detail": "gameView=1500x900"
+    },
+    {
+      "name": "restart.after-cup05-s0-baseline",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 2}"
+    },
+    {
       "name": "bell-baseline.pointer-click-5of6",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
@@ -164,12 +184,12 @@
     {
       "name": "bell-baseline.settled-animation-and-anomaly",
       "ok": true,
-      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.308] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.349] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
     },
     {
       "name": "capture.03-bell-5of6-anomaly.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/03-bell-5of6-anomaly.png', 'bytes': 734005, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/03-bell-5of6-anomaly.png', 'bytes': 759246, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.03-bell-5of6-anomaly.png.game-view-1500x900",
@@ -189,7 +209,7 @@
     {
       "name": "capture.04-undo-baseline-s0.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/04-undo-baseline-s0.png', 'bytes': 734026, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/04-undo-baseline-s0.png', 'bytes': 763234, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.04-undo-baseline-s0.png.game-view-1500x900",
@@ -199,7 +219,7 @@
     {
       "name": "restart.baseline-restored",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 2, 'completion': 0}"
+      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 3, 'completion': 0}"
     },
     {
       "name": "combo-a.slot2-added",
@@ -304,7 +324,7 @@
     {
       "name": "capture.05-combo-a-four-slots.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/05-combo-a-four-slots.png', 'bytes': 693195, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/05-combo-a-four-slots.png', 'bytes': 714101, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.05-combo-a-four-slots.png.game-view-1500x900",
@@ -329,7 +349,7 @@
     {
       "name": "capture.06-combo-a-first-5of6.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/06-combo-a-first-5of6.png', 'bytes': 709082, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/06-combo-a-first-5of6.png', 'bytes': 729384, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.06-combo-a-first-5of6.png.game-view-1500x900",
@@ -359,7 +379,7 @@
     {
       "name": "capture.07-combo-a-second-6of6.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/07-combo-a-second-6of6.png', 'bytes': 719125, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/07-combo-a-second-6of6.png', 'bytes': 739032, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.07-combo-a-second-6of6.png.game-view-1500x900",
@@ -379,7 +399,7 @@
     {
       "name": "capture.08-undo-combo-a-5of6.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/08-undo-combo-a-5of6.png', 'bytes': 705764, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/08-undo-combo-a-5of6.png', 'bytes': 726287, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.08-undo-combo-a-5of6.png.game-view-1500x900",
@@ -399,7 +419,7 @@
     {
       "name": "capture.09-undo-to-s0.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/09-undo-to-s0.png', 'bytes': 729301, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/09-undo-to-s0.png', 'bytes': 758421, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.09-undo-to-s0.png.game-view-1500x900",
@@ -409,17 +429,17 @@
     {
       "name": "final.restart-baseline-s0",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 3}"
+      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 4}"
     },
     {
       "name": "console.no-play-errors",
       "ok": true,
-      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-29T17:06:02.324232Z', 'ageMs': 185, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-29T20:40:45.145127Z', 'ageMs': 216, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "play.stop-returns-stopped",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T17:06:02.641972Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:45.500053Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "mcp-stdio.readonly-editor-status",
@@ -429,13 +449,14 @@
     {
       "name": "cleanup.editor-closed-and-instance-gone",
       "ok": true,
-      "detail": "pid=49961 alive=False instances=0"
+      "detail": "pid=72183 alive=False instances=0"
     }
   ],
   "failed": [],
   "screenshots": [
     "screenshots/01-s0-initial.png",
     "screenshots/02-select-cup06.png",
+    "screenshots/02b-select-cup05.png",
     "screenshots/03-bell-5of6-anomaly.png",
     "screenshots/04-undo-baseline-s0.png",
     "screenshots/05-combo-a-four-slots.png",
@@ -463,6 +484,10 @@
     "25-state-select-cup06.json",
     "capture-02-select-cup06.png.json",
     "26-restart-after-select.json",
+    "25b-select-cup05-input.json",
+    "25b-state-select-cup05.json",
+    "capture-02b-select-cup05.png.json",
+    "26b-restart-after-cup05.json",
     "27-bell-5of6-input.json",
     "27-state-bell-5of6.json",
     "capture-03-bell-5of6-anomaly.png.json",
@@ -492,8 +517,8 @@
     "50-cleanup.json"
   ],
   "cleanup": {
-    "editorPid": 49961,
-    "startedAt": "2026-12-29T17:06:03Z",
+    "editorPid": 72183,
+    "startedAt": "2026-12-29T20:40:46Z",
     "steps": [
       "editor.quit --discard rc=0"
     ],
@@ -506,6 +531,6 @@
     "pidAliveAfter": false,
     "instancesAfter": [],
     "cleanupVerified": true,
-    "finishedAt": "2026-12-29T17:06:08Z"
+    "finishedAt": "2026-12-29T20:40:51Z"
   }
 }

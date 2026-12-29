@@ -209,7 +209,7 @@ namespace MixiangUnity.EditorTools
                 report.Info("renderPipeline=" + (pipeline == null ? "<null>" : pipeline.GetType().FullName + " " + pipeline.name));
                 report.Info("screenshotsDir=<shots>");
                 report.Check("editor-urp-active", pipeline != null && pipeline.GetType().FullName.Contains("Universal"), pipeline == null ? "null" : pipeline.GetType().Name);
-                report.Check("editor-glb-loaded", view.Loaded && view.Glb.MeshNodes.Count == 31 && view.Glb.Cameras.Count == 2 && view.Glb.Materials.Count == 18,
+                report.Check("editor-glb-loaded", view.Loaded && view.Glb.MeshNodes.Count == 31 && view.Glb.Cameras.Count == 2 && view.Glb.Materials.Count == 42,
                     $"meshes={view.Glb.MeshNodes.Count} cameras={view.Glb.Cameras.Count} materials={view.Glb.Materials.Count} triangles={view.Glb.TotalTriangles}");
 
                 float Lift(string cupId)

@@ -663,6 +663,27 @@ class Smoke:
         self.save("26-restart-after-select.json", {"input": restart_input, "state": after_restart})
         self.check("restart.after-select-s0-baseline", after_restart.get("snapshotId") == "snap.0000" and after_restart.get("selectedId") == "" and after_restart.get("restartCount") == 1 and after_restart.get("timelineCount") == 1 and after_restart.get("slots")[0].get("present") is True and all(not s.get("present") for s in after_restart.get("slots")[1:]), str({k: after_restart.get(k) for k in ["snapshotId", "selectedId", "restartCount", "timelineCount"]}))
 
+        # 2b) real pointer click selects cup.05 on Hero 3D canvas (preserve release fifth-cup fix with nocturne default)
+        targets = self.targets()
+        cup05_target = self.engine_target(targets, "cup.05")
+        clicks05 = []
+        selected05 = None
+        for attempt in range(5):
+            clicks05.append(self.simulate_pointer(cup05_target["x"], cup05_target["y"]))
+            time.sleep(0.45)
+            selected05 = self.state()
+            if selected05.get("selectedId") == "cup.05" and selected05.get("uiLastAction") == "canvas:cup.05":
+                break
+        self.save("25b-select-cup05-input.json", {"engineTarget": cup05_target, "clicks": clicks05})
+        self.save("25b-state-select-cup05.json", selected05)
+        self.check("select.real-pointer-selected-cup05", selected05.get("selectedId") == "cup.05" and selected05.get("uiLastAction") == "canvas:cup.05" and selected05.get("lastPickStatus") == "pick", str({k: selected05.get(k) for k in ["selectedId", "uiLastAction", "lastPickStatus", "lastPickTarget", "lastPickTotal", "lastPickNotice"]}))
+        self.capture("02b-select-cup05.png")
+        restart05 = self.simulate_key("Backspace")
+        time.sleep(0.45)
+        after_restart05 = self.state()
+        self.save("26b-restart-after-cup05.json", {"input": restart05, "state": after_restart05})
+        self.check("restart.after-cup05-s0-baseline", after_restart05.get("snapshotId") == "snap.0000" and after_restart05.get("selectedId") == "" and after_restart05.get("restartCount") == 2 and after_restart05.get("slots")[0].get("present") is True and all(not s.get("present") for s in after_restart05.get("slots")[1:]), str({k: after_restart05.get(k) for k in ["snapshotId", "selectedId", "restartCount"]}))
+
         targets = self.targets()
         bell_target = self.engine_target(targets, "bell.01")
         bell_click = self.simulate_pointer(bell_target["x"], bell_target["y"])
@@ -690,7 +711,7 @@ class Smoke:
         time.sleep(0.4)
         ready_state = self.state()
         self.save("29-restart-ready-combo.json", {"input": restart2, "state": ready_state})
-        self.check("restart.baseline-restored", ready_state.get("snapshotId") == "snap.0000" and ready_state.get("restartCount") == 2 and ready_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in ready_state.get("slots")[1:]), str({k: ready_state.get(k) for k in ["snapshotId", "restartCount", "completion"]}))
+        self.check("restart.baseline-restored", ready_state.get("snapshotId") == "snap.0000" and ready_state.get("restartCount") == 3 and ready_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in ready_state.get("slots")[1:]), str({k: ready_state.get(k) for k in ["snapshotId", "restartCount", "completion"]}))
 
         # 5) assemble combo A using REAL pointer clicks on the visible UI buttons
         click_log = []

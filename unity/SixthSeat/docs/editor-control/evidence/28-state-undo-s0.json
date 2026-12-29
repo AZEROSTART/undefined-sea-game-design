@@ -1,7 +1,7 @@
 {
   "ok": true,
   "error": "",
-  "capturedAtUtc": "2026-12-29T17:05:45.6165210Z",
+  "capturedAtUtc": "2026-12-29T20:40:28.4819100Z",
   "unityVersion": "6000.7.1f1",
   "playMode": "playing",
   "isPlaying": true,
@@ -22,7 +22,7 @@
   "ringCount": 1,
   "focusSubmitCount": 0,
   "undoCount": 1,
-  "restartCount": 1,
+  "restartCount": 2,
   "slots": [
     {
       "slot": 1,
@@ -231,7 +231,7 @@
   "evidenceSourceSnapshotId": "",
   "anomalyOn": false,
   "activeCamera": "Hero",
-  "pickCallCount": 2,
+  "pickCallCount": 3,
   "uiLastAction": "key:undo",
   "uiButtonClicks": 0,
   "uiFieldClicks": 0,

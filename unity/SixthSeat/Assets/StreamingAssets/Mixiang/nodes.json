@@ -1,6 +1,6 @@
 {
-  "bytes": 2074920,
-  "triangles": 133936,
+  "bytes": 5179860,
+  "triangles": 284352,
   "cameras": [
     {
       "name": "Hero",
@@ -182,9 +182,9 @@
         "ID edge"
       ],
       "position": [
-        1.9243524074554443,
-        1.4459999799728394,
-        2.6407790184020996
+        1.582993745803833,
+        1.7929999828338623,
+        2.790442943572998
       ],
       "rotationXYZW": [
         0,
@@ -193,14 +193,14 @@
         1
       ],
       "min": [
-        -0.16748306155204773,
-        -0.11436396837234497,
-        -0.06988481432199478
+        -0.17663362622261047,
+        -0.11324503272771835,
+        -0.059263888746500015
       ],
       "max": [
-        0.16748306155204773,
-        0.20600000023841858,
-        0.06988481432199478
+        0.17663362622261047,
+        0.20398449897766113,
+        0.059263888746500015
       ]
     },
     "RT_Bell": {
@@ -447,23 +447,51 @@
     "RT_Guest_01": {
       "id": "guest.01",
       "parts": [
-        "Bob",
-        "Broken signal",
-        "Capelet",
-        "Cuff",
+        "Anatomy",
+        "Articulated epaulet",
+        "Backing",
+        "Badge keeper",
+        "Bias sleeve",
+        "Binding",
+        "Calibration",
+        "Carpus",
+        "Ceramic digit",
+        "Corded hem",
+        "Diode",
         "Draped lap",
-        "Elbow",
-        "Embroidery",
-        "Face",
-        "Finger",
-        "Hair",
-        "High collar",
+        "Echo",
+        "Eclipse lens",
+        "End pad",
+        "Epaulet fold",
+        "Fastener",
+        "Gauntlet",
+        "Gimbal",
+        "Gloved finger",
+        "Gloved palm",
+        "Hairline",
+        "Interrupted signal",
+        "Lapel stud",
+        "Lapel welt",
+        "Lens rail",
+        "Lens rim",
         "Long coat",
-        "Palm",
-        "Piping",
-        "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Marcel",
+        "Metacarpal plate",
+        "Neck",
+        "Rank",
+        "Receiver",
+        "Servo",
+        "Shawl facing",
+        "Shoulder drape",
+        "Shoulder edge",
+        "Signal groove",
+        "Sleeve seam",
+        "Sleeve tab",
+        "Tendon",
+        "Throat guard",
+        "Thumb",
+        "Understitch",
+        "Wrist status"
       ],
       "position": [
         -3.0248005390167236,
@@ -477,35 +505,57 @@
         1
       ],
       "min": [
-        -0.4372996687889099,
-        -0.23133821785449982,
-        -0.6200256943702698
+        -0.387983500957489,
+        -0.2224999964237213,
+        -0.6908272504806519
       ],
       "max": [
-        1.1215415000915527,
-        3.0874228477478027,
-        0.7608760595321655
+        1.1132036447525024,
+        3.119842052459717,
+        0.9662084579467773
       ]
     },
     "RT_Guest_02": {
       "id": "guest.02",
       "parts": [
-        "Broken signal",
-        "Capelet",
-        "Cuff",
+        "Anatomy",
+        "Badge keeper",
+        "Bias sleeve",
+        "Binding",
+        "Calibration",
+        "Carpus",
+        "Closed eye",
+        "Corded hem",
+        "Cowl",
+        "Diode",
         "Draped lap",
-        "Elbow",
-        "Embroidery",
-        "Face",
+        "Eclipse lens",
         "Finger",
-        "Hair",
-        "High collar",
+        "Gauntlet",
+        "Gloved finger",
+        "Gloved palm",
+        "Hairline",
+        "Interrupted signal",
+        "Lapel stud",
+        "Lapel welt",
+        "Lashes",
+        "Lens rail",
+        "Lens rim",
         "Long coat",
-        "Palm",
-        "Piping",
-        "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Marcel",
+        "Nail",
+        "Neck",
+        "Rank",
+        "Receiver",
+        "Selvedge",
+        "Shawl facing",
+        "Shoulder drape",
+        "Signal groove",
+        "Sleeve seam",
+        "Sleeve tab",
+        "Throat guard",
+        "Thumb",
+        "Understitch"
       ],
       "position": [
         -2.553154945373535,
@@ -519,36 +569,68 @@
         1
       ],
       "min": [
-        -0.6195396780967712,
-        -0.23133821785449982,
-        -0.5254366397857666
+        -0.6747761368751526,
+        -0.2224999964237213,
+        -0.4343775510787964
       ],
       "max": [
-        0.9482144117355347,
-        3.217251777648926,
-        1.0919692516326904
+        0.9393247365951538,
+        3.0602636337280273,
+        1.083530306816101
       ]
     },
     "RT_Guest_03": {
       "id": "guest.03",
       "parts": [
-        "Broken signal",
-        "Capelet",
-        "Chignon",
-        "Cuff",
+        "Anatomy",
+        "Articulated epaulet",
+        "Backing",
+        "Badge keeper",
+        "Bias sleeve",
+        "Binding",
+        "Brow circlet",
+        "Calibration",
+        "Chain bead",
+        "Clasp",
+        "Corded hem",
+        "Diadem",
+        "Diadem inset",
+        "Diode",
         "Draped lap",
-        "Elbow",
-        "Embroidery",
-        "Face",
-        "Finger",
-        "Hair",
-        "High collar",
+        "Eardrop",
+        "Echo",
+        "Eclipse lens",
+        "Epaulet fold",
+        "Fastener",
+        "Festoon",
+        "Gauntlet",
+        "Gloved finger",
+        "Gloved palm",
+        "Hairline",
+        "Interrupted signal",
+        "Lapel stud",
+        "Lapel welt",
+        "Lens rail",
+        "Lens rim",
         "Long coat",
-        "Palm",
-        "Piping",
-        "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Marcel",
+        "Neck",
+        "Onyx",
+        "Pear drop",
+        "Rank",
+        "Receiver",
+        "Shard",
+        "Shawl facing",
+        "Shoulder drape",
+        "Shoulder edge",
+        "Signal groove",
+        "Sleeve seam",
+        "Sleeve tab",
+        "Throat guard",
+        "Thumb",
+        "Torque",
+        "Torque stud",
+        "Understitch"
       ],
       "position": [
         0,
@@ -562,36 +644,58 @@
         1
       ],
       "min": [
-        -0.6991363763809204,
-        -0.23133821785449982,
-        -0.41616585850715637
+        -0.7629184126853943,
+        -0.2224999964237213,
+        -0.4012531340122223
       ],
       "max": [
-        0.6991364359855652,
-        3.277251720428467,
-        1.133310317993164
+        0.7771031856536865,
+        3.338691234588623,
+        1.1244887113571167
       ]
     },
     "RT_Guest_04": {
       "id": "guest.04",
       "parts": [
-        "Broken signal",
-        "Capelet",
-        "Chignon",
-        "Cuff",
+        "Anatomy",
+        "Badge keeper",
+        "Bias sleeve",
+        "Binding",
+        "Calibration",
+        "Carpus",
+        "Corded hem",
+        "Diode",
         "Draped lap",
-        "Elbow",
-        "Embroidery",
-        "Face",
+        "Eardrop",
+        "Eclipse lens",
         "Finger",
-        "Hair",
-        "High collar",
+        "Gauntlet",
+        "Gloved finger",
+        "Gloved palm",
+        "Hairline",
+        "Interrupted signal",
+        "Lapel stud",
+        "Lapel welt",
+        "Lens rail",
+        "Lens rim",
+        "Locket",
+        "Locket chain",
+        "Locket stone",
         "Long coat",
-        "Palm",
-        "Piping",
-        "Tailored sleeve",
-        "Tress",
-        "Visor"
+        "Marcel",
+        "Nail",
+        "Neck",
+        "Pear drop",
+        "Rank",
+        "Receiver",
+        "Shawl facing",
+        "Shoulder drape",
+        "Signal groove",
+        "Sleeve seam",
+        "Sleeve tab",
+        "Throat guard",
+        "Thumb",
+        "Understitch"
       ],
       "position": [
         2.553154945373535,
@@ -605,36 +709,59 @@
         1
       ],
       "min": [
-        -0.9395011067390442,
-        -0.23133821785449982,
-        -0.4692566394805908
+        -0.930823564529419,
+        -0.2224999964237213,
+        -0.5502051115036011
       ],
       "max": [
-        0.5508529543876648,
-        3.296705484390259,
+        0.6357102990150452,
+        3.1008949279785156,
         1.0725347995758057
       ]
     },
     "RT_Guest_05": {
       "id": "guest.05",
       "parts": [
-        "Broken signal",
-        "Capelet",
-        "Cuff",
+        "Anatomy",
+        "Arc flash",
+        "Articulated epaulet",
+        "Backing",
+        "Badge keeper",
+        "Binding",
+        "Calibration",
+        "Corded hem",
+        "Crease",
+        "Cut sleeve",
+        "Diode",
         "Draped lap",
-        "Elbow",
-        "Embroidery",
-        "Face",
-        "Finger",
-        "Hair",
-        "High collar",
+        "Epaulet fold",
+        "Fastener",
+        "Hairline",
+        "Interrupted signal",
+        "Lapel stud",
+        "Lapel welt",
+        "Lens rail",
+        "Lens rim",
         "Long coat",
-        "Palm",
-        "Piping",
-        "Tailored sleeve",
-        "Thumb",
-        "Tress",
-        "Visor"
+        "Marcel",
+        "Neck",
+        "Offering palm",
+        "Opposition",
+        "Phalanx",
+        "Rank",
+        "Receiver",
+        "Rest digit",
+        "Rest palm",
+        "Shattered lens",
+        "Shawl facing",
+        "Shoulder drape",
+        "Shoulder edge",
+        "Signal groove",
+        "Stress fracture",
+        "Throat guard",
+        "Understitch",
+        "Welt",
+        "Wrist lining"
       ],
       "position": [
         3.0248005390167236,
@@ -648,14 +775,14 @@
         1
       ],
       "min": [
-        -1.2628463506698608,
-        -0.23133821785449982,
-        -0.6145491003990173
+        -1.4650791883468628,
+        -0.2224999964237213,
+        -0.5833923816680908
       ],
       "max": [
         0.31505757570266724,
-        3.1752450466156006,
-        1.5446289777755737
+        3.154778480529785,
+        1.6604807376861572
       ]
     },
     "RT_Saucer_01": {

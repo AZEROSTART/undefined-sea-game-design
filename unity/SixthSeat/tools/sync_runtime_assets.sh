@@ -1,6 +1,6 @@
 #!/bin/sh
-# 把仓库内既有首关运行时资产同步到 Unity StreamingAssets，并校验 SHA-256。
-# 只复制既有文件，不生成或修改任何美术/模型内容。
+# 把仓库内暗黑未来版（nocturne）运行时资产同步到 Unity StreamingAssets，并校验 SHA-256。
+# 只复制既有文件，不生成或修改任何美术/模型内容；不改浏览器默认资源或冻结规则夹具。
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -22,9 +22,9 @@ check_and_copy() {
   echo "synced $(basename "$dst") sha256=$actual"
 }
 
-check_and_copy "$REPO_ROOT/art/first-level/runtime/sixth.glb" "$DEST/sixth.glb" \
-  01010c07a1bbc8200e985759011b78ecf5729b6c7c5d7f9f0042c1632cc693a8
-check_and_copy "$REPO_ROOT/art/first-level/runtime/nodes.json" "$DEST/nodes.json" \
-  93b4fb1a3a11927b75728036de3913586028b0b169e023cd140b09c81a76e26a
+check_and_copy "$REPO_ROOT/art/first-level/nocturne/runtime/sixth.glb" "$DEST/sixth.glb" \
+  2b1bc9b700e124c75a8c430515c67a4d9b098999e3f9dad9a2efdf8f8717857e
+check_and_copy "$REPO_ROOT/art/first-level/nocturne/runtime/nodes.json" "$DEST/nodes.json" \
+  a99e3f9fa9f201d4eaae8bd486e6892a2e344c3f78d506f00892447ce90db3af
 check_and_copy "$REPO_ROOT/rule-engine/test/fixtures/cross-engine/v1/replay-suite.json" "$DEST/replay-suite.json" \
   63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844

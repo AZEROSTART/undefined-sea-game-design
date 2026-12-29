@@ -59,11 +59,11 @@ namespace MixiangUnity
 
             // 0. URP 与加载结果
             report.Check("urp-pipeline-active", pipeline != null && pipeline.GetType().FullName.Contains("Universal"), pipeline == null ? "null" : pipeline.GetType().Name);
-            report.Check("assets-loaded-in-runtime", view.Loaded && view.Glb != null && view.Glb.MeshNodes.Count == 31 && view.Glb.Cameras.Count == 2 && view.Glb.Materials.Count == 18,
+            report.Check("assets-loaded-in-runtime", view.Loaded && view.Glb != null && view.Glb.MeshNodes.Count == 31 && view.Glb.Cameras.Count == 2 && view.Glb.Materials.Count == 42,
                 $"meshes={view.Glb?.MeshNodes.Count} cameras={view.Glb?.Cameras.Count} materials={view.Glb?.Materials.Count}");
             report.Check("two-cameras-hero-survey", view.Cameras.ContainsKey("Hero") && view.Cameras.ContainsKey("Survey") && view.ActiveCameraName == "Hero",
                 $"active={view.ActiveCameraName} heroFov={view.Cameras["Hero"].fieldOfView:F1} surveyFov={view.Cameras["Survey"].fieldOfView:F1}");
-            report.Check("glb-materials-use-urp-lit", view.Glb.UnityMaterials.Count == 18 && view.Glb.UnityMaterials.All(m => m != null && m.shader != null && m.shader.name.Contains("Universal Render Pipeline")),
+            report.Check("glb-materials-use-urp-lit", view.Glb.UnityMaterials.Count == 42 && view.Glb.UnityMaterials.All(m => m != null && m.shader != null && m.shader.name.Contains("Universal Render Pipeline")),
                 view.Glb.UnityMaterials[0]?.shader?.name ?? "null");
             var camInfo = view.ActiveCamera;
             var visibleRenderers = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude).Count(r => r.isVisible);

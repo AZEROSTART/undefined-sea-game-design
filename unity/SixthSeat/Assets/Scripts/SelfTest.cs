@@ -129,13 +129,16 @@ namespace MixiangUnity
                 var camNames = string.Join(",", glb.Cameras.Select(c => c.Name));
                 report.Check("glb-cameras-hero-survey", glb.Cameras.Count == 2 && glb.Cameras.Any(c => c.Name == "Hero") && glb.Cameras.Any(c => c.Name == "Survey"), camNames);
                 report.Check("glb-mesh-nodes-31", glb.MeshNodes.Count == 31, "meshNodes=" + glb.MeshNodes.Count);
-                report.Check("glb-materials-18", glb.Materials.Count == 18 && glb.UnityMaterials.All(m => m != null && m.shader != null), "materials=" + glb.Materials.Count);
-                report.Check("glb-triangles-133936", glb.TotalTriangles == 133936, "triangles=" + glb.TotalTriangles + " vertices=" + glb.TotalVertices);
+                report.Check("glb-materials-42", glb.Materials.Count == 42 && glb.UnityMaterials.All(m => m != null && m.shader != null), "materials=" + glb.Materials.Count);
+                report.Check("glb-triangles-284352", glb.TotalTriangles == 284352, "triangles=" + glb.TotalTriangles + " vertices=" + glb.TotalVertices);
                 var ids = new[] { "cup.01", "cup.02", "cup.03", "cup.04", "cup.05", "cup.06", "bell.01", "banquet.01", "seat.06", "badge.06" };
                 report.Check("glb-engine-ids", ids.All(glb.ObjectsByEngineId.ContainsKey), "mappedIds=" + glb.ObjectsByEngineId.Count);
                 var crystal = glb.UnityMaterials.FirstOrDefault(m => m.name == "Crystal");
                 report.Check("glb-crystal-transparent", crystal != null && crystal.GetFloat("_Surface") > 0.5f && crystal.GetFloat("_ZWrite") < 0.5f && Mathf.Abs(crystal.GetColor("_BaseColor").a - 0.38f) < 0.01f,
                     crystal == null ? "missing" : $"surface={crystal.GetFloat("_Surface")} alpha={crystal.GetColor("_BaseColor").a:F3}");
+                var smokedQuartz = glb.UnityMaterials.FirstOrDefault(m => m.name == "Smoked quartz");
+                report.Check("glb-smoked-quartz-transparent", smokedQuartz != null && smokedQuartz.GetFloat("_Surface") > 0.5f && smokedQuartz.GetFloat("_ZWrite") < 0.5f && Mathf.Abs(smokedQuartz.GetColor("_BaseColor").a - 0.53f) < 0.01f,
+                    smokedQuartz == null ? "missing" : $"surface={smokedQuartz.GetFloat("_Surface")} alpha={smokedQuartz.GetColor("_BaseColor").a:F3}");
                 report.Check("glb-shader-is-urp-lit", glb.UnityMaterials.All(m => m.shader.name.Contains("Universal Render Pipeline")), glb.UnityMaterials[0].shader.name);
                 var tableMesh = glb.MeshByNodeName["RT_Table"];
                 var spec = assets.Manifest.ByNodeName["RT_Table"];
