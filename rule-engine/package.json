@@ -6,6 +6,9 @@
   "description": "《谜向》第一关确定性规则引擎（纯逻辑、零运行时依赖）",
   "scripts": {
     "test": "node --test test/*.test.ts",
+    "replay:generate": "node replay/generate.ts --out test/fixtures/cross-engine/v1/replay-suite.json",
+    "replay:verify": "node replay/verify.ts --file test/fixtures/cross-engine/v1/replay-suite.json",
+    "replay:test": "node --test test/cross-engine-replay.test.ts",
     "demo": "node src/cli.ts demo",
     "editor": "node editor/server.ts",
     "start:editor": "node editor/server.ts"

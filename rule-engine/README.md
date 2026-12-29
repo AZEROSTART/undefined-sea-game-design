@@ -26,9 +26,19 @@ node editor/server.ts --port 4173
 # 或
 npm run editor
 # 浏览器打开入口：http://127.0.0.1:4173/ （默认进入“试玩引导”，右上可切“高级编辑器”）
+
+# 跨引擎可重放夹具：显式生成 + 独立只读重放校验（详见 replay/README.md）
+npm run replay:generate
+npm run replay:verify
 ```
 
-当前结果：**77 个测试全部通过**（64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 13 个第四阶段 3D 位姿/动画/多命中/玻璃钟点击门/连锁钟声/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`）。
+当前结果：**83 个测试全部通过**（原有 77 个测试：64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 13 个第四阶段 3D 位姿/动画/多命中/玻璃钟点击门/连锁钟声/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`；再新增 6 个跨引擎重放夹具/独立校验/重复生成一致/篡改定位/容差/只读版本测试 `test/cross-engine-replay.test.ts`）。
+
+## 跨引擎可重放测试夹具与 C# 移植规格
+
+- **命令**：`npm run replay:generate` 是唯一显式写入预期的命令（写 `test/fixtures/cross-engine/v1/replay-suite.json`）；`npm run replay:verify` 只读 JSON、从 `initialWorld` 与内嵌规则/操作从零重放并逐字段比对；正常 `npm test` 只读/临时目录比对，不会覆盖预期。
+- **覆盖与证据**：v1 夹具含完整 S0 初态 + 6 案例 / 27 操作（敲钟 5/6、组合 A 两响 6/6、组合 C 三响与三组静默对照、回溯恢复/证据保留/分支隔离、最终谎言危险 6/6 与安全结局 6/6），`npm run replay:verify` 字段级比对 24,633 项 0 差异；重复生成字节一致；篡改预期可定位具体 JSON 路径。
+- **C# 规格**：中文数据映射、确定性/规范化哈希、浮点容差（仅杯位姿分量 1e-6）与首个 Unity 验证步骤见 [`replay/README.md`](replay/README.md)，其中严格区分已测（Node/TS 真实引擎）与待测（C#/Unity 未编译未运行）。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -139,7 +149,17 @@ rule-engine/
     scenarios.ts    基线、A–D、7.6 最终谎言七轮规则与运行助手
     chapter.ts      第三阶段章节状态、分级提示文本、安全结局事实谓词与黑雾/云海/交叠相位派生
     cli.ts          demo
+  replay/
+    README.md       跨引擎夹具说明与 C# 移植规格（数据映射/确定性/容差/首个 Unity 步骤/已测待测）
+    schema.ts       夹具 v1 结构定义
+    cases.ts        6 案例操作序列（复用 scenarios.ts 规则构造器）
+    projection.ts   真实引擎状态只读投影
+    compare.ts      字段级比对器（JSON 路径 + 杯位姿容差）
+    generate.ts     显式生成命令（仅 --out 显式路径）
+    verify.ts       独立只读重放校验命令
   test/
+    cross-engine-replay.test.ts     跨引擎夹具/独立校验/重复生成/篡改/容差/只读测试
+    fixtures/cross-engine/v1/replay-suite.json  版本化可读夹具
     t01-t19-specs.test.ts           T01–T19 逐条映射
     combinations-final-lie.test.ts  A–D 与 7.6 逐步路径证据
     engine-limits.test.ts           32/128 硬上限、规则顺序、事件批排序、条件、静态 SCC 等

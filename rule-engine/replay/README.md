@@ -1,0 +1,124 @@
+# 跨引擎可重放测试夹具与 C# 移植规格（第一关《第六席》）
+
+本目录把真实 TypeScript 规则引擎的可重放测试固化成**版本化、可读、可字段级比对**的 JSON 夹具，供后续 Unity/C# 移植逐轮对齐。夹具只描述测试输入与真实引擎的逐轮投影，不新增玩法、不改美术，也不引入运行时依赖。
+
+## 1. 交付物与命令
+
+```sh
+cd /Users/xxxxzluo/games/projects/undefined-sea-game-design/rule-engine
+
+# 显式生成夹具（唯一会写预期文件的命令；可指定任意 --out 路径）
+npm run replay:generate
+# 等价于 node replay/generate.ts --out test/fixtures/cross-engine/v1/replay-suite.json
+
+# 独立重放校验（只读 JSON，从 initialWorld + 内嵌规则/操作从零重建引擎；不导入生成器/案例定义）
+npm run replay:verify
+# 等价于 node replay/verify.ts --file test/fixtures/cross-engine/v1/replay-suite.json
+
+# 只跑跨引擎相关测试
+npm run replay:test
+
+# 全量测试（正常测试只读预期，绝不自动覆盖夹具）
+npm test
+```
+
+| 文件 | 作用 |
+| --- | --- |
+| `replay/schema.ts` | 夹具 v1 数据形状与常量（`schema=mixiang.cross-engine.replay-suite`，`schemaVersion=1`） |
+| `replay/cases.ts` | 复用 `src/scenarios.ts` 的现有规则构造器，列出 6 个案例的操作序列与覆盖标签 |
+| `replay/projection.ts` | 只读观察器：把真实引擎快照/事件/章节/杯位姿投影成 `ExpectedState`，不含预期常量 |
+| `replay/generate.ts` | 显式生成器；无 `--out` 时拒绝执行；不写时间戳/本机路径 |
+| `replay/compare.ts` | 字段级深度比对器，输出 JSON 路径差异；仅杯位姿分量应用浮点容差 |
+| `replay/verify.ts` | 独立重放校验器/CLI；逐步从 JSON 操作重建并比对；差异时退出码 1 并打印路径、expected、actual |
+| `test/cross-engine-replay.test.ts` | 覆盖结构、重放、重复生成一致、篡改定位、容差、只读/版本拒绝的 6 项正常测试 |
+| `test/fixtures/cross-engine/v1/replay-suite.json` | 已提交夹具（可读缩进 JSON，当前 1,407,314 字节，`sha256=63ed9cebdba87c9ecff34b899aa8b845df5f733b276657c7bfcf9c72c6e03844`） |
+
+### 为什么正常测试不会覆盖预期
+
+- `generate.ts` 只在 `npm run replay:generate` 或显式 `--out <path>` 时执行；测试只在系统临时目录生成到 `a.json`/`b.json`，与已提交夹具做**字节比对**，从不指向已提交路径。
+- `verify.ts` 只调用 `readFileSync`，不写任何文件；测试在调用前后断言夹具 SHA-256 与 mtime 不变，并用 `chmod 444` 只读副本验证可跑通。
+- 篡改测试在内存/临时副本改坏 `goal.completion`、`cupPoses.cup.06.basePosition[1]`、`events.dispatched[0].type` 与删除 `ruleState.focusId`，校验器报出精确路径（如 `$.cases[0].steps[0].expect.cupPoses.cup.06.basePosition[1]`）且 CLI 退出码为 1；原夹具不变。
+
+## 2. 夹具结构与覆盖
+
+顶层字段：`schema`、`schemaVersion`、`title`、`generator`、`engineConfig`（version/seed/limits/灰规 G/L/N 完整 AST/词表/事件优先级）、`tolerances`、`poseConstants`、`initialWorld`（完整 S0 世界，可重建）、`initialState`（S0 字段级预期）、`cases`。
+
+每个案例 `cases[]` 含 `id/title/description/covers/steps[]`；每个操作 `steps[]` 显式带：
+
+- `operation`：`ring` / `silentOpen` 必带**满 4 槽的完整规则 JSON**（`null` 显式占位）、`activateGray`、`grantUnlocks`；也支持 `focus`、`manualLeave`、`retainEvidence`、`clearEvidence`、`backtrack`（按快照 ID）。回溯操作的目标快照 ID 固定可重放。
+- `expect`（字段级预期）：
+  - 身份与索引：`snapshotId/parentId/branchId/round/seed/version/resultHash`；
+  - 计分与席位：`goal`（completion、resolvedSeats、六席完整 `seatStatus` 的 resolved/via/reason/blockedBy/guestId/cupId）、`seats.seatedAt`、`seats.occupants`；
+  - 计数：`counts.popped`（按 trace 消费的事件数，含玩家输入钟响）、`counts.dispatched`（按 eventLog 派发的事件数）、`traceSteps`、`eventLogEntries`、`raiseRecords`、`legalLeaves`、`anomalies`、`conflicts`、钟 `roundRingCount/totalRingCount`；`worldStats` 另含完整 raiseRecords/legalLeaves/eventCounts/streaks/cumulative；
+  - 关系与身份：`relations`（belongs/seatedAt/follows/facing/observes/reflects/corresponds）、`identities`（所有非空身份对象）、`raised`（六杯）、`proof.tags/ledger`、`ruleState`（四槽规则 ID 含 null 占位、`activeGrayRules/triggerLocks/unlocks/focusId`）；
+  - 事件顺序：`events.dispatched` 为完整 `EventInstance`（serial/type/sourceRuleId/sourceKind/subjectId/targetId/guestId/seatId/cupId/legal/signerRuleId/members/sourceFireIds）按派发创建顺序；`events.popped` 为按消费顺序的 `{step,serial,type,sourceRuleId}`；`events.trace` 为每步事件、计分、fire 结果/被拒原因、miss 原因摘要；
+  - 异常与冲突：`anomalies`、`conflicts` 完整记录；
+  - 杯位姿：`cupPoses.cup.01–06` 每杯含 `raised/anomaly/hoverWeight/owner/seatId/occupant/phaseLabel/basePosition[3]/baseQuaternion[4]`；
+  - 章节与结局：`chapter`（stageId/stageIndex/steps/milestones/evidenceCupId/proofOwnerId/sandboxComplete/storyEnding/endingAchieved/dangerousCompletion/warnings/endingText/presentation）与 `evidence` 保留槽。
+
+覆盖矩阵（6 案例 / 27 操作 + 初态 1 项）：
+
+| 要求 | 夹具位置 | 关键预期 |
+| --- | --- | --- |
+| 初态 | `initialState` + `initialWorld` | `snap.0000`、0/6、round 0、`cup.06` 落碟 y=1.605 单位四元数、stage `prologue`、S0 ResultHash `c3477da0…` |
+| 敲钟 5/6 | `bell-5of6` 1 步 | 5/6、5 次 RaiseSucceeded + 1 次 AllSeatedRaised、1 次 BellRung（system.ringInput）、seat.06 `EmptySeatNoLegalLeave`、cup.06 无主悬空（基准位姿仍 1.605 + 单位四元数） |
+| 组合 A 两响 6/6 | `combo-a-6of6` 2 步 | 5/6 → 6/6、`seat.06` 自坐、`cup.06` 归 `seat.06`、第二响 cup.06 举起 y=1.99 且恢复模型倾斜四元数、保留 `cross.identity:seat.06:Guest` 与 `self.seat:seat.06` 非阻塞异常 |
+| 组合 C 三响 | `combo-c-three-rings` 1 步 | 消费 3 次 BellRung（1 输入 + R2 派发 2）、15 次举杯、3 次全员举杯、钟 `roundRingCount=3`、五宾客含 Autonomous、仍 5/6 |
+| C 静默对照 | `combo-c-silent-controls` 7 步 | 从同一 `snap.0001` 回溯三次静默开轮：全规则 20 举杯/3 消钟响/4 全员举杯 5/6；删 R2 5 举杯/0 响/1 全员举杯 5/6；删 R4 0 举杯/0 响/0 全员举杯 0/6；分支 `branch:snap.0003`/`branch:snap.0004` |
+| 回溯恢复 | `backtrack-recovery` 6 步 | A 首响 5/6 → 保留 cup.06 证据 → 再响 6/6（main）→ 回溯 snap.0001 恢复 5/6 且证据槽仍保留 → 再响生成 `branch:snap.0003` 6/6（同 ResultHash）→ 回溯旧分支 snap.0002 仍为 main 6/6 |
+| 危险与安全结局 | `danger-and-safe-ending` 10 步 | 最近并列异常（guest.01/guest.05）→ 席主 → 倒影 → 证明（杯归 operator.player、`proofLedger`、灰规 G 激活）→ 登记（操作者 Guest 未入席）→ 危险首响入席 5/6 → 危险再响 6/6（`dangerousCompletion=true`、`storyEnding=false`、cup.06 举 y=1.99）→ 裁定 6/6 安全结局（operator 身份 `Guest,Nonexistent,Operator`、未入席、`gray.L` 签发合法离席、灰规 G/L/N 激活、`endingAchieved=true`/`storyEnding=true`、raiseRecords=5） |
+
+## 3. C# 移植规格（中文简述）
+
+### 3.1 数据映射
+
+| 夹具/引擎概念 | 建议 C# 类型 | 注意点 |
+| --- | --- | --- |
+| `schema=...`/`schemaVersion` | `string` + `int` | 先校验 `schemaVersion == 1`，不兼容版本直接失败，不做静默字段迁移 |
+| `WorldState` | `sealed class WorldState { Dictionary<string, WorldObject> Objects; Relations Relations; RoundStats RoundStats; List<AnomalyRecord> Anomalies; List<ConflictRecord> Conflicts; Dictionary<string, ProofTags> ProofTags; List<string> ProofLedger; Dictionary<string,string?> FrozenSeatPositions; List<string> RingOrder; string? FocusId; }` | 字典统一 `StringComparer.Ordinal`；序列化后按 ordinal 排序键，不依赖 `Dictionary` 枚举顺序；数组顺序有语义（`ringOrder`、`identities`、`raiseRecords`、`corresponds` 值） |
+| `RuleDef` / `EntityExpr` / `Condition` / `ActionDef` | 判别联合（`kind` 字段）：`abstract class` + `[JsonDerivedType]`（System.Text.Json）或 Newtonsoft `TypeNameHandling` 之外的自定义 `JsonConverter` 按 `kind` 分发；`Condition.Value` 用 `object?`/自定义 `ConditionValue` 保留 string/number/bool/string[] 四态 | 夹具中 `rules` 是完整 AST（含 `null` 占位槽、`exception` 可空、`trigger` 可空）；`CompareOp`/`ActionKind`/`PropertyName`/`RelationshipKind`/`EventKind`/`IdentityToken`/`TextToken` 用 `enum` + 字符串枚举转换（含中文运算符 `≠ > ≥ < ≤ contains/notContains`，解析时按 UTF-8 原字符映射）；不要用 Unity `JsonUtility`（不支持字典、多态、null 槽与顶层数组） |
+| `Snapshot` / `InputRecord` / `EventInstance` / `StepTrace` | C# 对应 DTO；`EventInstance` 需保留全部可选字段（`serial/type/sourceRuleId/sourceKind/subjectId/targetId/guestId/seatId/cupId/legal/signerRuleId/members/sourceFireIds`） | 事件 `serial` 是跨步全局序号；`sourceKind` 区分 `input/rule/system`；`events.popped` 与 `events.dispatched` 分别对应消费顺序与创建/派发顺序 |
+| `SeatStatus` / `GoalState` | `SeatStatus { resolved, via ("Fulfillment"\|"LegalLeave"\|null), reason, blockedBy, guestId, cupId }`；`GoalState { completion, resolvedSeats, seatStatus }` | `via` 可为 `null`；`blockedBy` 有序字符串列表精确比对 |
+| `AnomalyRecord` / `ConflictRecord` | `record` 或类，`Details` 用 `Dictionary<string, JsonElement>`/`JObject` | 夹具按规范化键排序；`details.candidates` 等数组顺序有语义 |
+| 章节 `chapter` | `ChapterState` DTO（`stageId` 字符串枚举、`milestones` 18 个 bool、`presentation` 权重/相位/保留证据） | 剧情/提示中文长文本不进入夹具，只固化逻辑状态与展示相位；C# 侧 UI 文案可独立 |
+| 杯位姿 `cupPoses` | `CupPose { bool raised; bool anomaly; double hoverWeight; string? owner/seatId/occupant; string phaseLabel; double[3] basePosition; double[4] baseQuaternion; }` | 位姿基准来自 `editor/public/runtime/nodes.json` 的 `rest`（不是 `position`）；`cup.06` 未举起时四元数强制 `[0,0,0,1]`，举起 y+0.385；其他杯保持各自 `rotationXYZW` |
+| 夹具加载 | 外部测试用 `System.Text.Json`（`JsonSerializerOptions` 开启 `PropertyNameCaseInsensitive=false`、`ReadCommentHandling=Disallow`、数字按 `double`/`long` 精确读）；Unity 内可用 `TextAsset` + Newtonsoft.Json（如项目已有） | 夹具文件按字节作为只读测试资产；不要用编辑器脚本重新生成覆盖，生成只在 Node 侧显式执行 |
+
+### 3.2 确定性约束
+
+1. **规范化与结果哈希**：`ResultHash = SHA-256(UTF-8(stableStringify(payload)))`，`stableStringify` 递归按 key 字典序排序、数组保持原顺序、忽略 `undefined`；C# 需实现同样的规范 JSON（无空格、字符串转义、整数无小数点；当前哈希载荷只含整数/布尔/字符串，不依赖浮点格式），用 `SHA256.HashData(Encoding.UTF8.GetBytes(...))` 输出小写十六进制。排序用 `StringComparer.Ordinal`（JS `.sort()` 对 ASCII 对象 ID 与 ordinal 一致）。
+2. **规则槽顺序不影响哈希**：`activePlayerRules` 哈希前过滤 null 并按 `id` 排序；`activeGrayRules`、`triggerLocks`、`unlocks`、`proofLedger` 排序去重后参与哈希。`seed=20261229`、`version=1` 固定；`limits` 固定 `maxSteps=64 / maxBindingsPerRule=32 / maxQueue=128`。
+3. **队列与事件批**：同一批事件按优先级排序（`RoundStarted=0, ObserveStarted=0, BellRung=1, RaiseSucceeded=2, AllSeatedRaised=3, Leave=4`），同优先级保持创建顺序；事件 `serial` 单调递增；处理集合枚举前排序（对象 ID、席位环序、绑定集合）；规则按 `id` ordinal 排序后执行。
+4. **无隐式环境依赖**：禁止 `DateTime.Now`、随机数、区域性排序/格式化、`HashSet`/`Dictionary` 迭代顺序参与结果；字符串比较用 `Ordinal`；数值计数为非负 32 位整数，溢出触发 `CounterOverflow` 并回滚整个输入；模拟在单次输入内失败时不得提交部分状态（时间线/证据/当前快照不变）。
+5. **快照与回溯**：`snapshotSeq` 每次成功提交递增生成 `snap.0001…`；从已有子节点的快照继续提交生成 `branch:<新快照ID>`，否则继承父分支；回溯只改当前快照指针并恢复该快照世界/规则/锁定/当前轮统计；异常保留槽是引擎级跨回溯状态（`retainEvidence` 不产生快照，`evidence` 字段每步都比对）。
+6. **逐轮重放**：每个案例必须新建干净引擎，用夹具 `engineConfig` + `initialWorld` 重建 S0，按 `steps[].operation` 顺序调用提交/证据/回溯 API；不得用预计算结果或上一步缓存跳过模拟。
+
+### 3.3 浮点容差
+
+- 夹具声明的唯一容差在 `tolerances`：`cupPoses.*.basePosition[0..2]` 与 `baseQuaternion[0..3]` 分量使用**绝对容差 `1e-6`**（用于跨 C#/Unity 序列化与浮点运算的末位差异）。
+- 其余全部字段精确比对：字符串、布尔、null、事件顺序、数组长度/顺序、身份集合、席位、计数、`resultHash`、章节枚举与布尔、`anomaly/conflict` 字段均无容差；`basePosition` 之外的世界状态数字也不容差。
+- 四元数按夹具 X,Y,Z,W 分量直接比较，不在夹具比对中做符号翻转或归一化；`cup.06` 落碟基准明确为 `[0,0,0,1]`，举起时恢复 `nodes.json` 的 `rotationXYZW`。Unity `Quaternion` 若做坐标手性或符号规范化，应只发生在表现层，不得回写逻辑预期；如未来动画层比较 `q` 与 `-q`，需单独测试并在该层声明，不改变本夹具规则（`baseQuaternion` 分量容差）。
+- 当前夹具中浮点仅出现在杯位姿/位姿常量；生成器不做数值四舍五入，JSON 以 JS double 的最短往返十进制保存。
+
+### 3.4 首个 Unity 验证步骤（建议按最小闭环）
+
+1. **只读加载 + S0 对齐**：把 `replay-suite.json` 原样放入 Unity 测试资源（不要改写），在 EditMode 测试中反序列化为 C# DTO；校验 `schemaVersion == 1`、`initialWorld` 反序列化成功、`initialState` 字段级比对（尤其 `resultHash == c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1`、`goal.completion=0`、`cup.06` 基准位姿 `[0,1.605,2.0199…]` + `[0,0,0,1]`）。这一步先验证 JSON 解析器（字典/多态 `kind`/null 槽/中文 `≥`）和规范化哈希。
+2. **第一轮真实提交**：在干净 C# 引擎上按 `cases[id=bell-5of6].steps[0].operation` 提交基线敲钟；先比对 `goal.completion=5`、`seatStatus.seat.06.reason=EmptySeatNoLegalLeave`、`counts.popped/dispatched`、`events.dispatched` 顺序、`cupPoses.cup.06`（未举起/异常=true/落碟基准），再全字段比对；任何差异立即抛出带路径（如 `$.cases[0].steps[0].expect.events.dispatched[0].type`）的断言。
+3. **扩展为全套 6 案例/27 操作**：逐案例新建引擎重放，复用同一个字段级比较器与 `1e-6` 位姿容差；之后再把生成器输出作为 C# 测试资产校验（C# 不接受自动覆盖夹具）。这是第一个 Unity 验收门：**S0 + bell-5of6 + combo-a-6of6 逐步全字段通过**，再推进危险/安全结局与分支回溯。
+
+## 4. 已测与待测
+
+### 已测（本机 Node v26.13.0，真实 TypeScript 引擎）
+
+- `npm run replay:verify`：初态 1 项 + 6 案例 / 27 操作，字段级比对 **24,633 项、0 差异**；案例末快照分别为 `snap.0001 5/6`、`snap.0002 6/6`、`snap.0001 5/6`、`snap.0004 0/6`、`snap.0002 6/6`、`snap.0009 6/6`。
+- 重复执行 `npm run replay:generate` 到临时路径两次，输出字节完全一致，且与已提交夹具字节一致；夹具不含本机绝对路径/时间戳；公开 SHA-256 见上。
+- 篡改预期测试：修改 `goal.completion`、`cupPoses.cup.06.basePosition[1]`、`events.dispatched[0].type`、删除 `ruleState.focusId` 后，校验器/CLI 精确报告路径并退出 1；`5e-7` 位姿偏移通过、`2e-6` 失败、非位姿计数偏移失败；`schemaVersion=2` 被拒绝；只读文件可校验。
+- 正常测试与校验不写夹具：测试前后夹具 SHA-256 与 mtime 不变；`test/cross-engine-replay.test.ts` 6 项通过。
+- 全量回归 `npm test`：**83/83 通过**（原有 77 项 + 新增 6 项），未修改玩法/美术。
+
+### 待测（当前环境未安装且未安装相关软件）
+
+- 本机无 `dotnet` / `mono` / `csc` / `msbuild` / Unity，因此上方 C# DTO 映射、转换器、规范化哈希与 C# 重放引擎**尚未编译或运行**；本交付只提供规格与 TS 侧已验证夹具，不代表 C# 已通过。
+- 未在 Unity EditMode/PlayMode 中加载夹具，未验证 Unity 的 JSON 库（Newtonsoft/System.Text.Json）对多态 `kind`、`null` 规则槽、中文比较符与字典的解析差异。
+- 未做 C# 与 TS 的跨语言 ResultHash 实机对拍、未验证 Unity 坐标系/四元数转换、动画插值逐帧表现与性能；未测 Windows/Linux 或真机移动端。
+- 未验证编辑器中真实玩家操作生成的全部未来案例（本次覆盖任务指定六类路径 + 初态）；若后续扩展新规则/玩法，应同时升级夹具 `schemaVersion` 或新增版本目录，而不是改动旧预期。
