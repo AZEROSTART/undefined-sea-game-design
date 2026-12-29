@@ -50,6 +50,22 @@ export interface ReplayTransitionResult {
   abort?: SimulationAbort;
 }
 
+export type PreviewOutcome =
+  | {
+      ok: true;
+      baseSnapshot: Snapshot;
+      core: SimCore;
+      trace: StepTrace[];
+      evidenceAtInput: EvidenceSlot | null;
+      unchanged?: boolean;
+    }
+  | { ok: false; phase: 'validation'; errors: ValidationIssue[]; baseSnapshot: Snapshot }
+  | { ok: false; phase: 'simulation'; abort: SimulationAbort; trace: StepTrace[]; baseSnapshot: Snapshot };
+
+type PreparedCommand =
+  | { ok: true; base: Snapshot; inputRecord: InputRecord; unchanged?: boolean }
+  | { ok: false; phase: 'validation'; errors: ValidationIssue[]; baseSnapshot: Snapshot };
+
 export interface ReplayPathResult {
   ok: boolean;
   match: boolean;
@@ -203,7 +219,8 @@ export class RuleEngine {
 
   /* ------------------------------ 提交 ------------------------------ */
 
-  submit(command: RunCommand): RunOutcome {
+  /** 校验并把 RunCommand 规范化为引擎输入；submit 与无副作用 preview 共用，避免两套判定。 */
+  private prepareCommand(command: RunCommand): PreparedCommand {
     const base = this.getCurrent();
     const validationErrors: ValidationIssue[] = [];
     const activateGray = sortedUnique(command.activateGray ?? []);
@@ -242,13 +259,11 @@ export class RuleEngine {
       if (validationErrors.length > 0) {
         return { ok: false, phase: 'validation', errors: validationErrors, baseSnapshot: base };
       }
-      const inputRecord: InputRecord = {
-        command: command.kind,
-        rules,
-        activateGray,
-        grantUnlocks,
+      return {
+        ok: true,
+        base,
+        inputRecord: { command: command.kind, rules, activateGray, grantUnlocks },
       };
-      return this.executeAndCommit(base, inputRecord);
     }
 
     if (command.kind === 'focus') {
@@ -264,10 +279,9 @@ export class RuleEngine {
         return { ok: false, phase: 'validation', errors: validationErrors, baseSnapshot: base };
       }
       if (command.targetId === base.world.focusId) {
-        return { ok: true, snapshot: base, trace: [], steps: 0, unchanged: true };
+        return { ok: true, base, inputRecord: { command: 'focus', targetId: command.targetId! }, unchanged: true };
       }
-      const inputRecord: InputRecord = { command: 'focus', targetId: command.targetId! };
-      return this.executeAndCommit(base, inputRecord);
+      return { ok: true, base, inputRecord: { command: 'focus', targetId: command.targetId! } };
     }
 
     if (command.kind === 'manualLeave') {
@@ -282,16 +296,66 @@ export class RuleEngine {
       if (validationErrors.length > 0) {
         return { ok: false, phase: 'validation', errors: validationErrors, baseSnapshot: base };
       }
-      const inputRecord: InputRecord = {
-        command: 'manualLeave',
-        guestId: command.guestId,
-        seatId: command.seatId,
+      return {
+        ok: true,
+        base,
+        inputRecord: { command: 'manualLeave', guestId: command.guestId, seatId: command.seatId },
       };
-      return this.executeAndCommit(base, inputRecord);
     }
 
     validationErrors.push({ code: 'UNKNOWN_COMMAND', message: `未知输入类型：${String(command.kind)}` });
     return { ok: false, phase: 'validation', errors: validationErrors, baseSnapshot: base };
+  }
+
+  submit(command: RunCommand): RunOutcome {
+    const prepared = this.prepareCommand(command);
+    if (!prepared.ok) {
+      return { ok: false, phase: 'validation', errors: prepared.errors, baseSnapshot: prepared.baseSnapshot };
+    }
+    if (prepared.unchanged) {
+      return { ok: true, snapshot: prepared.base, trace: [], steps: 0, unchanged: true };
+    }
+    return this.executeAndCommit(prepared.base, prepared.inputRecord);
+  }
+
+  /**
+   * 无副作用预演：与 submit 共用校验、输入规范化与真实模拟器，但不写时间线、不移动当前快照、
+   * 不改异常槽或分支；返回的 core/trace 用于 UI 展示差异。
+   */
+  preview(command: RunCommand): PreviewOutcome {
+    const prepared = this.prepareCommand(command);
+    if (!prepared.ok) {
+      return { ok: false, phase: 'validation', errors: prepared.errors, baseSnapshot: prepared.baseSnapshot };
+    }
+    const base = prepared.base;
+    const evidenceAtInput = this.evidenceSlot ? cloneJson(this.evidenceSlot) : null;
+    if (prepared.unchanged) {
+      const core: SimCore = {
+        world: cloneJson(base.world),
+        round: base.round,
+        activePlayerRules: cloneJson(base.activePlayerRules) as (RuleDef | null)[],
+        activeGrayRules: [...base.activeGrayRules],
+        triggerLocks: [...base.triggerLocks],
+        unlocks: [...base.unlocks],
+        goal: cloneJson(base.goal),
+        resultHash: base.resultHash,
+        trace: [],
+        eventLog: [],
+      };
+      return { ok: true, baseSnapshot: base, core, trace: [], evidenceAtInput, unchanged: true };
+    }
+    const out = simulateRun(base, prepared.inputRecord, this.evidenceSlot, this.makeEnv());
+    if (!out.ok) {
+      return { ok: false, phase: 'simulation', abort: out.abort, trace: out.trace, baseSnapshot: base };
+    }
+    const core = cloneJson(out.core);
+    return {
+      ok: true,
+      baseSnapshot: base,
+      core,
+      trace: core.trace,
+      evidenceAtInput: evidenceAtInput ? cloneJson(evidenceAtInput) : null,
+    };
   }
 
   private executeAndCommit(base: Snapshot, inputRecord: InputRecord): RunOutcome {

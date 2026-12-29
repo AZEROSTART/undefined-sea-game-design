@@ -6,7 +6,9 @@
   "description": "《谜向》第一关确定性规则引擎（纯逻辑、零运行时依赖）",
   "scripts": {
     "test": "node --test test/*.test.ts",
-    "demo": "node src/cli.ts demo"
+    "demo": "node src/cli.ts demo",
+    "editor": "node editor/server.ts",
+    "start:editor": "node editor/server.ts"
   },
   "engines": {
     "node": ">=23.6"

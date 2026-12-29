@@ -43,6 +43,7 @@ import type {
   TextToken,
   TraceFire,
   TraceMiss,
+  ConditionCheck,
   WorldState,
   WorldObject,
   StepTrace,
@@ -120,6 +121,87 @@ function compareValues(actual: unknown, op: string, expected: string | number | 
     default:
       return false;
   }
+}
+
+const PROPERTY_LABELS: Record<string, string> = {
+  identity: '身份',
+  roundRingCount: '本轮钟响次数',
+  totalRingCount: '累计钟响次数',
+  raised: '已举杯',
+  exists: '存在',
+  retainedEvidenceType: '保留证据类型',
+  isRetainedCupOwner: '是保留杯主人',
+  ownerless: '无主',
+};
+
+const RELATION_LABELS: Record<string, string> = {
+  BelongsTo: '属于',
+  SeatedAt: '入席于',
+  CorrespondsTo: '对应',
+  NearestTo: '最近于',
+  Observes: '注视',
+  Reflects: '映照',
+};
+
+function exprLabel(expr: unknown): string {
+  if (!expr || typeof expr !== 'object') return String(expr);
+  const e = expr as Record<string, unknown>;
+  switch (e.kind) {
+    case 'self':
+      return '主体';
+    case 'binding':
+      return `变量:${String(e.name)}`;
+    case 'const':
+      return String(e.id);
+    case 'event':
+      return `事件.${String(e.field)}`;
+    case 'ofType':
+      return `任一${String(e.type)}`;
+    case 'corresponding':
+      return `${exprLabel(e.of)}的对应${String(e.targetType)}`;
+    case 'ownerOf':
+      return `${exprLabel(e.of)}的主人`;
+    case 'ownedBy':
+      return `${exprLabel(e.of)}拥有的对象`;
+    case 'seatOf':
+      return `${exprLabel(e.of)}的席位`;
+    case 'occupantOf':
+      return `${exprLabel(e.of)}的入席者`;
+    case 'followTarget':
+      return `${exprLabel(e.of)}的跟随目标`;
+    case 'reflectTarget':
+      return `${exprLabel(e.of)}的映照对象`;
+    case 'focusTarget':
+      return `${exprLabel(e.of)}的注视目标`;
+    case 'nearestGuests':
+      return `最近于${exprLabel(e.of)}的宾客`;
+    case 'token':
+      return `文字令牌(${String(e.value)})`;
+    default:
+      return String(e.kind ?? '?');
+  }
+}
+
+function conditionSummary(cond: Condition | null | undefined): string {
+  if (!cond) return '';
+  switch (cond.kind) {
+    case 'Existence':
+      return `存在(${exprLabel(cond.target)}) ${cond.exists ? '存在' : '不存在'}`;
+    case 'Property':
+      return `${exprLabel(cond.target)}.${PROPERTY_LABELS[cond.property] ?? cond.property} ${cond.op} ${String(cond.value)}`;
+    case 'Count':
+      return `数量(${exprLabel(cond.set)}) ${cond.op} ${cond.value}`;
+    case 'Relation':
+      return `${exprLabel(cond.left)} ${RELATION_LABELS[cond.relation] ?? cond.relation} ${exprLabel(cond.right)}`;
+    case 'Streak':
+      return `${cond.event} ${cond.mode === 'consecutive' ? '连续' : '累计'}次数 ${cond.op} ${cond.value}`;
+    default:
+      return String((cond as { kind?: string }).kind ?? '');
+  }
+}
+
+function fireIdsOf(sources: Source[]): string[] {
+  return sortedUnique(sources.map((s) => s.fireId).filter((id): id is string => !!id));
 }
 
 function containsNearest(expr: unknown): boolean {
@@ -612,6 +694,8 @@ interface Source {
   gray: boolean;
   /** 持久规则完整绑定的触发锁键；仅在提案被实际接受后消耗。 */
   lockKey?: string;
+  /** 本步触发实例 ID，用于显式关联后继事件。 */
+  fireId?: string;
 }
 
 type Proposal =
@@ -963,6 +1047,9 @@ interface ApplyResult {
   conflictsTouched: string[];
   events: EventInstance[];
   acceptedLockKeys: string[];
+  producedEventIdsByFire: Record<string, number[]>;
+  acceptedFireIds: string[];
+  rejectedFireIds: Record<string, string>;
 }
 
 function groupSources(sources: Source[]): { ids: string[]; gray: boolean } {
@@ -1001,6 +1088,8 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
   oldValue: T;
   onChange: (value: T, winnerSources: string[]) => void;
   onAccepted?: (sources: Source[]) => void;
+  onRejected?: (sources: Source[], reason: string) => void;
+  onLockOnly?: (sources: Source[]) => void;
   diff: string[];
   conflictsTouched: string[];
 }): void {
@@ -1031,8 +1120,11 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
       details: { property: propertyName, oldValue, winner: winner.value, winnerSources: winner.sources, rejectedSources: rejected },
     };
     if (addAnomaly(working, anomaly)) args.diff.push(`anomaly:${anomaly.key}`);
-    // 灰色优先是已裁决的结果：参与双方都视为本次触发已处理，避免下一步被拒方单独重试翻盘。
-    args.onAccepted?.(groups.flatMap((g) => g.rawSources));
+    const losingSources = groups.filter((g) => g !== winner).flatMap((g) => g.rawSources);
+    // 灰色优先是已裁决的结果：赢家提案被接受；输家触发记为被灰色覆盖（失败日志），但持久锁仍视为已处理，避免下一步翻盘。
+    args.onAccepted?.(winner.rawSources);
+    args.onRejected?.(losingSources, '灰色优先：被灰色规则覆盖');
+    args.onLockOnly?.(losingSources);
     args.onChange(winner.value, winner.sources);
     return;
   }
@@ -1058,6 +1150,7 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
     details: { property: propertyName, oldValue, values },
   };
   if (addAnomaly(working, anomaly)) args.diff.push(`anomaly:${anomaly.key}`);
+  args.onRejected?.(groups.flatMap((g) => g.rawSources), `同轮互斥：${propertyName} 保留旧值`);
 }
 
 function applyProposals(
@@ -1071,9 +1164,28 @@ function applyProposals(
   const conflictsTouched: string[] = [];
   const events: EventInstance[] = [];
   const acceptedLockKeys = new Set<string>();
-  const acceptSources = (sources: Source[]): void => {
+  const acceptedFireIds = new Set<string>();
+  const rejectedFireIds: Record<string, string> = {};
+  const producedEventIdsByFire: Record<string, number[]> = {};
+  const acceptLockOnly = (sources: Source[]): void => {
     for (const src of sources) {
       if (src.lockKey) acceptedLockKeys.add(src.lockKey);
+    }
+  };
+  const acceptSources = (sources: Source[]): void => {
+    acceptLockOnly(sources);
+    for (const fireId of fireIdsOf(sources)) acceptedFireIds.add(fireId);
+  };
+  const rejectSources = (sources: Source[], reason: string): void => {
+    for (const fireId of fireIdsOf(sources)) {
+      if (!acceptedFireIds.has(fireId) && !(fireId in rejectedFireIds)) rejectedFireIds[fireId] = reason;
+    }
+  };
+  const recordProduced = (sources: Source[], ev: EventInstance): void => {
+    for (const fireId of fireIdsOf(sources)) {
+      const list = producedEventIdsByFire[fireId] ?? [];
+      if (!list.includes(ev.serial)) list.push(ev.serial);
+      producedEventIdsByFire[fireId] = list;
     }
   };
 
@@ -1101,6 +1213,8 @@ function applyProposals(
       diff,
       conflictsTouched,
       onAccepted: acceptSources,
+      onRejected: rejectSources,
+      onLockOnly: acceptLockOnly,
       onChange: (value) => {
         const current = working.relations.belongs[objectId] ?? null;
         if (current === value) return;
@@ -1138,6 +1252,8 @@ function applyProposals(
       diff,
       conflictsTouched,
       onAccepted: acceptSources,
+      onRejected: rejectSources,
+      onLockOnly: acceptLockOnly,
       onChange: (value) => {
         const current = working.relations.follows[objectId] ?? null;
         if (current === value) return;
@@ -1164,6 +1280,8 @@ function applyProposals(
       diff,
       conflictsTouched,
       onAccepted: acceptSources,
+      onRejected: rejectSources,
+      onLockOnly: acceptLockOnly,
       onChange: (value) => {
         const current = working.relations.facing[objectId] ?? null;
         if (current === value) return;
@@ -1189,6 +1307,8 @@ function applyProposals(
       diff,
       conflictsTouched,
       onAccepted: acceptSources,
+      onRejected: rejectSources,
+      onLockOnly: acceptLockOnly,
       onChange: (value) => {
         const current = working.relations.reflects[objectId] ?? null;
         if (current === value || value === null) return;
@@ -1217,6 +1337,8 @@ function applyProposals(
       diff,
       conflictsTouched,
       onAccepted: acceptSources,
+      onRejected: rejectSources,
+      onLockOnly: acceptLockOnly,
       onChange: (value) => {
         const obj = working.objects[objectId];
         if (!obj || value === null || obj.name === value) return;
@@ -1281,8 +1403,12 @@ function applyProposals(
           details: { property: 'Identity', identity: entry.identity, oldValue, winner: winnerAdd ? 'add' : 'remove', winnerSources, rejectedSources: rejected },
         };
         if (addAnomaly(working, anomaly)) diff.push(`anomaly:${anomaly.key}`);
-        // 灰色优先为已裁决结果：双方锁均消耗，保持稳定
-        acceptSources([...entry.adds, ...entry.removes]);
+        // 灰色优先为已裁决结果：赢家提案被接受，输家记为被灰色覆盖；双方锁均消耗，保持稳定
+        const winnerRaw = winnerAdd ? entry.adds : entry.removes;
+        const loserRaw = winnerAdd ? entry.removes : entry.adds;
+        acceptSources(winnerRaw);
+        rejectSources(loserRaw, '灰色优先：被灰色规则覆盖');
+        acceptLockOnly(loserRaw);
         if (winnerAdd) applyAdd(winnerSources, true);
         else applyRemove();
         continue;
@@ -1311,6 +1437,7 @@ function applyProposals(
         details: { property: 'Identity', identity: entry.identity, oldValue, values },
       };
       if (addAnomaly(working, anomaly)) diff.push(`anomaly:${anomaly.key}`);
+      rejectSources([...entry.adds, ...entry.removes], `同轮互斥：身份 ${entry.identity} 保留旧锚点`);
       continue;
     }
     if (entry.adds.length > 0) {
@@ -1454,8 +1581,14 @@ function applyProposals(
   }
   for (const key of [...leaveGroups.keys()].sort()) {
     const g = leaveGroups.get(key)!;
-    if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) continue;
-    if (working.relations.seatedAt[g.guestId] !== g.seatId) continue;
+    if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) {
+      rejectSources(g.sources, '同轮互斥：席位冲突，离席提案未写入');
+      continue;
+    }
+    if (working.relations.seatedAt[g.guestId] !== g.seatId) {
+      rejectSources(g.sources, '离席前置条件已失效');
+      continue;
+    }
     delete working.relations.seatedAt[g.guestId];
     acceptSources(g.sources);
     diff.push(`leave:${g.guestId}@${g.seatId}`);
@@ -1470,30 +1603,32 @@ function applyProposals(
         working.roundStats.legalLeaves.push({ seatId: g.seatId, guestId: g.guestId, issuerRuleId: signer });
       }
       diff.push(`legalLeave:${g.seatId}:${signer}`);
-      events.push(
-        makeEvent('Leave', {
-          sourceRuleId: signer,
-          sourceKind: 'rule',
-          subjectId: g.guestId,
-          targetId: g.seatId,
-          guestId: g.guestId,
-          seatId: g.seatId,
-          legal: true,
-          signerRuleId: signer,
-        }),
-      );
+      const leaveEvent = makeEvent('Leave', {
+        sourceRuleId: signer,
+        sourceKind: 'rule',
+        subjectId: g.guestId,
+        targetId: g.seatId,
+        guestId: g.guestId,
+        seatId: g.seatId,
+        legal: true,
+        signerRuleId: signer,
+        sourceFireIds: fireIdsOf(g.sources),
+      });
+      events.push(leaveEvent);
+      recordProduced(g.sources, leaveEvent);
     } else {
-      events.push(
-        makeEvent('Leave', {
-          sourceRuleId: sourceIds[0],
-          sourceKind: 'rule',
-          subjectId: g.guestId,
-          targetId: g.seatId,
-          guestId: g.guestId,
-          seatId: g.seatId,
-          legal: false,
-        }),
-      );
+      const leaveEvent = makeEvent('Leave', {
+        sourceRuleId: sourceIds[0],
+        sourceKind: 'rule',
+        subjectId: g.guestId,
+        targetId: g.seatId,
+        guestId: g.guestId,
+        seatId: g.seatId,
+        legal: false,
+        sourceFireIds: fireIdsOf(g.sources),
+      });
+      events.push(leaveEvent);
+      recordProduced(g.sources, leaveEvent);
     }
   }
 
@@ -1507,15 +1642,24 @@ function applyProposals(
   }
   for (const key of [...enterGroups.keys()].sort()) {
     const g = enterGroups.get(key)!;
-    if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) continue;
+    if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) {
+      rejectSources(g.sources, '同轮互斥：席位冲突，入席提案未写入');
+      continue;
+    }
     const currentSeat = working.relations.seatedAt[g.guestId] ?? null;
     if (currentSeat === g.seatId) {
       // 同值重复写入直接收敛，但该提案已被接受（消费触发锁）
       acceptSources(g.sources);
       continue;
     }
-    if (currentSeat !== null) continue;
-    if (getOccupant(working, g.seatId) !== null) continue;
+    if (currentSeat !== null) {
+      rejectSources(g.sources, '目标主体已另有席位');
+      continue;
+    }
+    if (getOccupant(working, g.seatId) !== null) {
+      rejectSources(g.sources, '目标席位已被占用');
+      continue;
+    }
     working.relations.seatedAt[g.guestId] = g.seatId;
     acceptSources(g.sources);
     diff.push(`seat:${g.guestId}@${g.seatId}`);
@@ -1540,14 +1684,15 @@ function applyProposals(
   // 5) Ring：每个成功提案产生一次钟响事件（计数在消费事件时递增）
   for (const r of [...collector.rings].sort((a, b) => `${a.source.ruleId}|${a.bellId}`.localeCompare(`${b.source.ruleId}|${b.bellId}`))) {
     acceptSources([r.source]);
-    events.push(
-      makeEvent('BellRung', {
-        sourceRuleId: r.source.ruleId,
-        sourceKind: 'rule',
-        subjectId: r.bellId,
-        targetId: r.bellId,
-      }),
-    );
+    const bellEvent = makeEvent('BellRung', {
+      sourceRuleId: r.source.ruleId,
+      sourceKind: 'rule',
+      subjectId: r.bellId,
+      targetId: r.bellId,
+      sourceFireIds: fireIdsOf([r.source]),
+    });
+    events.push(bellEvent);
+    recordProduced([r.source], bellEvent);
   }
 
   // 6) Raise：同人同杯合并；成功者恰好覆盖步首全部有效入席宾客且非空时派发一次全员举杯
@@ -1571,17 +1716,18 @@ function applyProposals(
     }
     successfulRaisers.add(r.guestId);
     const sourceIds = sortedUnique(r.sources.map((s) => s.ruleId));
-    events.push(
-      makeEvent('RaiseSucceeded', {
-        sourceRuleId: sourceIds.join('+'),
-        sourceKind: 'rule',
-        subjectId: r.guestId,
-        targetId: r.cupId,
-        guestId: r.guestId,
-        seatId: r.seatId,
-        cupId: r.cupId,
-      }),
-    );
+    const raiseEvent = makeEvent('RaiseSucceeded', {
+      sourceRuleId: sourceIds.join('+'),
+      sourceKind: 'rule',
+      subjectId: r.guestId,
+      targetId: r.cupId,
+      guestId: r.guestId,
+      seatId: r.seatId,
+      cupId: r.cupId,
+      sourceFireIds: fireIdsOf(r.sources),
+    });
+    events.push(raiseEvent);
+    recordProduced(r.sources, raiseEvent);
     if (r.guestId === r.cupId) {
       const anomaly: AnomalyRecord = {
         key: `self.raise:${r.guestId}:${r.cupId}`,
@@ -1601,15 +1747,17 @@ function applyProposals(
       stepStartSeated.every((g) => successfulRaisers.has(g));
     if (same) {
       const members = [...stepStartSeated].sort();
-      events.push(
-        makeEvent('AllSeatedRaised', {
-          sourceRuleId: 'system.allSeatedRaised',
-          sourceKind: 'system',
-          subjectId: members.join(','),
-          targetId: members.join(','),
-          members,
-        }),
-      );
+      const allRaiseSources = raiseList.flatMap((r) => r.sources);
+      const allRaisedEvent = makeEvent('AllSeatedRaised', {
+        sourceRuleId: 'system.allSeatedRaised',
+        sourceKind: 'system',
+        subjectId: members.join(','),
+        targetId: members.join(','),
+        members,
+        sourceFireIds: fireIdsOf(allRaiseSources),
+      });
+      events.push(allRaisedEvent);
+      recordProduced(allRaiseSources, allRaisedEvent);
       diff.push(`allSeatedRaised:${members.join(',')}`);
     }
   }
@@ -1664,7 +1812,16 @@ function applyProposals(
     // evidence 在调用方通过 ctx 传入；这里由 simulateRun 在 apply 后补充 proofLedger
   }
 
-  return { diff, conflictsTouched, events, acceptedLockKeys: [...acceptedLockKeys].sort() };
+  for (const list of Object.values(producedEventIdsByFire)) list.sort((a, b) => a - b);
+  return {
+    diff,
+    conflictsTouched,
+    events,
+    acceptedLockKeys: [...acceptedLockKeys].sort(),
+    producedEventIdsByFire,
+    acceptedFireIds: [...acceptedFireIds].sort(),
+    rejectedFireIds,
+  };
 }
 
 /* ----------------------------- 主模拟入口 ----------------------------- */
@@ -1890,6 +2047,7 @@ export function simulateRun(
     seen.add(fingerprint);
 
     const beforeStep = stableStringify(normalizeWorld(working));
+    const goalBeforeFull = computeGoal(working, activeGrayRules);
     const priorNeedsReview = needsReview;
     const popped = queue.length > 0 ? queue.shift()! : null;
     const isReview = popped === null;
@@ -1898,8 +2056,10 @@ export function simulateRun(
       eventLog.push({
         step: steps,
         direction: 'popped',
+        eventId: popped.serial,
         type: popped.type,
         sourceRuleId: popped.sourceRuleId,
+        ...(popped.sourceFireIds ? { sourceFireIds: popped.sourceFireIds } : {}),
         ...(popped.subjectId ? { subjectId: popped.subjectId } : {}),
         ...(popped.targetId ? { targetId: popped.targetId } : {}),
         ...(popped.legal !== undefined ? { legal: popped.legal } : {}),
@@ -1911,6 +2071,7 @@ export function simulateRun(
     const conflictsTouched: string[] = [];
     const fires: TraceFire[] = [];
     const misses: TraceMiss[] = [];
+    const conditionChecks: ConditionCheck[] = [];
     const eventsDispatchedPreview: EventInstance[] = [];
 
     // 消费事件事实：钟响计数、事件统计/连续计数
@@ -1985,9 +2146,23 @@ export function simulateRun(
       const completeBindings: Array<Record<string, string>> = [];
       for (const subject of subjects) {
         let envs: Array<Record<string, string>> = [{ self: subject }];
-        for (const cond of rule.conditions) {
+        for (let condIndex = 0; condIndex < rule.conditions.length; condIndex += 1) {
+          const cond = rule.conditions[condIndex];
           const next: Array<Record<string, string>> = [];
-          for (const e of envs) next.push(...expandCondition(cond, e, ctx));
+          for (const e of envs) {
+            const expanded = expandCondition(cond, e, ctx);
+            conditionChecks.push({
+              eventId: popped?.serial ?? null,
+              ruleId: rule.id,
+              subjectId: subject,
+              binding: { ...e },
+              index: condIndex,
+              kind: cond.kind,
+              summary: conditionSummary(cond),
+              passed: expanded.length > 0,
+            });
+            next.push(...expanded);
+          }
           envs = next;
           if (envs.length === 0) break;
         }
@@ -2011,13 +2186,30 @@ export function simulateRun(
       }
 
       for (const env of completeBindings) {
-        if (rule.exception && evalConditionBoolean(rule.exception, env, ctx)) {
-          misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'Exception' });
-          continue;
+        if (rule.exception) {
+          const exceptionHit = evalConditionBoolean(rule.exception, env, ctx);
+          conditionChecks.push({
+            eventId: popped?.serial ?? null,
+            ruleId: rule.id,
+            subjectId: env.self,
+            binding: { ...env },
+            index: 'exception',
+            kind: 'Exception',
+            summary: `例外：${conditionSummary(rule.exception)}`,
+            passed: exceptionHit,
+          });
+          if (exceptionHit) {
+            misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'Exception' });
+            continue;
+          }
         }
         const plan = planAction(rule, env, ctx);
         if (plan.status === 'skipped') {
+          const fireId = `S${steps}.E${popped?.serial ?? 'R'}.${rule.id}.${fires.length}`;
           fires.push({
+            fireId,
+            eventId: popped?.serial ?? null,
+            producedEventIds: [],
             ruleId: rule.id,
             binding: env,
             action: rule.action.kind,
@@ -2028,6 +2220,8 @@ export function simulateRun(
           misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: plan.reason ?? 'Skipped' });
           continue;
         }
+        const fireId = `S${steps}.E${popped?.serial ?? 'R'}.${rule.id}.${fires.length}`;
+        if (plan.proposal) plan.proposal.source.fireId = fireId;
         if (isPersistent) {
           const key = `${rule.id}|${stableStringify(env)}|${plan.targetKey ?? ''}`;
           effectiveByRule.get(rule.id)!.add(key);
@@ -2044,6 +2238,9 @@ export function simulateRun(
           }
           collectPlan(collector, plan);
           fires.push({
+            fireId,
+            eventId: popped?.serial ?? null,
+            producedEventIds: [],
             ruleId: rule.id,
             binding: env,
             action: rule.action.kind,
@@ -2055,6 +2252,9 @@ export function simulateRun(
         } else {
           collectPlan(collector, plan);
           fires.push({
+            fireId,
+            eventId: popped?.serial ?? null,
+            producedEventIds: [],
             ruleId: rule.id,
             binding: env,
             action: rule.action.kind,
@@ -2083,6 +2283,24 @@ export function simulateRun(
     const applied = applyProposals(working, view, collector, round, makeEvent);
     diff.push(...applied.diff);
     conflictsTouched.push(...applied.conflictsTouched);
+    for (const fire of fires) {
+      if (fire.fireId) {
+        fire.producedEventIds = [...(applied.producedEventIdsByFire[fire.fireId] ?? [])];
+        if (fire.status === 'skipped') {
+          fire.outcome = 'skipped';
+        } else if (fire.status === 'ambiguous') {
+          fire.outcome = 'ambiguous';
+        } else if (applied.acceptedFireIds.includes(fire.fireId)) {
+          fire.outcome = fire.status === 'noop' ? 'noop' : 'accepted';
+        } else if (fire.fireId in applied.rejectedFireIds) {
+          fire.outcome = 'rejected';
+          fire.rejectionReason = applied.rejectedFireIds[fire.fireId];
+        } else {
+          fire.outcome = 'skipped';
+          fire.rejectionReason = fire.rejectionReason ?? '提案未写入';
+        }
+      }
+    }
     // 成功触发锁：立即锁 + 实际被接受提案所携带的锁键；被同级互斥拒绝的提案不消耗锁
     for (const key of [...immediateLocks, ...applied.acceptedLockKeys]) {
       if (!locks.has(key)) {
@@ -2119,8 +2337,10 @@ export function simulateRun(
       eventLog.push({
         step: steps,
         direction: 'dispatched',
+        eventId: ev.serial,
         type: ev.type,
         sourceRuleId: ev.sourceRuleId,
+        ...(ev.sourceFireIds ? { sourceFireIds: ev.sourceFireIds } : {}),
         ...(ev.subjectId ? { subjectId: ev.subjectId } : {}),
         ...(ev.targetId ? { targetId: ev.targetId } : {}),
         ...(ev.legal !== undefined ? { legal: ev.legal } : {}),
@@ -2141,11 +2361,17 @@ export function simulateRun(
       step: steps,
       kind: isReview ? 'review' : 'event',
       event: popped,
+      eventId: popped?.serial ?? null,
       fires,
       misses,
+      conditionChecks,
       conflictsTouched: sortedUnique(conflictsTouched),
       eventsDispatched: batch,
       diff,
+      goalBefore: {
+        completion: goalBeforeFull.completion,
+        resolvedSeats: [...goalBeforeFull.resolvedSeats],
+      },
       goal: { completion: goal.completion, resolvedSeats: [...goal.resolvedSeats] },
       triggerLocksAdded: locksAdded.sort(),
       triggerLocksRemoved: locksRemoved.sort(),

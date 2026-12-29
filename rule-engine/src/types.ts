@@ -329,9 +329,17 @@ export interface EventInstance {
   legal?: boolean;
   signerRuleId?: string;
   members?: string[];
+  /** 明确记录产生该事件的规则触发实例（fireId），不靠日志顺序猜。 */
+  sourceFireIds?: string[];
 }
 
 export interface TraceFire {
+  /** 本步内唯一的触发实例 ID，用于关联 producedEventIds。 */
+  fireId?: string;
+  /** 触发该规则绑定的事件 serial（复查步为 null）。 */
+  eventId?: number | null;
+  /** 该触发实例实际产生的后继事件 serial（去重、排序）。 */
+  producedEventIds?: number[];
   ruleId: string;
   binding: Record<string, string>;
   action: ActionKind;
@@ -339,6 +347,9 @@ export interface TraceFire {
   targetIds?: string[];
   target?: string;
   reason?: string;
+  /** 动作提案在原子提交阶段的最终结果（不是仅凭规则匹配推断）。 */
+  outcome?: 'accepted' | 'rejected' | 'noop' | 'ambiguous' | 'skipped';
+  rejectionReason?: string;
   events?: string[];
   graySource?: boolean;
 }
@@ -350,15 +361,30 @@ export interface TraceMiss {
   binding?: Record<string, string>;
 }
 
+/** 执行期条件真值明细：每条绑定每个条件是否通过（例外以 passed=是否命中记录）。 */
+export interface ConditionCheck {
+  eventId: number | null;
+  ruleId: string;
+  subjectId: string;
+  binding: Record<string, string>;
+  index: number | 'exception';
+  kind: string;
+  summary: string;
+  passed: boolean;
+}
+
 export interface StepTrace {
   step: number;
   kind: 'event' | 'review';
   event: EventInstance | null;
+  eventId: number | null;
   fires: TraceFire[];
   misses: TraceMiss[];
+  conditionChecks: ConditionCheck[];
   conflictsTouched: string[];
   eventsDispatched: EventInstance[];
   diff: string[];
+  goalBefore: { completion: number; resolvedSeats: string[] };
   goal: { completion: number; resolvedSeats: string[] };
   triggerLocksAdded: string[];
   triggerLocksRemoved: string[];
@@ -367,8 +393,10 @@ export interface StepTrace {
 export interface EventLogEntry {
   step: number;
   direction: 'popped' | 'dispatched';
+  eventId: number;
   type: EventKind;
   sourceRuleId: string;
+  sourceFireIds?: string[];
   subjectId?: string;
   targetId?: string;
   legal?: boolean;

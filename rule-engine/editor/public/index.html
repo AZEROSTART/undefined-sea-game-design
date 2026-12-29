@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>《谜向》规则沙盒 · 第一关《第六席》</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">◈</div>
+      <div>
+        <h1>《谜向》· 规则沙盒</h1>
+        <p>第一关《第六席》 · 中文词块规则编辑器与因果反馈 <span class="phase-tag">第二阶段原型</span></p>
+      </div>
+    </div>
+    <div class="header-status" aria-live="polite">
+      <span id="view-badge" class="badge badge-effective">当前生效</span>
+      <span id="round-info" class="meta-chip">第 0 轮</span>
+      <span id="branch-info" class="meta-chip">分支 main</span>
+      <span id="hash-info" class="meta-chip mono" title="ResultHash 前 12 位">hash —</span>
+    </div>
+  </header>
+
+  <section class="run-toolbar" aria-label="运行控制">
+    <div class="toolbar-group">
+      <button id="btn-ring" class="btn btn-primary" type="button" title="提交草稿并敲钟开轮（Ctrl/⌘+Enter）">敲钟运行</button>
+      <button id="btn-silent" class="btn btn-secondary" type="button" title="提交草稿并静默开轮，无玩家初始敲钟（Alt+Enter）">静默开轮</button>
+    </div>
+    <div class="toolbar-group toolbar-options">
+      <label class="check-chip" title="自由实验：允许玩家规则使用“不存在者”身份令牌">
+        <input type="checkbox" id="chk-unlock" />
+        <span>实验解锁：不存在者</span>
+      </label>
+      <label class="check-chip" title="裁定开放时灰规 L/N 以只读方式激活；激活后不可编辑">
+        <input type="checkbox" id="chk-ruling-gray" />
+        <span>裁定开放：灰规 L/N</span>
+      </label>
+    </div>
+    <div class="toolbar-group toolbar-right">
+      <span id="busy-indicator" class="busy" hidden>预演中…</span>
+      <button id="btn-reset" class="btn btn-ghost" type="button" title="丢弃当前会话，从 S0 重新开始">重置到 S0</button>
+    </div>
+  </section>
+
+  <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+  <main class="layout">
+    <section class="col-left">
+      <section class="panel" id="panel-slots">
+        <div class="panel-head">
+          <h2>四槽玩家规则 <span class="subtle">草稿编辑</span></h2>
+          <span id="draft-status" class="badge badge-clean">与生效快照一致</span>
+        </div>
+        <p class="panel-hint">编辑区只改草稿：改任意词块会立刻做无副作用预演；只有点“敲钟运行 / 静默开轮”才提交新规则与快照。每条规则最多 2 个“且”条件（事件触发占 1 个），最多 1 个例外。</p>
+        <div id="slots" class="slots"></div>
+      </section>
+
+      <section class="panel" id="panel-gray">
+        <div class="panel-head">
+          <h2>灰色规则 <span class="subtle">系统只读 · 不占玩家槽</span></h2>
+          <span class="badge badge-lock">🔒 只读</span>
+        </div>
+        <p class="panel-hint">灰色规则由章节/灰色书写者加入，不可删除、替换、复制、反转或添加例外；仍进入同一确定性推演与因果追踪。</p>
+        <div id="gray-rules" class="gray-list"></div>
+      </section>
+    </section>
+
+    <section class="col-right">
+      <section class="panel" id="panel-table">
+        <div class="panel-head">
+          <h2>六席状态与完成度</h2>
+          <span id="display-mode-note" class="subtle">点击席位或分数可追踪最近一次变化</span>
+        </div>
+        <div class="table-grid">
+          <div class="seat-ring-wrap">
+            <div id="seat-ring" class="seat-ring" aria-label="六席状态图"></div>
+          </div>
+          <div class="table-side">
+            <button id="score-card" class="score-card" type="button" title="点击跳到最近一次计分变化步骤">
+              <span class="score-label">完成度</span>
+              <span id="score-value" class="score-value">0/6</span>
+              <span id="score-note" class="score-note">尚未开宴</span>
+            </button>
+            <div id="seat-legend" class="seat-legend"></div>
+            <div class="mini-section">
+              <h3>注视（焦点输入）</h3>
+              <div class="inline-controls">
+                <select id="focus-target" aria-label="注视目标"></select>
+                <button id="btn-focus" class="btn btn-small" type="button">注视</button>
+                <button id="btn-focus-clear" class="btn btn-small btn-ghost" type="button" title="注视移开清关系，再聚焦才重发">移开视线</button>
+              </div>
+              <div id="focus-current" class="small-note">当前焦点：无</div>
+            </div>
+            <div class="mini-section">
+              <h3>异常保留槽 <span class="subtle">跨回溯保留</span></h3>
+              <div id="evidence-current" class="evidence-box">空</div>
+              <div class="inline-controls">
+                <select id="evidence-object" aria-label="要保留的对象"></select>
+                <button id="btn-evidence-retain" class="btn btn-small" type="button">保留异常</button>
+                <button id="btn-evidence-clear" class="btn btn-small btn-ghost" type="button">清空异常</button>
+              </div>
+              <label class="check-chip small" title="例外保留槽已有证据时，替换必须显式确认">
+                <input type="checkbox" id="chk-evidence-confirm" />
+                <span>确认替换已有证据</span>
+              </label>
+              <div id="evidence-note" class="small-note"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-preview">
+        <div class="panel-head">
+          <h2>预演差异与校验</h2>
+          <div class="inline-controls">
+            <label class="small-note" for="preview-kind">预演方式</label>
+            <select id="preview-kind" title="无副作用预演使用的输入方式，不影响真实提交按钮" aria-label="预演方式">
+              <option value="ring">敲钟运行</option>
+              <option value="silentOpen">静默开轮</option>
+            </select>
+            <span id="preview-badge" class="badge">尚未预演</span>
+          </div>
+        </div>
+        <div id="preview-summary" class="preview-summary">编辑草稿后将在此显示无副作用的预演结果。</div>
+        <div id="preview-issues" class="issue-list"></div>
+        <div id="preview-diff" class="diff-list"></div>
+      </section>
+
+      <section class="panel" id="panel-trace">
+        <div class="panel-head">
+          <h2>因果追踪 <span class="subtle">按真实事件 ID 与触发实例关联</span></h2>
+          <div class="trace-tabs" role="tablist">
+            <button id="trace-tab-effective" class="btn btn-tab" type="button">生效快照</button>
+            <button id="trace-tab-preview" class="btn btn-tab" type="button">预演（未提交）</button>
+          </div>
+        </div>
+        <div id="trace-meta" class="small-note"></div>
+        <div class="trace-layout">
+          <div id="trace-steps" class="trace-steps" aria-label="事件步骤"></div>
+          <div id="trace-detail" class="trace-detail">暂无事件记录。</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-timeline">
+        <div class="panel-head">
+          <h2>时间线与分支 <span class="subtle">回溯后可换规则分叉</span></h2>
+          <span id="timeline-count" class="subtle"></span>
+        </div>
+        <div id="timeline-list" class="timeline-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span>快捷键：Ctrl/⌘+Enter 敲钟运行 · Alt+Enter 静默开轮 · Tab/Shift+Tab 在词块控件间移动 · Enter/空格操作按钮</span>
+    <span id="footer-note">纯逻辑本地原型，不连接网络、不做正式美术或 3D。</span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
