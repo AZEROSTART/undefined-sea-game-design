@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>《谜向》· 第六席 · 可玩逻辑沙盒</title>
   <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
   <header class="app-header">
@@ -107,6 +114,40 @@
           <h2>六席状态与完成度</h2>
           <span id="display-mode-note" class="subtle">点击席位或分数可追踪最近一次变化</span>
         </div>
+        <div id="view3d-panel" class="view3d-panel" data-state="loading">
+          <div class="view3d-head">
+            <div class="view3d-title">
+              <strong>第六席 · 实时 3D</strong>
+              <span id="view3d-status" class="small-note" aria-live="polite">正在载入本地模型与清单…</span>
+            </div>
+            <div class="view3d-controls" role="group" aria-label="机位与视图切换">
+              <button id="view3d-cam-hero" class="btn btn-tiny active" type="button" title="Hero 机位：看向第六席的平视主视角" aria-pressed="true">Hero 机位</button>
+              <button id="view3d-cam-survey" class="btn btn-tiny" type="button" title="Survey 机位：俯视全桌，工牌近乎侧立" aria-pressed="false">Survey 俯视</button>
+              <button id="view3d-toggle2d" class="btn btn-tiny btn-ghost" type="button" title="隐藏 3D 画布，降级为原有二维六席图；规则与判定不变">二维降级</button>
+            </div>
+          </div>
+          <div class="view3d-stage-wrap">
+            <div id="view3d-stage" class="view3d-stage" tabindex="0" aria-label="第六席三维实时视图：点击杯子拾取选中，点击玻璃钟敲钟运行"></div>
+            <div id="view3d-selected" class="view3d-selected" aria-live="polite">点击杯子拾取选中，点击玻璃钟敲钟运行</div>
+            <div id="view3d-actions" class="view3d-actions" role="group" aria-label="三维选中对象操作">
+              <button id="view3d-focus" class="btn btn-tiny" type="button" disabled title="对当前选中的引擎对象提交原有“注视”输入">注视所选</button>
+              <button id="view3d-focus-clear" class="btn btn-tiny btn-ghost" type="button" title="提交原有“移开视线”输入（focus=null）">移开视线</button>
+              <button id="view3d-cycle" class="btn btn-tiny btn-ghost" type="button" hidden title="同一射线命中多个可交互对象时切换目标">切换命中目标</button>
+            </div>
+            <div id="view3d-hint" class="view3d-hint small-note">已生效快照驱动；无副作用预演不会改变 3D 动画。</div>
+            <div id="view3d-anomaly-tag" class="view3d-anomaly-tag" hidden>cup.06 · 无主悬空异常</div>
+            <div id="view3d-toast" class="view3d-toast" role="status" aria-live="polite" hidden></div>
+            <div id="view3d-fallback" class="view3d-fallback" hidden>
+              <strong>已降级为二维六席图</strong>
+              <p id="view3d-fallback-text">三维实时视图未启用；下方二维六席图、注视、异常保留与全部规则/判定仍可用。</p>
+              <button id="view3d-restore" class="btn btn-small" type="button">恢复三维视图</button>
+            </div>
+          </div>
+          <div class="view3d-foot">
+            <div id="view3d-cupstrip" class="view3d-cupstrip" role="group" aria-label="六只杯子拾取与命中切换"></div>
+            <div id="view3d-metrics" class="view3d-metrics small-note">3D 载入中…</div>
+          </div>
+        </div>
         <div class="table-grid">
           <div class="seat-ring-wrap">
             <div id="seat-ring" class="seat-ring" aria-label="六席状态图"></div>
@@ -196,7 +237,7 @@
 
   <footer class="app-footer">
     <span>快捷键：Ctrl/⌘+Enter 敲钟运行 · Alt+Enter 静默开轮 · Tab/Shift+Tab 在词块控件间移动 · Enter/空格操作按钮</span>
-    <span id="footer-note">纯逻辑本地原型，不连接网络、不做正式美术或 3D。</span>
+    <span id="footer-note">本地规则原型：实时 3D 与二维降级共用同一真实引擎，不连接网络；three.js 与模型资产本地化。</span>
   </footer>
 
   <script type="module" src="/app.js"></script>

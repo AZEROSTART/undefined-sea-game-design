@@ -1854,3 +1854,281 @@ body[data-phase="overlap"] {
     padding-right: 0;
   }
 }
+
+/* ----------------------------- 第四阶段：实时 3D 视图 ----------------------------- */
+
+.view3d-panel {
+  margin: 4px 0 12px;
+  border: 1px solid #2e4a6d;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #0a1320 0%, #0c1b2e 100%);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view3d-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.view3d-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.view3d-title strong {
+  font-size: 13.5px;
+  color: #dcecff;
+  letter-spacing: 0.02em;
+}
+
+.view3d-controls,
+.view3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.view3d-controls .btn.active,
+.view3d-actions .btn.active {
+  border-color: #63d7c4;
+  color: #eafffb;
+  background: linear-gradient(180deg, #2c4f72, #1e3a59);
+  box-shadow: 0 0 0 1px rgba(99, 215, 196, 0.25) inset;
+}
+
+.view3d-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.view3d-stage-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid #223c5c;
+  background: #06111f;
+}
+
+.view3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  min-height: 180px;
+  background: radial-gradient(circle at 50% 42%, #10253d 0%, #071323 58%, #040b15 100%);
+  outline: none;
+  cursor: crosshair;
+}
+
+.view3d-stage:focus-visible {
+  box-shadow: 0 0 0 2px rgba(99, 215, 196, 0.55) inset;
+}
+
+.view3d-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.view3d-selected {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(99, 215, 196, 0.28);
+  background: rgba(6, 16, 29, 0.82);
+  color: #d9f4ef;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+
+.view3d-selected strong {
+  color: #ffd98a;
+  font-weight: 650;
+}
+
+.view3d-actions {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(6, 16, 29, 0.78);
+  border: 1px solid rgba(56, 86, 122, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.view3d-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 9px;
+  max-width: 46%;
+  text-align: right;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(6, 16, 29, 0.68);
+  color: #9db5d2;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.view3d-anomaly-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 176, 96, 0.8);
+  background: rgba(64, 34, 14, 0.9);
+  color: #ffd9a8;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 14px rgba(255, 153, 74, 0.35);
+}
+
+.view3d-toast {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(99, 215, 196, 0.45);
+  background: rgba(8, 24, 38, 0.94);
+  color: #dff8f4;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.view3d-fallback {
+  min-height: 150px;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 30%, #13273f 0%, #081421 70%);
+  color: #c9dcef;
+}
+
+.view3d-fallback strong {
+  color: #ffd98a;
+  font-size: 14px;
+}
+
+.view3d-fallback p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 12.5px;
+  color: #a9c0da;
+}
+
+.view3d-panel[data-fallback="true"] .view3d-stage,
+.view3d-panel[data-fallback="true"] .view3d-selected,
+.view3d-panel[data-fallback="true"] .view3d-actions,
+.view3d-panel[data-fallback="true"] .view3d-hint,
+.view3d-panel[data-fallback="true"] .view3d-anomaly-tag,
+.view3d-panel[data-fallback="true"] .view3d-toast {
+  display: none !important;
+}
+
+.view3d-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.view3d-cupstrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.view3d-cupchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #2f4b6c;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: #0f2135;
+  color: #c7dbef;
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.view3d-cupchip:hover {
+  border-color: #6f96c2;
+  background: #16304b;
+}
+
+.view3d-cupchip.selected {
+  border-color: #ffd166;
+  color: #fff2cc;
+  background: #2f2a1d;
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.35) inset;
+}
+
+.view3d-cupchip .cup-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5c7594;
+  display: inline-block;
+}
+
+.view3d-cupchip.raised .cup-dot { background: #63d7c4; }
+.view3d-cupchip.anomaly .cup-dot { background: #ffb45e; box-shadow: 0 0 6px #ff9e3d; }
+.view3d-cupchip.anomaly { border-color: rgba(255, 168, 86, 0.65); }
+
+.view3d-metrics {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* 3D 激活时隐藏二维六席环图，仅保留右侧分数/焦点/异常槽；降级时恢复二维布局。 */
+#panel-table.view3d-active .seat-ring-wrap {
+  display: none;
+}
+
+#panel-table.view3d-active .table-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#panel-table.view3d-active .table-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .view3d-hint {
+    display: none;
+  }
+  .view3d-selected {
+    font-size: 11px;
+  }
+}

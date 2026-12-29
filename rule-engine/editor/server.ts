@@ -7,11 +7,12 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { RuleEngine, deriveChapterState, validateDraft } from '../src/index.ts';
 import type { EvidenceSlot, RunCommand, Snapshot, ValidationIssue } from '../src/index.ts';
+import { STATIC_SECURITY_HEADERS, resolveStaticRoute } from './static-routes.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(HERE, 'public');
@@ -74,6 +75,9 @@ function compactOutcome(outcome: ReturnType<RuleEngine['submit']>) {
       unchanged: !!outcome.unchanged,
       steps: outcome.steps,
       snapshotId: outcome.snapshot.snapshotId,
+      // 仅原样附带真实引擎产出的事件追踪，供 3D 表现层按真实提交事件驱动举杯/钟响；不参与判定。
+      trace: outcome.trace,
+      eventLog: outcome.snapshot.eventLog,
     };
   }
   if (outcome.phase === 'validation') {
@@ -85,6 +89,7 @@ function compactOutcome(outcome: ReturnType<RuleEngine['submit']>) {
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   res.writeHead(status, {
+    ...STATIC_SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(text),
@@ -240,49 +245,57 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, pathname: st
   }
 }
 
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-};
-
-async function handleStatic(res: ServerResponse, pathname: string): Promise<void> {
-  const rel = pathname === '/' ? '/index.html' : pathname;
-  const safe = normalize(rel).replace(/^([/\\]|\.\.)+/, '');
-  const filePath = join(PUBLIC_DIR, safe);
-  if (!filePath.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403);
+async function handleStatic(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<void> {
+  if (pathname === '/favicon.ico') {
+    res.writeHead(204, { ...STATIC_SECURITY_HEADERS, 'Cache-Control': 'public, max-age=3600' });
+    res.end();
+    return;
+  }
+  const route = resolveStaticRoute(pathname);
+  if (!route) {
+    res.writeHead(404, { ...STATIC_SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('未开放该资源');
+    return;
+  }
+  const filePath = resolve(PUBLIC_DIR, route.file);
+  if (!filePath.startsWith(`${PUBLIC_DIR}/`)) {
+    res.writeHead(403, { ...STATIC_SECURITY_HEADERS });
     res.end('Forbidden');
     return;
   }
   try {
     const data = await readFile(filePath);
     res.writeHead(200, {
-      'Content-Type': MIME[extname(filePath)] ?? 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      ...STATIC_SECURITY_HEADERS,
+      'Content-Type': route.contentType,
+      'Cache-Control': pathname.startsWith('/runtime/') || pathname.startsWith('/vendor/')
+        ? 'public, max-age=3600'
+        : 'no-store',
       'Content-Length': data.length,
     });
-    res.end(data);
+    res.end(req.method === 'HEAD' ? undefined : data);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(404, { ...STATIC_SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('未找到页面');
   }
 }
 
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORT}`);
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
   if (pathname.startsWith('/api/')) {
     void handleApi(req, res, pathname);
-  } else if (req.method === 'GET') {
-    void handleStatic(res, pathname);
+  } else if (req.method === 'GET' || req.method === 'HEAD') {
+    void handleStatic(req, res, pathname);
   } else {
-    res.writeHead(405);
+    res.writeHead(405, { ...STATIC_SECURITY_HEADERS });
     res.end('Method Not Allowed');
   }
 });

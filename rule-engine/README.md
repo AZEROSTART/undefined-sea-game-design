@@ -1,6 +1,6 @@
 # 《谜向》第一关 · 确定性规则引擎与本地浏览器沙盒（第一、二、三阶段）
 
-纯逻辑、零运行时依赖的规则核心 + 本地中文词块规则编辑器 + 第三阶段首关《第六席》可玩逻辑沙盒，对应 `04-rule-engine-and-combination-design.md` 的 §2–§8、§10.1（T01–T19）。不依赖 Unity、无构建步骤、无第三方依赖；不做正式美术或 3D。
+纯逻辑、零运行时依赖的规则核心 + 本地中文词块规则编辑器 + 第三阶段首关《第六席》可玩逻辑沙盒，对应 `04-rule-engine-and-combination-design.md` 的 §2–§8、§10.1（T01–T19）。规则核心不依赖 Unity、无构建步骤、无第三方依赖；第四阶段在浏览器试玩中接入本地化的 three.js 实时 3D 视图（保留二维降级与高级编辑器，全部判定仍由真实引擎完成）。
 
 ## 工具链与运行方式
 
@@ -28,7 +28,7 @@ npm run editor
 # 浏览器打开入口：http://127.0.0.1:4173/ （默认进入“试玩引导”，右上可切“高级编辑器”）
 ```
 
-当前结果：**64 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试）。
+当前结果：**73 个测试全部通过**（64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 9 个第四阶段 3D 位姿/动画/多命中/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`）。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -66,6 +66,26 @@ npm run editor
 - [`editor/screenshots/04-backtrack-branches.png`](editor/screenshots/04-backtrack-branches.png)：回溯到第 1 轮后分叉 `branch:snap.0003`，旧分支 `snap.0002 main` 仍保留。
 - [`editor/screenshots/05-loop-delete-R2-silent-preview.png`](editor/screenshots/05-loop-delete-R2-silent-preview.png)：C 首轮后删除 R2 的静默开轮无副作用预演：5 次举杯、无钟响、5/6，未写入时间线。
 - [`editor/screenshots/06-conflict-rejected.png`](editor/screenshots/06-conflict-rejected.png)：两条持久规则同轮互斥，因果面板显示真实被拒原因与旧值锚点。
+
+## 第四阶段：第六席实时 3D 接入（真实引擎 + 本地资产）
+
+- **启动**：`cd rule-engine && node editor/server.ts --port 4173`（或 `npm run editor`），打开 `http://127.0.0.1:4173/`。服务只监听 `127.0.0.1`；静态资源按 `editor/static-routes.ts` 的精确白名单开放（页面/脚本、`vendor/` 本地 three.js、`runtime/sixth.glb` 与 `runtime/nodes.json`），`/art/...`、目录列表与 `../` 穿越一律 404。`?view3d=0` 可直接以二维降级打开。
+- **本地依赖与运行资产**：three.js 0.187.0 的 `three.module.js`、`three.core.js`、`loaders/GLTFLoader.js`、`utils/BufferGeometryUtils.js`、`utils/SkeletonUtils.js`、`LICENSE-three.txt` 作为本地模块放在 `editor/public/vendor/`，不连 CDN/外网；`editor/public/runtime/sixth.glb`（2,074,920 字节）与 `nodes.json` 是 `art/first-level/runtime/` 原文件的字节拷贝（SHA-256 一致：`01010c07…c693a8` / `93b4fb1a…6e26a`），未修改模型或美术源文件。`index.html` 通过本地 import map 把 `three` 指向 `/vendor/three.module.js`。
+- **视图与视觉**：Hero/Survey 两台原有透视相机按名称选取，画布容器固定 5∶3（实测 868×521，aspect 1.666）；冷色半球光 + 左上主光 + 背光 + 暖色前补光，深蓝背景；透明 `Crystal` 钟罩 `depthWrite=false`。材质逐网格克隆以支持单对象高亮；选中对象显示金色环 + 自发光脉动 + 顶栏映射说明 + 杯列表选中态；注视目标显示青色旋转环。渲染循环在标签隐藏/阶段不可见时自动暂停，DPR 上限 2。
+- **拾取与操作**：点击杯体通过 `Raycaster` 命中材质子网格并上溯 `userData.engineId` 映射到 `cup.01`–`cup.06`，同步选中状态、原有“注视目标”下拉与 3D“注视所选/移开视线”按钮（走既有 `doFocus` → `/api/run focus`）；碟子不派发也不阻挡；桌面/人物/坐席/工牌按真实深度阻挡；透明钟罩后的杯子保留为多命中次候选，重复点击同一点或按“切换命中目标”可切换。点击玻璃钟走既有 `runRing('ring')`（提交草稿并敲钟开轮），不新增判定接口。下方六只杯子按钮同时作为键盘/遮挡/切换目标入口。
+- **真实事件驱动动画**：`/api/run` 成功响应原样附带真实 `trace` 与 `eventLog`（不改引擎）；`three3d-core.js` 从真实 `RaiseSucceeded` 顺序安排举杯（错峰 0.09 s、单杯 0.62 s），从 `BellRung` 安排钟响脉冲，依据前后快照派生落杯/停顿。杯位姿严格按 `art/first-level/runtime/README.md`：`rest` + `rotationXYZW`，举起 `y+0.385`；S0 与任何未举起快照中 `cup.06` 均落碟（`rest` 1.605）并清除倾斜（单位四元数），不沿用模型 1.99 悬空姿势；开轮后 `cup.06` 无主且未举起时在落碟基准上叠加 0.34 悬浮 + 0.05 呼吸 + 轻摆，并显示“cup.06 · 无主悬空异常”标签与橙色环/光柱；有主即落碟，再举杯按原始倾斜抬起。动画器仅接收真实提交成功的 `prevSnapshot/nextSnapshot/trace`。
+- **预演/撤销/跳转/重开/连续操作**：`/api/preview` 永不调用 3D 同步，预演只更新原二维/面板显示；撤销、时间线回溯、重新开始、连续操作及校验/中止回滚都调用 `resetFromWorld()`：`generation++`、清空所有动画与钟响队列、直接按目标快照复位全部杯位姿/异常权重（旧动画不可能在之后回写）。
+- **二维降级与高级编辑器**：3D 激活时隐藏原二维六席环图（保留右侧分数/图例/注视/异常槽）；点“二维降级”、URL `?view3d=0` 或 WebGL/资源异常时自动恢复原二维六席图与全部操作，状态栏说明原因；高级编辑器模式照常可用，3D 面板随 `#panel-table` 迁移并自适应尺寸。
+- **同步测试（9 个）**：`test/view3d-sync.test.ts` 覆盖：位姿规范、S0 落碟与基线真实 trace 举 5 杯 + 第六杯悬空、撤销/跳转/连续提交取消过期动画并从快照复位、组合 A 首响落碟与再响 6/6 由真实 `RaiseSucceeded` 抬起 cup.06、落杯动画、`engine.preview` 不污染、碟子忽略/人物桌面遮挡/钟罩多命中切换、静态资源白名单、真实 HTTP 服务 `/api/preview` 不污染与 `/api/run` 返回真实 trace。
+- **浏览器实测（Orca 内置浏览器，1440×1000，最终代码）**：
+  - Hero 与 Survey 两个机位对六只杯子共 12 次真实坐标点击，全部命中对应 `cup.01`–`cup.06` 且“注视目标”下拉同步；点击杯体后“注视所选/移开视线”使快照 `world.focusId` 在 `cup.03` 与 `null` 间真实变化。
+  - 点击玻璃钟（Hero 坐标 867,386）→ 新快照 5/6：真实 `RaiseSucceeded` 驱动杯 1–5 从 1.605 升至 1.99，cup.06 落碟基准 1.605 + 悬空（实测 y≈1.937–1.995 摆动、四元数非单位）、标签可见；Undo 后 snap.0000：generation 增加、活动动画 0、全部杯 y=1.605、cup.06 四元数 `[0,0,0,1]`、异常标签隐藏。连续操作：举杯动画进行中（gen 8、6 个活动动画、cup.01 y=1.95）立即撤销 → gen 9、活动动画 0、全部 1.605，1.5 s 后仍保持复位。
+  - 预演不污染：S0 下自动预演显示“当前 0/6 → 预演 5/6”，`/api/state` 仍 `snap.0000`、时间线 1、3D generation 保持 3、cup.06 保持 `[0,1.605,2.02]` 单位四元数。
+  - 重新配置组合 A 四条规则后点击玻璃钟：首响 `snap.0001` 5/6，cup.06 有主（seat.06）落碟 y=1.605 单位四元数、无悬空标签；再点玻璃钟 `snap.0002` 6/6，cup.06 由真实 `RaiseSucceeded` 抬起 y=1.99、四元数恢复模型倾斜 `[0.083,0.016,0.193,0.978]`，六杯标签均 raised。时间线跳转 `snap.0001`：六席前五仍举、cup.06 立即回到 1.605 落碟；重新开始回 `snap.0000` 时间线 1、全杯复位。
+  - 二维降级：手动切换后 `data-fallback=true`、3D 画布隐藏、原二维六席图显示（6 个席位节点），在降级视图点“敲钟运行”得 5/6 且二维 5 个已履约；再点“恢复三维”成功恢复画布（868×521）、状态栏回到已载入说明、cup.06 悬空标签恢复。`?view3d=0` 新标签页初始即二维降级，点击“恢复三维”同样成功（loadMs 24）。高级编辑器切换后 `#panel-table` 位于 `studio-table-mount`，画布 581×348 正常渲染。
+  - 控制台：最终全流程结束时 `No console entries`；网络记录只包含 `127.0.0.1:4173` 的 `/api/*`、`/vendor/*`、`/runtime/*` 与前端脚本，无外部请求。性能（活动标签实测）：120 fps，平均渲染 1.5 ms/帧，draw calls 119，三角面 140,056，DPR 1，模型+清单载入 17 ms；后台标签 rAF 被浏览器节流为 1 fps 时界面如实显示“渲染 x ms/帧（rAF 后台节流 1 fps）”。
+- **新截图（绝对路径见交付报告）**：`editor/screenshots/10-three3d-hero-bell-5of6-anomaly.png`、`11-three3d-undo-landing.png`、`12-three3d-retry-6of6.png`、`13-two-d-fallback-5of6.png`、`14-three3d-survey-5of6.png`。
+- **未测项**：未在真机移动端触屏/低端 GPU 上实测性能；未逐一验证 WebGL 上下文创建失败（如禁用 GPU）时的自动降级分支（已实现 try/catch 与 `?view3d=0`/手动降级验证）；未做抗锯齿以外的阴影/后处理精调与模型参考图逐像素比对；钟响/举杯动画中途的逐帧截图未单独归档（已记录 JS 采样数值）；透明钟罩恰好遮住杯子的自然重叠点未在浏览器中刻意构造，多命中切换由同步测试覆盖解析与切换逻辑；未测试多个浏览器标签同时操作同一服务会话。
 
 ## 裁定 d 与文档修订
 
@@ -111,9 +131,15 @@ rule-engine/
     preview-trace.test.ts           无副作用预览、事件 ID/fire/条件真值/被拒原因回归
     f1-f2-regressions.test.ts       d865e49 复审 F1 身份集合语义 / F2 绑定条件真值隔离回归
     chapter.test.ts                 第三阶段章节阶段/安全结局/沙盒区分/预演不推进/回溯重开隔离
+    view3d-sync.test.ts             第四阶段 3D 位姿/真实事件动画/原位复位/多命中/白名单/HTTP 集成
   editor/
     server.ts                       本地 HTTP 服务（127.0.0.1），直接复用 src 真实引擎
-    public/index.html, styles.css, app.js   中文词块编辑器前端（无构建、无依赖）
+    static-routes.ts                静态资源精确白名单（页面/本地 three/GLB/清单）
+    public/index.html, styles.css, app.js   中文词块编辑器前端（无构建）
+    public/three3d.js               three.js 场景、灯光、两机位、拾取、高亮、渲染循环
+    public/three3d-core.js          纯逻辑核心（位姿、动画状态机、多命中解析；Node 测试共用）
+    public/vendor/                  本地 three.js 0.187.0 及 GLTFLoader/依赖/许可证
+    public/runtime/                 sixth.glb 与 nodes.json（art/first-level/runtime 原样拷贝）
     screenshots/                    浏览器冒烟截图（见上）
 ```
 

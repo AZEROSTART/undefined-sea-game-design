@@ -489,6 +489,10 @@ let lastNotice = null; // { type, text }
 let evidenceNote = null; // { type, text }
 let lastEvidenceActionAt = 0;
 
+/* ----------------------------- 第四阶段：实时 3D 控制器 ----------------------------- */
+let threeD = null;
+let threeDInitPromise = null;
+
 const MAX_CONDITIONS = 2;
 
 /* ----------------------------- 表达式/条件渲染 ----------------------------- */
@@ -1898,7 +1902,16 @@ async function refreshStateOnly() {
   if (resp.ok) state = resp.state;
 }
 
-async function handleRunResponse(resp, kind, label) {
+function syncThreeD(snapshot, opts = {}) {
+  if (!threeD || !snapshot) return;
+  threeD.syncSnapshot(snapshot, opts);
+}
+
+function resetThreeDFromSnapshot() {
+  if (state?.current) syncThreeD(state.current, { reset: true });
+}
+
+async function handleRunResponse(resp, kind, label, runCtx = {}) {
   if (resp.state) state = resp.state;
   previewSeq += 1; // 丢弃旧预演响应
   if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
@@ -1919,6 +1932,12 @@ async function handleRunResponse(resp, kind, label) {
     selectedStep = null;
     preview = null;
     renderAll();
+    // 真实提交成功且带真实 trace：按事件驱动 3D 举杯/钟响；其他真实输入（注视/离席/未变化）直接按快照复位并取消旧动画。
+    if (!resp.unchanged && (kind === 'ring' || kind === 'silentOpen') && runCtx.prevSnapshot && Array.isArray(resp.trace)) {
+      syncThreeD(state.current, { animate: true, prevSnapshot: runCtx.prevSnapshot, trace: resp.trace });
+    } else {
+      resetThreeDFromSnapshot();
+    }
     schedulePreview();
     return;
   }
@@ -1928,6 +1947,7 @@ async function handleRunResponse(resp, kind, label) {
     setNotice('error', `${label} 未提交：校验未通过（规则不进入槽位，不触发世界变化）。\n` + (resp.errors || []).map((e) => `${e.code}：${e.message}`).join('\n'));
     viewMode = 'effective';
     renderAll();
+    resetThreeDFromSnapshot(); // 连续操作：取消过期动画，从当前生效快照复位
     return;
   }
 
@@ -1937,6 +1957,7 @@ async function handleRunResponse(resp, kind, label) {
   viewMode = 'effective';
   selectedStep = null;
   renderAll();
+  resetThreeDFromSnapshot(); // 中止/回滚：取消过期动画，从当前生效快照复位
 }
 
 async function runRing(kind) {
@@ -1952,11 +1973,13 @@ async function runRing(kind) {
   }
   $('btn-ring').disabled = true;
   $('btn-silent').disabled = true;
+  const prevSnapshot = state.current;
   try {
     const resp = await api('/api/run', buildCommand(kind));
-    await handleRunResponse(resp, kind, label);
+    await handleRunResponse(resp, kind, label, { prevSnapshot });
   } catch (err) {
     setNotice('error', `${label} 请求失败：${err.message || err}`);
+    resetThreeDFromSnapshot();
   } finally {
     $('btn-ring').disabled = false;
     $('btn-silent').disabled = false;
@@ -1970,6 +1993,7 @@ async function doFocus(targetId) {
     await handleRunResponse(resp, 'focus', targetId === null ? '移开注视' : `注视 ${targetId}`);
   } catch (err) {
     setNotice('error', `注视请求失败：${err.message || err}`);
+    resetThreeDFromSnapshot();
   }
 }
 
@@ -1980,6 +2004,7 @@ async function manualLeave(guestId, seatId) {
     await handleRunResponse(resp, 'manualLeave', `手动离席 ${guestId}@${seatId}`);
   } catch (err) {
     setNotice('error', `手动离席请求失败：${err.message || err}`);
+    resetThreeDFromSnapshot();
   }
 }
 
@@ -2057,6 +2082,7 @@ async function backtrackTo(snapshotId) {
     evidenceNote = { type: '', text: `已回溯到 ${snapshotId}；草稿已载入该快照的生效规则；异常保留槽仍为当前槽（不随回溯清除）。` };
     setNotice('ok', `已回溯到 ${snapshotId}（第 ${state.current.round} 轮，${state.current.goal.completion}/6，分支 ${state.current.branchId}）。之后运行会从有子节点的快照创建新分支。`);
     renderAll();
+    resetThreeDFromSnapshot(); // 回溯/跳转：取消过期动画，直接按目标快照复位（如杯落碟）
     schedulePreview();
   } catch (err) {
     setNotice('error', `回溯请求失败：${err.message || err}`);
@@ -2076,6 +2102,7 @@ async function resetSession() {
       playContinued = false; playHintLevel = 1; lastPlayStageId = null;
       setNotice('ok', '已重置到 S0 初态（第 0 轮，0/6）；时间线、证据槽、灰规与解锁均已重置。');
       renderAll();
+      resetThreeDFromSnapshot(); // 重开：取消过期动画，从 S0 快照复位
       schedulePreview();
     }
   } catch (err) {
@@ -2084,6 +2111,54 @@ async function resetSession() {
 }
 
 /* ----------------------------- 初始化与事件绑定 ----------------------------- */
+
+function markThreeDFallback(reason) {
+  const panel = $('view3d-panel');
+  const status = $('view3d-status');
+  const fallback = $('view3d-fallback');
+  const text = $('view3d-fallback-text');
+  const toggle = $('view3d-toggle2d');
+  if (panel) panel.dataset.fallback = 'true';
+  if (status) status.textContent = '二维降级中：3D 模块未启用，二维六席图与规则/判定仍可用';
+  if (fallback) fallback.hidden = false;
+  if (text) text.textContent = `实时 3D 不可用，已自动降级为二维六席图：${reason}`;
+  if (toggle) toggle.disabled = true;
+  const table = $('panel-table');
+  if (table) table.classList.remove('view3d-active');
+  window.__mystic3d = {
+    ready: Promise.resolve({ ready: false, fallback: true, fallbackReason: reason }),
+    getDebugState: () => ({ ready: false, fallback: true, fallbackReason: reason, loaded: false }),
+    getMetrics: () => ({ fps: 0 }),
+    syncSnapshot: () => {},
+  };
+}
+
+function initThreeDView() {
+  if (threeD || threeDInitPromise) return threeDInitPromise;
+  threeDInitPromise = (async () => {
+    try {
+      const mod = await import('./three3d.js');
+      const ctrl = mod.initThreeD({
+        getSnapshot: () => state?.current || null,
+        onRing: () => { void runRing('ring'); },
+        onFocus: (targetId) => { void doFocus(targetId); },
+        onSelect: (id) => {
+          const sel = $('focus-target');
+          if (sel && id && [...sel.options].some((o) => o.value === id)) sel.value = id;
+        },
+      });
+      threeD = ctrl;
+      await ctrl.ready;
+      if (state?.current && ctrl.loaded) ctrl.syncSnapshot(state.current, { reset: true });
+      return ctrl;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      markThreeDFallback(msg);
+      return null;
+    }
+  })();
+  return threeDInitPromise;
+}
 
 async function init() {
   applyModeMounts();
@@ -2094,6 +2169,7 @@ async function init() {
     applyModeMounts();
     renderAll();
     schedulePreview();
+    void initThreeDView();
   } catch (err) {
     setNotice('error', `无法读取引擎状态：${err.message || err}`);
     renderBanner();
