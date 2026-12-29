@@ -22,7 +22,7 @@ node src/cli.ts demo
 npm run demo
 ```
 
-当前结果：**44 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个独立审核回归测试）。
+当前结果：**51 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归）。
 
 ## 裁定 d 与文档修订
 
@@ -63,6 +63,7 @@ rule-engine/
     combinations-final-lie.test.ts  A–D 与 7.6 逐步路径证据
     engine-limits.test.ts           32/128 硬上限、规则顺序、事件批排序、条件、静态 SCC 等
     audit-regressions.test.ts       独立审核 befc765 的 B1/B2/B3 与回溯证据回归
+    m1-regressions.test.ts          fef05a9 复审 M1：type=Guest 三动作校验/执行/动态身份/负例
 ```
 
 ## 独立审核 `befc765` 的回归修复
@@ -77,6 +78,15 @@ rule-engine/
 - **B3.4 Display**：仅执行两种已定义语义——倒影显示对象（写 `Reflects`）、工牌显示受控名字令牌（写 `Badge.name`）；席位显示（对象或令牌）因首关没有已定义的可写公开标记，校验明确返回 `INVALID_ACTION_SUBJECT_TYPE`，运行时也不会再把令牌写入非工牌对象。
 - **B3.5 API/诊断**：`submit({rules:null})` 或非数组草稿返回 `phase:'validation'`（`INVALID_RULE`）而非 TypeError；`SLOT_LIMIT` 与目标 `TARGET_PROTECTED` 重叠推送去重；barrel `index.ts` 显式导出，`nearestGuests` 保留为 world 查询、表达式构造器导出为 `nearestGuestsExpr`（`rules.ts` 直接导入的原名 `nearestGuests` 仍保留兼容）。
 - **回溯证据**：补充回归测试确认分叉使用当前证据槽、历史 `replayTo` 使用各自快照的 `EvidenceAtInput`；换来源证据的分支哈希不同且互不串线；版本不兼容或来源快照缺失在读取时判假，不触发证明/G。
+
+## `fef05a9` 复审 M1 修复
+
+复审报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-fef05a9.md`。对应回归测试 `test/m1-regressions.test.ts`，修复前 7 项中 6 项失败，修复后全绿。
+
+- **类型归一化与运行时匹配**：`selectorGuaranteesIdentity` 把 `subject={kind:'type', type:'Guest'}` 视为宾客筛选（`MISSING_GUEST_CAPABILITY` 不再误报），`Face` 的 `faceGuestOk` 复用同一判断（`INVALID_ACTION_SUBJECT_TYPE` 不再误报）；若显式 `excludeIdentity:'Guest'` 则明确不具宾客能力。运行时 `Raise` 继续走 `isEligibleGuest`、`SeatAt add` 检查当前 Guest 身份/资格、`SeatAt remove` 新增玩家侧 Guest 身份检查（灰色 L 的合法离席签发仍例外，保留不存在者离席能力）、`Face` 继续要求 `Cup/Seat/Reflection` 或当前 Guest 身份，因此撤销 Guest 身份后 `type='Guest'` 不会绕过拒绝（`GuestNotEligible` / `InvalidFaceSubject` / `MissingGuestIdentity`）。
+- **实际执行回归**：`Guest Raise cup.01` 首响使 guest.01 履约 seat.01（1/6）；`Guest Face seat.06` 写入五名宾客朝向；`Guest SeatAt seat.06` 在未入席世界让 guest.05 入席 seat.06，`Guest SeatAt remove seat.05` 让 guest.05 离席但不签发合法离席记录；`type=Guest + alsoIdentity=Autonomous` 的举杯在授予自主者后仍按动态身份匹配。
+- **负例保留**：错误类型（非 Guest 的 Raise/SeatAt 仍缺宾客能力，Bell/Badge/Operator 的 Face 仍拒绝）、无界通配 `SUBJECT_SCOPE_REQUIRED`、`type=Guest` 的 Belong/Ring/Display 越权仍拒绝；Cup/Seat/Reflection 的 Face 仍可用。
+- **文档同步**：第四份文档 §3.2 Display 行与 §3.6 参数约束明确第一关不支持 `Seat` 显示及原因（席位无已定义可写公开标记，避免校验放宽后静默跳过或写脏字段），并在 §3.6 补充 `type='Guest'` 的宾客归一化与运行时身份复核口径。
 
 ### 核心实现要点
 
@@ -163,4 +173,4 @@ rule-engine/
 7. **条件覆盖**：T01–T19 实际用到的条件种类为 Event/Existence/Property/Relation；`Count`、`Streak` 已实现并有基础测试，但首关示例未使用，复杂“遇同类不匹配归零”的连续语义未做大规模验证。
 8. **异常保留槽边界**：只支持单个证据槽与 `Ownerless` 类型；版本不兼容/来源缺失在读取时判假（保留入口拒绝悬空来源）；证据替换确认已实现，但证据读取对其他章节类型的扩展未做。
 9. **未验证平台**：仅在 macOS + Node v26.13.0 运行；未在 Windows、低版本 Node 或 Unity/C# 运行时验证。C# 数据模型映射是后续工作。
-10. **审核遗留（非阻塞）**：`Display Seat` 因文档未定义席位公开标记的可写属性，目前明确拒绝而不是静默执行跳过；因果可视化仍为步级 `StepTrace`/`EventLog`（未新增 fire→EventId 显式边、逐条件真值明细或相位权重标签）；章节专属证明链/灰规自动启用仍留在核心，后续多章扩展可抽成数据/插件；静态 SCC 仍只是类型级近似。
+10. **审核遗留（非阻塞）**：`Display Seat` 已同步到第四份文档 §3.2/§3.6：第一关不支持，校验与运行时一致明确拒绝，待后续章节定义席位公开标记；因果可视化仍为步级 `StepTrace`/`EventLog`（未新增 fire→EventId 显式边、逐条件真值明细或相位权重标签）；章节专属证明链/灰规自动启用仍留在核心，后续多章扩展可抽成数据/插件；静态 SCC 仍只是类型级近似。

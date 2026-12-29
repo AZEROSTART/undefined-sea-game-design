@@ -743,6 +743,10 @@ function planAction(rule: RuleDef, env: Record<string, string>, ctx: EvalContext
         const current = view.relations.seatedAt[selfId];
         if (!current) return { status: 'skipped', reason: 'NotSeated', targetIds: resolved };
         if (current !== targetId) return { status: 'skipped', reason: 'DifferentSeat', targetIds: resolved };
+        // 玩家离席与入席一样需要当前宾客身份；灰色 L 的合法离席签发是唯一例外（保留不存在者离席能力）。
+        if (!(rule.ownerKind === 'gray' && act.signLegalLeave) && !guest.identities.includes('Guest')) {
+          return { status: 'skipped', reason: 'MissingGuestIdentity', targetIds: resolved };
+        }
         return {
           status: 'proposed',
           targetIds: resolved,

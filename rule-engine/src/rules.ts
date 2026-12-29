@@ -400,8 +400,12 @@ function selectorGuaranteesType(subject: SubjectSelector, type: string, world: W
 
 function selectorGuaranteesIdentity(rule: RuleDef, identity: string, world: WorldState): boolean {
   if (rule.subject.kind === 'type') {
+    // 显式排除该身份时，即使结构类型同名或条件要求该身份，也不能视为具备能力。
+    if (rule.subject.excludeIdentity === identity) return false;
     if (rule.subject.identity === identity) return true;
     if (rule.subject.alsoIdentity === identity) return true;
+    // 类型归一化：对象类型 Guest 本身就是宾客筛选；运行时仍按当前身份集合复核资格。
+    if (identity === 'Guest' && rule.subject.type === 'Guest') return true;
   }
   if (rule.subject.kind === 'id') {
     const obj = world.objects[rule.subject.id];
