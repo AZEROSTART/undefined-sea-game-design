@@ -224,14 +224,23 @@ export function raiseEventCupOrder(trace) {
   return order;
 }
 
-/** 按真实 StepTrace 顺序提取 BellRung（钟响）事件，返回相对提交时刻的脉冲时间。 */
+/** 按真实 StepTrace 顺序提取 BellRung（钟响）事件，返回相对提交时刻的脉冲时间。
+ * 事件既会作为后续步骤的 event 出现，也会出现在前一步的 eventsDispatched 中；
+ * 这里按真实事件 serial 去重，确保规则连锁钟声只按真实次数排脉冲（如组合 C 为 3 次）。 */
 export function bellEventTimes(trace, startTime, stagger = 0.26) {
   const times = [];
+  const seen = new Set();
   const pushEvent = (ev) => {
-    if (ev && ev.type === 'BellRung') times.push(startTime + times.length * stagger);
+    if (!ev || ev.type !== 'BellRung') return;
+    const key = ev.serial !== undefined ? `serial:${ev.serial}` : `${ev.sourceRuleId}|${ev.sourceKind}|${ev.subjectId || ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    times.push(startTime + times.length * stagger);
   };
   for (const step of trace || []) {
     if (step && step.event) pushEvent(step.event);
+  }
+  for (const step of trace || []) {
     for (const ev of step?.eventsDispatched || []) pushEvent(ev);
   }
   return times;
@@ -523,6 +532,53 @@ export function resolveHitStack(hitStack) {
     break;
   }
   return { candidates, blocker, blocked: candidates.length === 0 && !!blocker };
+}
+
+/* ----------------------------- 玻璃钟点击节流门 ----------------------------- */
+
+/** 3D 玻璃钟两次独立点击的最小间隔（毫秒）：吸收快速双击，同时不影响稍后主动再敲。 */
+export const BELL_RING_COOLDOWN_MS = 450;
+
+/**
+ * 3D 玻璃钟点击门：同时处理“请求仍在途”和“请求极快返回后的快速第二击”。
+ * - begin(now) 返回 { accept, reason, token }；in-flight 或冷却期内拒绝；
+ * - finish(ok, now, token) 结束一次点击；ok=false（校验/中止/网络异常）立即清除冷却，允许重试；
+ * - 过期的 finish（例如撤销/复位触发 cancel 后）不会覆盖新状态；
+ * - cancel() 用于撤销/跳转/重开/快照复位，绝不拦截规则自身连锁钟声或后续主动敲钟。
+ */
+export function createBellTriggerGate(opts = {}) {
+  const cooldownMs = opts.cooldownMs ?? BELL_RING_COOLDOWN_MS;
+  let busy = false;
+  let lastAcceptedAt = -Infinity;
+  let generation = 0;
+  return {
+    begin(now) {
+      if (busy) return { accept: false, reason: 'in-flight', token: 0, cooldownMs };
+      if (now - lastAcceptedAt < cooldownMs) return { accept: false, reason: 'double-click', token: 0, cooldownMs };
+      busy = true;
+      lastAcceptedAt = now;
+      const token = ++generation;
+      return { accept: true, reason: '', token, cooldownMs };
+    },
+    finish(ok, now = 0, token) {
+      if (token !== undefined && token !== generation) return;
+      busy = false;
+      if (!ok) lastAcceptedAt = -Infinity;
+    },
+    cancel() {
+      generation += 1;
+      busy = false;
+      lastAcceptedAt = -Infinity;
+    },
+    snapshot(now = 0) {
+      return {
+        busy,
+        lastAcceptedAt: lastAcceptedAt === -Infinity ? null : lastAcceptedAt,
+        cooldownMs,
+        cooling: now - lastAcceptedAt < cooldownMs,
+      };
+    },
+  };
 }
 
 export function pickFromHits(hitStack, lastPick = null) {

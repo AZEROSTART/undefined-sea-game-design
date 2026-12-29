@@ -28,7 +28,7 @@ npm run editor
 # 浏览器打开入口：http://127.0.0.1:4173/ （默认进入“试玩引导”，右上可切“高级编辑器”）
 ```
 
-当前结果：**73 个测试全部通过**（64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 9 个第四阶段 3D 位姿/动画/多命中/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`）。
+当前结果：**77 个测试全部通过**（64 个原有测试：19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归 + 4 个第三阶段章节/回溯/预演不推进测试；另加 13 个第四阶段 3D 位姿/动画/多命中/玻璃钟点击门/连锁钟声/静态白名单/HTTP 集成同步测试 `test/view3d-sync.test.ts`）。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -86,6 +86,23 @@ npm run editor
   - 控制台：最终全流程结束时 `No console entries`；网络记录只包含 `127.0.0.1:4173` 的 `/api/*`、`/vendor/*`、`/runtime/*` 与前端脚本，无外部请求。性能（活动标签实测）：120 fps，平均渲染 1.5 ms/帧，draw calls 119，三角面 140,056，DPR 1，模型+清单载入 17 ms；后台标签 rAF 被浏览器节流为 1 fps 时界面如实显示“渲染 x ms/帧（rAF 后台节流 1 fps）”。
 - **新截图（绝对路径见交付报告）**：`editor/screenshots/10-three3d-hero-bell-5of6-anomaly.png`、`11-three3d-undo-landing.png`、`12-three3d-retry-6of6.png`、`13-two-d-fallback-5of6.png`、`14-three3d-survey-5of6.png`。
 - **未测项**：未在真机移动端触屏/低端 GPU 上实测性能；未逐一验证 WebGL 上下文创建失败（如禁用 GPU）时的自动降级分支（已实现 try/catch 与 `?view3d=0`/手动降级验证）；未做抗锯齿以外的阴影/后处理精调与模型参考图逐像素比对；钟响/举杯动画中途的逐帧截图未单独归档（已记录 JS 采样数值）；透明钟罩恰好遮住杯子的自然重叠点未在浏览器中刻意构造，多命中切换由同步测试覆盖解析与切换逻辑；未测试多个浏览器标签同时操作同一服务会话。
+
+### 验收收尾修订（独立验收报告 `mixiang-accept/report.md` 后）
+
+- **3D 玻璃钟快速双击只算一轮**：`three3d-core.js` 新增 `createBellTriggerGate({cooldownMs: 450})`，`three3d.js` 点击玻璃钟必须过门；`app.js` 的 `runRing()` 增加 `ringInFlight` 在途保护、`aria-busy` 与结构化返回值（`{ ok, submitted, phase }`），`onRing` 直接把真实 Promise 交给点击门。
+  - **请求极快返回**：首击成功返回后 450ms 冷却窗口内的第二击被合并（`reason: 'double-click'`），不会二次提交；超过窗口后的主动再敲正常放行。冷却按首击指针时间计算，不从响应时间重新计时。
+  - **请求仍在途**：`ringInFlight` 与 `bellGate.busy` 双重拦截，重复 pointerup 只产生一次 `/api/run` 请求；按钮禁用并带 `aria-busy`。
+  - **异常后可重试**：网络失败、校验未通过（如 `SUBJECT_SCOPE_REQUIRED`）、规则保护中止或客户端 copy guard 返回 `ok:false` 时立即清除冷却，修复后可立刻再敲。
+  - **不拦截撤销/规则连锁钟声**：撤销/跳转/重开/真实输入复位会调用 `bellGate.cancel()`（token 递增使旧请求的迟到收尾失效），冷却期内点击“撤销一步”照常执行；规则自身产生的 `BellRung` 不经过点击门，且 `bellEventTimes()` 按真实事件 `serial` 去重（组合 C 单次输入 3 次真实 `BellRung` → 3 个脉冲，不会重复播放或拦截）。
+  - **真实浏览器复验（1440×1000 / 1280×720）**：S0 同步双触发 → 仅 1 次 `/api/run`、时间线 2、当前 `snap.0001` 第 1 轮 5/6；首击响应后 273ms 的第二击（仍在 450ms 冷却内）→ 时间线仍 2、保持 `snap.0001` 第 1 轮 5/6；延迟 400ms 的 `/api/run` 在途时 100ms 后第二击 → `runCalls=1`、仅 `snap.0001` 第 1 轮 5/6；组合 A 双触发 → 仅 `snap.0001` 第 1 轮 5/6、cup.06 落碟 1.605 无悬空；等待后主动再敲 → `snap.0002` 第 2 轮 6/6、cup.06 举起 y=1.99；规则主体改为通配后点钟 → 校验失败不新增快照（仍 `snap.0000` 时间线 1），改回有效主体后立刻再点 → `snap.0001` 5/6；点钟后 195ms 点撤销 → 回 `snap.0000` 0/6，210ms 后再次点钟被接受并生成 `snap.0002` 5/6。
+- **二维降级清除残留 3D 性能指标**：`applyFallback(true)`（手动“二维降级”、`?view3d=0`、GLB/模块/WebGL 异常自动降级）会清零 `fps / calls / triangles / points / lines / renderMs / frameCount` 等采样并把 `#view3d-metrics` 改为“3D 已暂停 · 二维降级中（已清除 3D 帧率/绘制指标）”；`?view3d=0` 初始也不再残留“3D 载入中…”。实测手动降级前 `渲染 2.12 ms/帧 · draw calls 117 · 三角面 139,960`，降级后 `metrics.fps/calls/triangles/renderMs` 全 0 且文案不含 `fps/draw calls/三角面/ms`；恢复三维后重新采样。
+- **小屏布局与键盘可达**：杯条移到 3D 画布上方；调试指标收进 `<details id="view3d-debug">` 默认折叠（点击 summary 或聚焦后 Enter 切换，保留 `#view3d-metrics`）；3D 舞台用 `max-width: min(100%, max(340px, calc((100vh - 345px) * 5 / 3)))` 保持 5:3 等比居中留边；`max-height:800px` 压紧 header/toolbar/banner/panel 留白，矮屏双列把“撤销/重开/因果”操作条提到面板之前；`max-width:1080px` 单列用 `.play-main { display: contents }` 并排序为“关键操作 → 3D 桌面 → 故事 → 因果 → 四槽规则”。实测（均带提示 banner）：
+  - 1366×768：3D 舞台 703×422，操作条 y153–194、杯条 y284–305、舞台 y311–735、舞台内按钮底 726，全部在首屏；真实点击 cup.03 命中、点钟 5/6。
+  - 1280×720：3D 舞台 623×374，操作条 y153–194、杯条 y284–305、舞台 y311–687、舞台内按钮底 678，全部在首屏；真实点击 cup.06 命中、点钟 5/6，无横向溢出，console 空。
+  - 1024×768 单列：操作条 y153–194 置顶、3D 桌面紧随（舞台 703×422，y315–739），杯条 y288–309、舞台内按钮底 730，均在首屏；故事与四槽规则排在其后；无横向溢出。
+  - 键盘：`#view3d-stage` 聚焦后按 `1`–`6` 选中对应杯（实测 `5` → `cup.05`）；Tab 顺序可进入杯条（从 Hero 机位按钮 Tab 4 次到 `cup.02`），Enter/空格选中且 `aria-pressed` 更新，选中后焦点仍留在同一杯按钮（`updateCupStrip()` 原地更新而非重建 DOM），再按 Tab 到下一杯仍可继续。
+- **回归测试与截图**：新增 4 项同步测试（点击门极快返回冷却、在途+慢响应、异常重试与撤销取消/过期 token、组合 C 连锁三响与 serial 去重），全套 77/77 通过；新截图 `editor/screenshots/15-three3d-1366x768.png`、`16-three3d-1280x720.png`、`17-three3d-1024x768-single-column.png`、`18-three3d-1280x720-debug-expanded.png`、`19-two-d-fallback-metrics-cleared.png`。
+- **本次局限**：450ms 双击窗口是固定体验值，超慢双击（>450ms）仍按两次有意敲钟处理；真实硬件的超快双击/触摸掌击时序未逐一采集；低端 GPU 帧率、真机移动端未复测；时钟响动画中途逐帧截图未单独归档（以状态采样与单测为准）。
 
 ## 裁定 d 与文档修订
 

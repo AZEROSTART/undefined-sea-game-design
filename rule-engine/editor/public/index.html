@@ -126,8 +126,15 @@
               <button id="view3d-toggle2d" class="btn btn-tiny btn-ghost" type="button" title="隐藏 3D 画布，降级为原有二维六席图；规则与判定不变">二维降级</button>
             </div>
           </div>
+          <div class="view3d-foot">
+            <div id="view3d-cupstrip" class="view3d-cupstrip" role="group" aria-label="六只杯子拾取与命中切换（Tab 可达，Enter/空格选中）"></div>
+            <details id="view3d-debug" class="view3d-debug">
+              <summary title="展开/收起 3D 调试性能指标">调试指标</summary>
+              <span id="view3d-metrics" class="view3d-metrics small-note">3D 载入中…</span>
+            </details>
+          </div>
           <div class="view3d-stage-wrap">
-            <div id="view3d-stage" class="view3d-stage" tabindex="0" aria-label="第六席三维实时视图：点击杯子拾取选中，点击玻璃钟敲钟运行"></div>
+            <div id="view3d-stage" class="view3d-stage" tabindex="0" aria-label="第六席三维实时视图：点击杯子拾取选中，点击玻璃钟敲钟运行；键盘 1 至 6 选中对应杯子，Esc 取消选中"></div>
             <div id="view3d-selected" class="view3d-selected" aria-live="polite">点击杯子拾取选中，点击玻璃钟敲钟运行</div>
             <div id="view3d-actions" class="view3d-actions" role="group" aria-label="三维选中对象操作">
               <button id="view3d-focus" class="btn btn-tiny" type="button" disabled title="对当前选中的引擎对象提交原有“注视”输入">注视所选</button>
@@ -142,10 +149,6 @@
               <p id="view3d-fallback-text">三维实时视图未启用；下方二维六席图、注视、异常保留与全部规则/判定仍可用。</p>
               <button id="view3d-restore" class="btn btn-small" type="button">恢复三维视图</button>
             </div>
-          </div>
-          <div class="view3d-foot">
-            <div id="view3d-cupstrip" class="view3d-cupstrip" role="group" aria-label="六只杯子拾取与命中切换"></div>
-            <div id="view3d-metrics" class="view3d-metrics small-note">3D 载入中…</div>
           </div>
         </div>
         <div class="table-grid">

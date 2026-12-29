@@ -8,6 +8,7 @@ import {
   CupViewAnimator,
   bellEventTimes,
   computeDisplayPose,
+  createBellTriggerGate,
   cupPhaseLabel,
   describeWorldCup,
   indexManifest,
@@ -107,6 +108,10 @@ export function initThreeD(options = {}) {
   let lastSnapshot = null;
   let pendingSync = null;
 
+  // 玻璃钟点击门：吸收仍在途/极快返回后的快速第二击；异常或撤销复位后可立即重试。
+  const bellGate = createBellTriggerGate();
+  const PAUSED_METRICS_TEXT = '3D 已暂停 · 二维降级中（已清除 3D 帧率/绘制指标）';
+
   let bellPulses = [];
   let activeBellStart = null;
   let baseTime = 0;
@@ -150,6 +155,20 @@ export function initThreeD(options = {}) {
     if (btnToggle2d) btnToggle2d.disabled = fallbackMode && (!hasWebGL() && !!fallbackReason);
   }
 
+  function clear3DMetricsForFallback() {
+    metrics = { fps: 0, calls: 0, triangles: 0, points: 0, lines: 0, renderMs: 0 };
+    fps = 0;
+    fpsFrames = 0;
+    fpsWindowStart = 0;
+    frameCount = 0;
+    lastFrameTs = 0;
+    lastFrameMs = 0;
+    lastRenderMs = 0;
+    renderMsAvg = 0;
+    lastMetricsUpdate = 0;
+    if (metricsEl) metricsEl.textContent = PAUSED_METRICS_TEXT;
+  }
+
   function applyFallback(on, reason = '') {
     fallbackMode = !!on;
     if (on && reason) fallbackReason = reason;
@@ -157,8 +176,12 @@ export function initThreeD(options = {}) {
       setStatus('二维降级中：下方二维六席图与全部规则/判定仍可用');
       if (fallbackText) fallbackText.textContent = reason || '三维实时视图未启用；下方二维六席图、注视、异常保留与全部规则/判定仍可用。';
       if (anomalyTag) anomalyTag.hidden = true;
+      clear3DMetricsForFallback();
     } else if (loaded && loadedStatusText) {
       setStatus(loadedStatusText);
+      if (metricsEl && metricsEl.textContent === PAUSED_METRICS_TEXT) {
+        metricsEl.textContent = '3D 已恢复 · 指标采样中…';
+      }
     }
     updatePanelMode();
   }
@@ -486,22 +509,28 @@ export function initThreeD(options = {}) {
     const snap = options.getSnapshot ? options.getSnapshot() : lastSnapshot;
     const world = snap?.world || lastSnapshot?.world;
     const round = snap?.round ?? lastSnapshot?.round ?? 0;
-    cupStrip.textContent = '';
+    // 原地更新按钮，不重建 DOM：保持键盘焦点与 Tab 顺序稳定。
+    const existing = new Map([...cupStrip.querySelectorAll('.view3d-cupchip')].map((b) => [b.dataset.cupId, b]));
     for (const id of CUP_IDS) {
       const desc = describeWorldCup(world, round, id);
-      const cls = `view3d-cupchip${selectedId === id ? ' selected' : ''}${desc.raised ? ' raised' : ''}${desc.anomaly ? ' anomaly' : ''}`;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = cls;
-      btn.dataset.cupId = id;
-      btn.title = `${id} · ${cupPhaseLabel(desc)} · 杯主 ${desc.ownerLabel}；点击选中并映射到引擎对象 ${id}`;
+      let btn = existing.get(id);
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.cupId = id;
+        btn.addEventListener('click', () => selectTarget(id, 'chip'));
+        cupStrip.appendChild(btn);
+      }
+      btn.className = `view3d-cupchip${selectedId === id ? ' selected' : ''}${desc.raised ? ' raised' : ''}${desc.anomaly ? ' anomaly' : ''}`;
+      btn.setAttribute('aria-pressed', String(selectedId === id));
+      btn.setAttribute('aria-label', `选中 ${id}，杯主 ${desc.ownerLabel}${desc.seatId ? `，对应 ${desc.seatId}` : ''}，${cupPhaseLabel(desc)}；映射到引擎对象 ${id}`);
+      btn.title = `${id} · ${cupPhaseLabel(desc)} · 杯主 ${desc.ownerLabel}；点击或聚焦后按 Enter/空格选中并映射到引擎对象 ${id}`;
       const dot = document.createElement('span');
       dot.className = 'cup-dot';
-      btn.appendChild(dot);
       const owner = desc.owner ? desc.owner.replace(/^guest\./, 'g').replace(/^seat\./, 's') : (desc.anomaly ? '悬空' : '无主');
+      btn.textContent = '';
+      btn.appendChild(dot);
       btn.appendChild(document.createTextNode(`${id} ${owner}`));
-      btn.addEventListener('click', () => selectTarget(id, 'chip'));
-      cupStrip.appendChild(btn);
     }
   }
 
@@ -561,11 +590,33 @@ export function initThreeD(options = {}) {
     }
     lastPick = { signature: res.signature, index: res.index };
     if (res.action === 'ring') {
+      const gate = bellGate.begin(performance.now());
+      if (!gate.accept) {
+        lastPickDebug = res;
+        updateSelectedUI();
+        showToast(gate.reason === 'in-flight'
+          ? '上一次敲钟请求仍在处理中，已忽略重复点击'
+          : '双击已合并：快速连点玻璃钟只开一轮；稍后再点可继续敲钟', 1700);
+        return;
+      }
       selectTarget('bell.01', '3d');
       lastPickDebug = res;
       updateSelectedUI();
       showToast(res.cycle ? '命中切换：bell.01（玻璃钟）· 走原有敲钟流程' : '命中玻璃钟 bell.01 · 走原有敲钟流程', 1800);
-      if (typeof options.onRing === 'function') options.onRing();
+      let result;
+      try {
+        result = typeof options.onRing === 'function' ? options.onRing() : undefined;
+      } catch (err) {
+        result = { ok: false, submitted: true, error: String((err && err.message) || err) };
+      }
+      if (result && typeof result.then === 'function') {
+        Promise.resolve(result).then(
+          (r) => { bellGate.finish(!(r && r.ok === false), performance.now(), gate.token); },
+          () => { bellGate.finish(false, performance.now(), gate.token); },
+        );
+      } else {
+        bellGate.finish(!(result && result.ok === false), performance.now(), gate.token);
+      }
       return;
     }
     selectTarget(res.target.engineId, '3d');
@@ -621,6 +672,8 @@ export function initThreeD(options = {}) {
       bellPulses = [];
       activeBellStart = null;
       resetBellPose();
+      // 撤销/跳转/重开/真实输入复位：清空玻璃钟冷却（不拦截撤销或规则自身连锁钟声）。
+      bellGate.cancel();
     }
     // 选中反馈/列表状态以新快照为准刷新
     if (selectedId && !byEngineId.has(selectedId)) selectedId = null;
@@ -819,7 +872,7 @@ export function initThreeD(options = {}) {
     setStatus(loadedStatusText);
     loaded = true;
     applyFallback(false);
-    if (metricsEl) metricsEl.textContent = `载入 ${loadMs} ms · 三角面 ${(manifestResp.triangles || 0).toLocaleString('en-US')}`;
+    if (metricsEl) metricsEl.textContent = `载入 ${loadMs} ms · 渲染采样中…`;
     // 应用初始化期间到达的最新快照
     const pending = pendingSync;
     pendingSync = null;
@@ -894,7 +947,13 @@ export function initThreeD(options = {}) {
   });
   if (stage) {
     stage.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { selectTarget(null, 'key'); }
+      if (e.key === 'Escape') { selectTarget(null, 'key'); return; }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-6]$/.test(e.key)) {
+        e.preventDefault();
+        const id = CUP_IDS[Number(e.key) - 1];
+        selectTarget(id, 'key');
+        showToast(`键盘选中 ${id} → 引擎对象 ${id}`, 1400);
+      }
     });
   }
   updateSelectedUI();
@@ -1021,7 +1080,9 @@ export function initThreeD(options = {}) {
       bellPulses: [...bellPulses],
       activeBellStart,
       lastPick: lastPickDebug,
+      bellGate: bellGate.snapshot(performance.now()),
       metrics: getMetrics(),
+      metricsText: metricsEl ? metricsEl.textContent : '',
       selectedCupPoints: points,
       stage: stage ? { width: stage.clientWidth, height: stage.clientHeight, aspect: stage.clientWidth && stage.clientHeight ? +(stage.clientWidth / stage.clientHeight).toFixed(4) : 0 } : null,
       modalActive: tablePanel ? tablePanel.classList.contains('view3d-active') : false,

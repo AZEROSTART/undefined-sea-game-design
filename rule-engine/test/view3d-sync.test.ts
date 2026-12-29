@@ -9,6 +9,7 @@ import {
   RuleEngine,
   baselineRaiseRule,
   comboARules,
+  comboCRules,
   formatCompletion,
   run,
   slotRules,
@@ -318,6 +319,78 @@ test('射线多命中解析：碟子忽略、桌面/人物遮挡、透明钟罩�
   // 空点击
   const none = core.pickFromHits([], null);
   assert.equal(none.status, 'none');
+});
+
+test('玻璃钟点击节流门：请求极快返回后的快速双击只接受一次，稍后主动再敲可再次提交', () => {
+  assert.equal(core.BELL_RING_COOLDOWN_MS, 450);
+  const gate = core.createBellTriggerGate({ cooldownMs: 450 });
+  // 第一击被接受，请求 5ms 极快返回成功
+  const first = gate.begin(1000);
+  assert.equal(first.accept, true);
+  gate.finish(true, 1005, first.token);
+  // 紧随其后的第二击（即使请求早已返回）在冷却期内被合并为一次双击
+  const second = gate.begin(1080);
+  assert.equal(second.accept, false);
+  assert.equal(second.reason, 'double-click');
+  const stillCooling = gate.begin(1449);
+  assert.equal(stillCooling.accept, false);
+  assert.equal(stillCooling.reason, 'double-click');
+  // 稍后主动再敲（超过双击冷却窗口）必须放行 → 组合 A 才能从 5/6 进入 6/6
+  const later = gate.begin(1450);
+  assert.equal(later.accept, true);
+  gate.finish(true, 1454, later.token);
+  // 再一个稍后点击仍可继续
+  const third = gate.begin(2000);
+  assert.equal(third.accept, true);
+  gate.finish(true, 2003, third.token);
+});
+
+test('玻璃钟点击节流门：请求仍在途时忽略重复点击；慢响应超过冷却后仍可继续敲钟', () => {
+  const gate = core.createBellTriggerGate({ cooldownMs: 450 });
+  const first = gate.begin(0);
+  assert.equal(first.accept, true);
+  const during = gate.begin(120);
+  assert.equal(during.accept, false);
+  assert.equal(during.reason, 'in-flight');
+  // 请求 600ms 后才返回：期间的第二击被拒绝且不改变冷却基准
+  gate.finish(true, 600, first.token);
+  assert.equal(gate.snapshot(610).busy, false);
+  const deliberate = gate.begin(650);
+  assert.equal(deliberate.accept, true);
+  gate.finish(true, 652, deliberate.token);
+  const quickAgain = gate.begin(700);
+  assert.equal(quickAgain.accept, false);
+  assert.equal(quickAgain.reason, 'double-click');
+});
+
+test('玻璃钟点击节流门：异常后立即可重试；撤销/复位 cancel 后旧请求收尾不影响新点击', () => {
+  const gate = core.createBellTriggerGate({ cooldownMs: 450 });
+  const failed = gate.begin(100);
+  assert.equal(failed.accept, true);
+  gate.finish(false, 105, failed.token); // 网络失败/校验失败/推演中止
+  const retry = gate.begin(110);
+  assert.equal(retry.accept, true, '异常后可立即重试');
+  // 点击后在途时撤销/复位：cancel 清空 busy 与冷却，旧请求的 finish 因 token 过期被忽略
+  gate.cancel();
+  const afterUndo = gate.begin(120);
+  assert.equal(afterUndo.accept, true, '撤销后可立即重新敲钟');
+  gate.finish(true, 125, retry.token); // 旧请求迟到收尾
+  assert.equal(gate.snapshot(130).busy, true, '过期 finish 不得清掉新点击');
+  gate.finish(true, 140, afterUndo.token);
+  assert.equal(gate.snapshot(150).busy, false);
+  const doubleAfter = gate.begin(180);
+  assert.equal(doubleAfter.accept, false);
+  assert.equal(doubleAfter.reason, 'double-click');
+});
+
+test('规则自身连锁钟声不被玻璃钟点击门拦截：组合 C 单次输入仍产生真实三响脉冲', () => {
+  const engine = new RuleEngine();
+  const out = run(engine, { kind: 'ring', rules: comboCRules() }, 'C 首轮');
+  assert.equal(formatCompletion(out.snapshot.goal), '5/6');
+  const bellEvents = out.trace.filter((st: { event: { type: string } | null }) => st.event && st.event.type === 'BellRung');
+  assert.equal(bellEvents.length, 3, '组合 C 单次输入内部真实连锁 3 次钟响');
+  const times = core.bellEventTimes(out.trace, 1000, 0.26);
+  assert.deepEqual(times, [1000, 1000.26, 1000.52], '真实 trace 的三次 BellRung 均进入钟响脉冲队列，不经过点击门且按 serial 去重');
 });
 
 test('静态资源白名单只开放所需文件，拒绝目录/美术源文件/穿越路径', () => {

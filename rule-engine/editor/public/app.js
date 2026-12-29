@@ -492,6 +492,7 @@ let lastEvidenceActionAt = 0;
 /* ----------------------------- 第四阶段：实时 3D 控制器 ----------------------------- */
 let threeD = null;
 let threeDInitPromise = null;
+let ringInFlight = false; // 真实敲钟/静默请求在途保护（与 3D 玻璃钟双击冷却互补）
 
 const MAX_CONDITIONS = 2;
 
@@ -1939,7 +1940,7 @@ async function handleRunResponse(resp, kind, label, runCtx = {}) {
       resetThreeDFromSnapshot();
     }
     schedulePreview();
-    return;
+    return { ok: true, submitted: !resp.unchanged, unchanged: !!resp.unchanged, phase: 'ok' };
   }
 
   if (resp.phase === 'validation') {
@@ -1948,7 +1949,7 @@ async function handleRunResponse(resp, kind, label, runCtx = {}) {
     viewMode = 'effective';
     renderAll();
     resetThreeDFromSnapshot(); // 连续操作：取消过期动画，从当前生效快照复位
-    return;
+    return { ok: false, submitted: false, phase: 'validation' };
   }
 
   preview = { ok: false, phase: 'simulation', abort: resp.abort, trace: resp.trace || [] };
@@ -1958,10 +1959,12 @@ async function handleRunResponse(resp, kind, label, runCtx = {}) {
   selectedStep = null;
   renderAll();
   resetThreeDFromSnapshot(); // 中止/回滚：取消过期动画，从当前生效快照复位
+  return { ok: false, submitted: true, phase: 'simulation' };
 }
 
 async function runRing(kind) {
-  if (!state) return;
+  if (!state) return { ok: false, submitted: false, reason: 'no-state' };
+  if (ringInFlight) return { ok: false, submitted: false, reason: 'in-flight' };
   const label = kind === 'ring' ? '敲钟运行' : '静默开轮';
   const guard = clientCopyGuardIssues();
   if (guard.length) {
@@ -1969,20 +1972,25 @@ async function runRing(kind) {
     setNotice('error', `${label} 未提交：${guard[0].message}`);
     viewMode = 'effective';
     renderAll();
-    return;
+    return { ok: false, submitted: false, phase: 'validation', reason: 'copy-guard' };
   }
+  ringInFlight = true;
   $('btn-ring').disabled = true;
   $('btn-silent').disabled = true;
+  $('btn-ring').setAttribute('aria-busy', 'true');
   const prevSnapshot = state.current;
   try {
     const resp = await api('/api/run', buildCommand(kind));
-    await handleRunResponse(resp, kind, label, { prevSnapshot });
+    return await handleRunResponse(resp, kind, label, { prevSnapshot });
   } catch (err) {
     setNotice('error', `${label} 请求失败：${err.message || err}`);
     resetThreeDFromSnapshot();
+    return { ok: false, submitted: true, phase: 'network', error: String(err?.message || err) };
   } finally {
+    ringInFlight = false;
     $('btn-ring').disabled = false;
     $('btn-silent').disabled = false;
+    $('btn-ring').removeAttribute('aria-busy');
   }
 }
 
@@ -2118,17 +2126,21 @@ function markThreeDFallback(reason) {
   const fallback = $('view3d-fallback');
   const text = $('view3d-fallback-text');
   const toggle = $('view3d-toggle2d');
+  const metrics = $('view3d-metrics');
+  const pausedText = '3D 已暂停 · 二维降级中（已清除 3D 帧率/绘制指标）';
   if (panel) panel.dataset.fallback = 'true';
   if (status) status.textContent = '二维降级中：3D 模块未启用，二维六席图与规则/判定仍可用';
   if (fallback) fallback.hidden = false;
   if (text) text.textContent = `实时 3D 不可用，已自动降级为二维六席图：${reason}`;
+  if (metrics) metrics.textContent = pausedText;
   if (toggle) toggle.disabled = true;
   const table = $('panel-table');
   if (table) table.classList.remove('view3d-active');
+  const zeroMetrics = () => ({ fps: 0, calls: 0, triangles: 0, points: 0, lines: 0, renderMs: 0 });
   window.__mystic3d = {
     ready: Promise.resolve({ ready: false, fallback: true, fallbackReason: reason }),
-    getDebugState: () => ({ ready: false, fallback: true, fallbackReason: reason, loaded: false }),
-    getMetrics: () => ({ fps: 0 }),
+    getDebugState: () => ({ ready: false, fallback: true, fallbackReason: reason, loaded: false, metricsText: pausedText, metrics: zeroMetrics() }),
+    getMetrics: zeroMetrics,
     syncSnapshot: () => {},
   };
 }
@@ -2140,7 +2152,7 @@ function initThreeDView() {
       const mod = await import('./three3d.js');
       const ctrl = mod.initThreeD({
         getSnapshot: () => state?.current || null,
-        onRing: () => { void runRing('ring'); },
+        onRing: () => runRing('ring'),
         onFocus: (targetId) => { void doFocus(targetId); },
         onSelect: (id) => {
           const sel = $('focus-target');
