@@ -222,7 +222,11 @@ function cleanCondition(c) {
   if (!c) return null;
   if (c.kind === 'Existence') return { kind: 'Existence', target: cleanExpr(c.target), exists: !!c.exists };
   if (c.kind === 'Property') {
-    return { kind: 'Property', target: cleanExpr(c.target), property: c.property, op: c.op, value: c.value };
+    let value = c.value;
+    if (c.property === 'identity' && Array.isArray(c.value)) {
+      value = [...new Set(c.value.map(String))].sort();
+    }
+    return { kind: 'Property', target: cleanExpr(c.target), property: c.property, op: c.op, value };
   }
   if (c.kind === 'Count') {
     return { kind: 'Count', set: cleanExpr(c.set), op: c.op, value: Number(c.value) || 0 };
@@ -380,7 +384,16 @@ function conditionDesc(c) {
   if (!c) return '';
   if (c.kind === 'Existence') return `${exprDesc(c.target)}${c.exists ? '存在' : '不存在'}`;
   if (c.kind === 'Property') {
-    const val = c.property === 'identity' ? (IDENTITIES[c.value] || c.value) : String(c.value);
+    if (c.property === 'identity') {
+      if (c.op === 'contains' || c.op === 'notContains') {
+        const name = IDENTITIES[c.value] || c.value;
+        return `${exprDesc(c.target)} ${c.op === 'contains' ? '拥有' : '不拥有'}身份「${name}」`;
+      }
+      const tokens = Array.isArray(c.value) ? [...new Set(c.value)].sort() : (c.value ? [c.value] : []);
+      const text = tokens.length ? `{${tokens.map((v) => IDENTITIES[v] || v).join('、')}}` : '空集合';
+      return `${exprDesc(c.target)}的身份集合 ${c.op} ${text}`;
+    }
+    const val = String(c.value);
     return `${exprDesc(c.target)}.${PROPERTIES[c.property] || c.property} ${OP_LABELS[c.op] || c.op} ${val}`;
   }
   if (c.kind === 'Count') return `数量(${exprDesc(c.set)}) ${OP_LABELS[c.op] || c.op} ${c.value}`;
@@ -459,6 +472,7 @@ function triggerText(trigger) {
 let state = null;
 let draft = [null, null, null, null];
 let copyGuards = [false, false, false, false];
+let copySourceKeys = [null, null, null, null];
 let preview = null;
 let previewSeq = 0;
 let previewTimer = null;
@@ -587,8 +601,25 @@ function renderExprEditor(expr, onChange, opts = {}) {
 function propertyValueControl(cond, onChange) {
   const prop = cond.property;
   if (prop === 'identity') {
-    const opts = Object.keys(IDENTITIES).map((v) => ({ value: v, label: IDENTITIES[v] }));
-    return selectEl(String(cond.value), opts, (v) => onChange({ ...clone(cond), value: v }), { title: '身份值', 'aria-label': '身份比较值' });
+    if (cond.op === 'contains' || cond.op === 'notContains') {
+      const opts = Object.keys(IDENTITIES).map((v) => ({ value: v, label: IDENTITIES[v] }));
+      return selectEl(String(cond.value), opts, (v) => onChange({ ...clone(cond), value: v }), {
+        title: '单身份检查：拥有/不拥有某个受控身份令牌', 'aria-label': '身份比较值',
+      });
+    }
+    // 身份集合 = / ≠：多选身份令牌；顺序无关，空选=空集合；旧单令牌草稿显示为选中一项
+    const raw = Array.isArray(cond.value) ? cond.value : (cond.value ? [cond.value] : []);
+    const selected = new Set(raw.filter((v) => Object.prototype.hasOwnProperty.call(IDENTITIES, v)));
+    const group = h('div', { class: 'cond-set', title: '身份集合相等/不等：勾选任意个身份令牌；集合比较与顺序无关；空选表示空集合' });
+    for (const [id, label] of Object.entries(IDENTITIES)) {
+      const cb = checkEl(selected.has(id), (checked) => {
+        const next = new Set(selected);
+        if (checked) next.add(id); else next.delete(id);
+        onChange({ ...clone(cond), value: [...next].sort() });
+      }, { 'aria-label': `身份集合包含${label}` });
+      group.appendChild(h('label', { class: 'cond-set-item' }, cb, h('span', {}, label)));
+    }
+    return group;
   }
   if (prop === 'retainedEvidenceType') {
     return selectEl(String(cond.value), [{ value: 'Ownerless', label: '无主（Ownerless）' }], (v) => onChange({ ...clone(cond), value: v }), {
@@ -606,7 +637,14 @@ function propertyValueControl(cond, onChange) {
 }
 
 function propertyOpOptions(property) {
-  if (property === 'identity') return ['contains', 'notContains', '=', '≠'].map((v) => ({ value: v, label: OP_LABELS[v] }));
+  if (property === 'identity') {
+    return [
+      { value: 'contains', label: '拥有（含）' },
+      { value: 'notContains', label: '不拥有（不含）' },
+      { value: '=', label: '身份集合 =' },
+      { value: '≠', label: '身份集合 ≠' },
+    ];
+  }
   if (property === 'retainedEvidenceType') return ['=', '≠'].map((v) => ({ value: v, label: OP_LABELS[v] }));
   if (['raised', 'exists', 'ownerless', 'isRetainedCupOwner'].includes(property)) return ['=', '≠'].map((v) => ({ value: v, label: OP_LABELS[v] }));
   return ['=', '≠', '>', '≥', '<', '≤'].map((v) => ({ value: v, label: OP_LABELS[v] }));
@@ -647,7 +685,18 @@ function renderConditionEditor(cond, onChange, opts = {}) {
       Object.assign(next, defaultProperty(v));
       onChange(next);
     }, { title: '属性名', 'aria-label': '属性名' }));
-    line.appendChild(selectEl(cond.op, propertyOpOptions(cond.property), (v) => onChange({ ...clone(cond), op: v }), { title: '比较运算符', 'aria-label': '比较运算' }));
+    line.appendChild(selectEl(cond.op, propertyOpOptions(cond.property), (v) => {
+      const next = clone(cond);
+      next.op = v;
+      if (next.property === 'identity') {
+        if ((v === '=' || v === '≠') && !Array.isArray(next.value)) {
+          next.value = typeof next.value === 'string' && next.value ? [next.value] : [];
+        } else if ((v === 'contains' || v === 'notContains') && Array.isArray(next.value)) {
+          next.value = next.value[0] || 'Guest';
+        }
+      }
+      onChange(next);
+    }, { title: '比较运算符；身份单值检查请用“拥有/不拥有”，集合检查用“身份集合 =/≠”', 'aria-label': '比较运算' }));
     line.appendChild(propertyValueControl(cond, onChange));
   } else if (cond.kind === 'Relation') {
     line.appendChild(h('span', { class: 'small-note' }, '左'));
@@ -694,10 +743,22 @@ function ensureSlotModel(slotIdx) {
   return draft[slotIdx];
 }
 
+function ruleBodyKey(model) {
+  if (!model) return null;
+  const r = modelToRule(model);
+  delete r.id;
+  return JSON.stringify(canon(r));
+}
+
+function refreshCopyGuard(slotIdx) {
+  copyGuards[slotIdx] = copySourceKeys[slotIdx] !== null && ruleBodyKey(draft[slotIdx]) === copySourceKeys[slotIdx];
+}
+
 function mutateSlot(slotIdx, fn) {
   const model = ensureSlotModel(slotIdx);
   fn(model);
-  copyGuards[slotIdx] = false;
+  if (copySourceKeys[slotIdx] !== null) refreshCopyGuard(slotIdx);
+  else copyGuards[slotIdx] = false;
   renderEditor();
   updateDirtyIndicators();
   schedulePreview({ previewView: true });
@@ -842,6 +903,7 @@ function renderSlotCard(slotIdx) {
       onclick: () => {
         draft[slotIdx] = newBaselineModel(slotIdx);
         copyGuards[slotIdx] = false;
+        copySourceKeys[slotIdx] = null;
         renderEditor(); updateDirtyIndicators(); schedulePreview({ previewView: true });
       },
     }, '＋ 添加规则'));
@@ -867,7 +929,7 @@ function renderSlotCard(slotIdx) {
   actions.appendChild(h('button', {
     id: `delete-slot-${slotIdx + 1}`, class: 'btn btn-small btn-danger', type: 'button', title: '删除这条玩家草稿规则（敲钟/静默开轮后生效）',
     onclick: () => {
-      draft[slotIdx] = null; copyGuards[slotIdx] = false;
+      draft[slotIdx] = null; copyGuards[slotIdx] = false; copySourceKeys[slotIdx] = null;
       renderEditor(); updateDirtyIndicators(); schedulePreview({ previewView: true });
     },
   }, '删除'));
@@ -971,9 +1033,11 @@ function renderSlotCard(slotIdx) {
 function copySlot(slotIdx) {
   const empty = draft.findIndex((x) => x === null);
   if (empty < 0 || !draft[slotIdx]) return;
+  const sourceBodyKey = ruleBodyKey(draft[slotIdx]);
   const copy = clone(draft[slotIdx]);
   copy.id = newRuleId(empty);
   draft[empty] = copy;
+  copySourceKeys[empty] = sourceBodyKey;
   copyGuards[empty] = true;
   renderEditor(); updateDirtyIndicators(); schedulePreview({ previewView: true });
 }
@@ -1015,6 +1079,34 @@ function ruleSentenceById(ruleId, view) {
     if (r && r.id === ruleId) return describeRule(ruleToModel(r));
   }
   return '';
+}
+
+function ruleExplicitConditionCount(ruleId, view) {
+  const gray = (state.grayRules || []).find((g) => g.id === ruleId);
+  if (gray) return gray.conditionCount ?? 0;
+  const rules = activeRulesInView(view) || [];
+  for (const r of rules) {
+    if (r && r.id === ruleId) {
+      const model = ruleToModel(r);
+      return (model.conditions?.length || 0) + (model.exception ? 1 : 0);
+    }
+  }
+  return null;
+}
+
+function sameBinding(a, b) {
+  if (!a || !b) return false;
+  const ak = Object.keys(a).sort();
+  const bk = Object.keys(b).sort();
+  if (ak.length !== bk.length) return false;
+  return ak.every((k, i) => k === bk[i] && a[k] === b[k]);
+}
+
+function formatFireId(fireId) {
+  if (!fireId) return '';
+  const m = /^S(\d+)\.E([^.]+)\.(.*)\.(\d+)$/.exec(fireId);
+  if (!m) return fireId;
+  return `步骤 ${Number(m[1]) + 1} · 触发#${m[4]}`;
 }
 
 function displayView() {
@@ -1102,7 +1194,15 @@ function eventLine(event, opts = {}) {
   if (event.members && event.members.length) details.push(`成员 ${event.members.join('、')}`);
   if (details.length) line.appendChild(h('span', { class: 'event-source' }, `（${details.join(' · ')}）`));
   if (event.sourceFireIds && event.sourceFireIds.length) {
-    line.appendChild(h('span', { class: 'event-source', title: '产生该事件的触发实例 ID' }, `由触发实例：${event.sourceFireIds.join('、')}`));
+    line.appendChild(h('span', { class: 'event-source', title: '产生该事件的触发实例（可点击回到产生步骤）' }, '由触发实例：'));
+    for (const fid of event.sourceFireIds) {
+      const m = /^S(\d+)\./.exec(fid);
+      const stepIdx = m ? Number(m[1]) : null;
+      line.appendChild(h('button', {
+        type: 'button', class: 'link-chip', disabled: stepIdx === null, title: `点击定位到产生该事件的步骤（内部 fireId: ${fid}）`,
+        onclick: () => { if (stepIdx !== null) jumpToStep(stepIdx); },
+      }, formatFireId(fid)));
+    }
   }
   if (opts.withJump) {
     line.appendChild(h('button', {
@@ -1311,20 +1411,35 @@ function renderPreviewPanel() {
     const next = preview.core.goal;
     const goalChanged = base.completion !== next.completion || JSON.stringify(base.resolvedSeats) !== JSON.stringify(next.resolvedSeats);
     const draftChanged = hasDraftChanges();
-    const changed = goalChanged || draftChanged;
-    badge.textContent = changed ? '预演有差异（未提交）' : '预演：结果与当前一致';
-    badge.className = `badge ${changed ? 'badge-preview' : 'badge-effective'}`;
-    summary.className = `preview-summary ${changed ? 'warn' : 'ok'}`;
-    summary.textContent = '';
-    summary.appendChild(h('span', { class: 'big' }, `预演：当前 ${base.completion}/6 → 预演 ${next.completion}/6`));
-    summary.appendChild(h('span', { class: 'subtle' }, ` · 预演方式：${previewKindUsed === 'silentOpen' ? '静默开轮' : '敲钟运行'} · 第 ${preview.core.round} 轮 · 预演快照不写入时间线，不移动当前快照` + (changed ? ' · 有差异，点击对应运行按钮才会提交' : ' · 与当前生效一致')));
-    // 差异列表
+    // 差异列表先收集：即使分数不变，轮次/清空本轮记录/事件日志/字段差异也属于真实世界变化
     const items = [];
     for (const t of preview.core.trace) {
       for (const d of t.diff || []) items.push({ step: t.step, d });
     }
+    const traceChanged = (preview.core.trace || []).some((t) =>
+      (t.diff || []).length > 0 ||
+      (t.goalBefore?.completion ?? 0) !== (t.goal?.completion ?? 0) ||
+      JSON.stringify(t.goalBefore?.resolvedSeats || []) !== JSON.stringify(t.goal?.resolvedSeats || []),
+    );
+    const worldChanged =
+      preview.core.resultHash !== state.current.resultHash ||
+      preview.core.round !== state.current.round ||
+      items.length > 0 ||
+      traceChanged ||
+      (preview.core.eventLog?.length || 0) > 0;
+    const changed = goalChanged || draftChanged || worldChanged;
+    const label = goalChanged ? '预演有差异（未提交）' : changed ? '预演：分数不变，世界有变化（未提交）' : '预演：结果与当前一致';
+    badge.textContent = label;
+    badge.className = `badge ${changed ? 'badge-preview' : 'badge-effective'}`;
+    summary.className = `preview-summary ${changed ? 'warn' : 'ok'}`;
+    summary.textContent = '';
+    summary.appendChild(h('span', { class: 'big' }, `预演：当前 ${base.completion}/6 → 预演 ${next.completion}/6${goalChanged ? '' : '（分数不变）'}`));
+    const changeNote = changed
+      ? (goalChanged ? '完成度/席位有变化，点击对应运行按钮才会提交' : (worldChanged ? '分数不变，但轮次/事件/字段有变化，点击对应运行按钮才会提交' : '仅规则草稿有变化，点击对应运行按钮才会提交'))
+      : '与当前生效一致（无变化）';
+    summary.appendChild(h('span', { class: 'subtle' }, ` · 预演方式：${previewKindUsed === 'silentOpen' ? '静默开轮' : '敲钟运行'} · 第 ${preview.core.round} 轮 · 预演快照不写入时间线，不移动当前快照` + (items.length ? ` · 字段差异 ${items.length} 项` : '') + ` · ${changeNote}`));
     if (items.length === 0) {
-      diffHost.appendChild(h('div', { class: 'diff-item' }, '预演无字段差异。'));
+      diffHost.appendChild(h('div', { class: 'diff-item' }, `预演无字段差异${changed ? '（分数不变；规则草稿或结果哈希不同，未提交）' : '。'}`));
     } else {
       diffHost.appendChild(h('div', { class: 'diff-item score' }, `计分 ${base.completion}/6 → ${next.completion}/6；已解决席位：${next.resolvedSeats.join('、') || '无'}`));
       const seen = new Set();
@@ -1453,10 +1568,11 @@ function renderTrace() {
   if (fires.length === 0) fireSection.appendChild(h('div', { class: 'small-note' }, '本步没有规则动作提案。'));
   for (const f of fires) {
     const bindingBits = Object.entries(f.binding || {}).map(([k, v]) => `${k}=${v}`).join('，');
-    const condForFire = checks.filter((c) =>
-      c.ruleId === f.ruleId && c.subjectId === f.binding?.self &&
-      JSON.stringify(c.binding || {}) === JSON.stringify(f.binding || {}),
-    );
+    const condForFire = checks.filter((c) => {
+      if (c.ruleId !== f.ruleId) return false;
+      if (f.fireId && c.fireId) return c.fireId === f.fireId;
+      return c.subjectId === f.binding?.self && sameBinding(c.binding, f.binding);
+    });
     const condChips = h('div', {});
     for (const c of condForFire) {
       const isExc = c.index === 'exception';
@@ -1467,7 +1583,15 @@ function renderTrace() {
       const label = isExc ? `例外 ${c.summary.replace(/^例外：/, '')}：${passed ? '命中（排除本条）' : '未命中'}` : `条件${typeof c.index === 'number' ? ` ${c.index + 1}` : ''}：${c.summary} ${passed ? '✓ 通过' : '✗ 未通过'}`;
       condChips.appendChild(h('span', { class: cls, title: isExc ? '例外命中时本条不触发' : '执行期真实条件求值结果' }, label));
     }
-    if (condForFire.length === 0) condChips.appendChild(h('span', { class: 'small-note' }, '无条件（主体匹配即触发；事件触发由本步事件提供）'));
+    if (condForFire.length === 0) {
+      const condCount = ruleExplicitConditionCount(f.ruleId, view);
+      if (condCount === 0) {
+        condChips.appendChild(h('span', { class: 'small-note' }, '无条件（主体匹配即触发；事件触发由本步事件提供）'));
+      } else {
+        // 有显式条件却没有任何真值记录时，绝不误称“无条件”
+        condChips.appendChild(h('span', { class: 'small-note', style: 'color:#ffd08a' }, `条件真值未记录（该规则声明了 ${condCount ?? '?'} 项条件/例外，未求值不能显示为无条件）`));
+      }
+    }
 
     const produced = f.producedEventIds || [];
     const producedChips = h('span', {});
@@ -1483,7 +1607,7 @@ function renderTrace() {
       h('div', { class: 'fire-head' },
         h('span', { class: 'fire-rule' }, `规则 ${f.ruleId}`),
         h('span', { class: `status-pill ${statusPillClass(f)}` }, outcomeLabel(f)),
-        h('span', { class: 'fire-id', title: '触发实例 ID' }, f.fireId || ''),
+        h('span', { class: 'fire-id', title: `内部触发实例 ID：${f.fireId || ''}` }, formatFireId(f.fireId)),
       ),
       h('div', { class: 'small-note' }, ruleSentenceById(f.ruleId, view)),
       h('div', { class: 'fire-meta' },
@@ -1504,11 +1628,16 @@ function renderTrace() {
   if (misses.length) {
     const missSection = h('div', { class: 'cause-section' }, h('div', { class: 'cause-title' }, `未触发 / 未通过（${misses.length}）`));
     for (const m of misses.slice(0, 40)) {
-      const failedConds = checks.filter((c) =>
-        c.ruleId === m.ruleId && (!m.subjectId || c.subjectId === m.subjectId) &&
-        (m.binding ? JSON.stringify(c.binding || {}) === JSON.stringify(m.binding) : true) &&
-        ((c.index === 'exception' && c.passed) || (c.index !== 'exception' && !c.passed)),
-      );
+      const failedConds = checks.filter((c) => {
+        if (c.ruleId !== m.ruleId) return false;
+        if (m.subjectId && c.subjectId !== m.subjectId) return false;
+        if (m.binding && c.binding) {
+          // 失败条件可能只绑定到部分变量：要求 c.binding 是 m.binding 的子集且值相同
+          const keys = Object.keys(c.binding);
+          if (!keys.every((k) => m.binding[k] === c.binding[k])) return false;
+        }
+        return (c.index === 'exception' && c.passed) || (c.index !== 'exception' && !c.passed);
+      });
       const detail = failedConds.length ? `（${failedConds.map((c) => c.index === 'exception' ? `${c.summary}：命中` : `${c.summary}：未通过`).join('；')}）` : '';
       missSection.appendChild(h('div', { class: 'miss-line' },
         `规则 ${m.ruleId}${m.subjectId ? ` · 主体 ${m.subjectId}` : ''} · ${FIRE_REASONS[m.reason] || m.reason}${detail}`,
@@ -1641,6 +1770,7 @@ function renderAfterPreview() {
 function loadDraftFromState() {
   draft = [0, 1, 2, 3].map((i) => ruleToModel(state.current.activePlayerRules[i]));
   copyGuards = [false, false, false, false];
+  copySourceKeys = [null, null, null, null];
   syncCheckboxesFromState();
 }
 
@@ -1695,7 +1825,12 @@ function schedulePreview(opts = {}) {
   preview = null;
   selectedStep = null;
   $('busy-indicator').hidden = false;
+  const tabPrevPending = $('trace-tab-preview');
+  if (tabPrevPending) tabPrevPending.disabled = true;
   renderPreviewPanel();
+  updateHeader();
+  renderTable();
+  renderTrace();
   const guardIssues = clientCopyGuardIssues();
   if (guardIssues.length > 0) {
     previewTimer = setTimeout(() => {

@@ -50,6 +50,9 @@ function buildState() {
     label: r.label ?? r.id,
     ownerKind: r.ownerKind,
     autoActivateOnProof: !!r.autoActivateOnProof,
+    conditionCount: (r.conditions?.length ?? 0) + (r.exception ? 1 : 0),
+    hasConditions: (r.conditions?.length ?? 0) > 0,
+    hasException: !!r.exception,
   }));
   return {
     current,

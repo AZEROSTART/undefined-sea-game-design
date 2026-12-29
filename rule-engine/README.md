@@ -28,7 +28,7 @@ npm run editor
 # 浏览器打开入口：http://127.0.0.1:4173/
 ```
 
-当前结果：**56 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归）。
+当前结果：**60 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个 befc765 审核回归 + 7 个 fef05a9 M1 审核回归 + 5 个无副作用预演/因果追踪回归 + 4 个 d865e49 F1/F2 审核回归）。
 
 ## 第二阶段：本地浏览器规则编辑器与因果反馈
 
@@ -58,7 +58,7 @@ npm run editor
 9. **因果点击**：基线 `E2 钟响` 的 fire 显示 `E2 → 动作/目标/绑定 → 后续事件 → E3、E8`，点击 `→ E3` 后步骤列表选中“步骤 3 E3 举杯成功”，详情切换为该事件步；冲突步骤显示“被拒原因：同轮互斥：Owner 保留旧值”；C 预演追踪中钟响来源明确为规则 `C.R2`（非 `system.ringInput`）。
 10. **浏览器控制台**：冒烟结束时 `No console entries`，无页面脚本错误。
 
-可查看截图（提交在仓库内，直接打开 PNG）：
+可查看截图（`d865e49` 阶段采集；F1/F2/F3 修复后的浏览器复验结果见上节文字记录，界面主体布局一致）：
 
 - [`editor/screenshots/01-baseline-5of6.png`](editor/screenshots/01-baseline-5of6.png)：S0 手工添加基线规则并敲钟后的 5/6 全页（四槽词块、只读灰规、六席图、预演差异、计分）。
 - [`editor/screenshots/02-causal-trace.png`](editor/screenshots/02-causal-trace.png)：基线 `E2 钟响` 的因果面板：规则/条件、动作成功、`→ E3…E8` 后续事件与计分变化。
@@ -108,6 +108,7 @@ rule-engine/
     audit-regressions.test.ts       独立审核 befc765 的 B1/B2/B3 与回溯证据回归
     m1-regressions.test.ts          fef05a9 复审 M1：type=Guest 三动作校验/执行/动态身份/负例
     preview-trace.test.ts           无副作用预览、事件 ID/fire/条件真值/被拒原因回归
+    f1-f2-regressions.test.ts       d865e49 复审 F1 身份集合语义 / F2 绑定条件真值隔离回归
   editor/
     server.ts                       本地 HTTP 服务（127.0.0.1），直接复用 src 真实引擎
     public/index.html, styles.css, app.js   中文词块编辑器前端（无构建、无依赖）
@@ -135,6 +136,17 @@ rule-engine/
 - **实际执行回归**：`Guest Raise cup.01` 首响使 guest.01 履约 seat.01（1/6）；`Guest Face seat.06` 写入五名宾客朝向；`Guest SeatAt seat.06` 在未入席世界让 guest.05 入席 seat.06，`Guest SeatAt remove seat.05` 让 guest.05 离席但不签发合法离席记录；`type=Guest + alsoIdentity=Autonomous` 的举杯在授予自主者后仍按动态身份匹配。
 - **负例保留**：错误类型（非 Guest 的 Raise/SeatAt 仍缺宾客能力，Bell/Badge/Operator 的 Face 仍拒绝）、无界通配 `SUBJECT_SCOPE_REQUIRED`、`type=Guest` 的 Belong/Ring/Display 越权仍拒绝；Cup/Seat/Reflection 的 Face 仍可用。
 - **文档同步**：第四份文档 §3.2 Display 行与 §3.6 参数约束明确第一关不支持 `Seat` 显示及原因（席位无已定义可写公开标记，避免校验放宽后静默跳过或写脏字段），并在 §3.6 补充 `type='Guest'` 的宾客归一化与运行时身份复核口径。
+
+## `d865e49` 复审 F1/F2/F3 修复
+
+复审报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-d865e49.md`。新增 `test/f1-f2-regressions.test.ts`（修复前 4 项全失败，修复后全绿），全套 60 项通过。
+
+- **F1 身份集合语义统一**：`PropertyCondition.value` 支持身份令牌数组；`compareValues` 对集合实际值（身份集合）的 `=`/`≠` 按**集合相等/不等**求值（与顺序、重复无关，旧草稿单字符串按单元素集合兼容，空数组表示空集合）；`contains`/`notContains` 保留为单身份“拥有/不拥有”检查。`validateCondition` 收口身份属性的运算符白名单与值类型（拥有/不拥有只接受单令牌；集合 =/≠ 只接受身份令牌或令牌数组；拒绝数值/布尔/未知身份/数组混入 contains）。编辑器将 identity 运算符明确标为“拥有（含）/不拥有（不含）/身份集合 =/身份集合 ≠”，集合运算显示多选身份令牌；句面/条件摘要同步为“拥有身份「…」/身份集合 = {…}”。预演与真实提交共用同一求值。覆盖多身份、集合顺序、单身份/空集合、撤销后动态身份、旧草稿字符串兼容、正反例及非法值校验。
+- **F2 条件真值归属与不误称“无条件”**：`simulation.ts` 将已通过条件沿绑定链携带，完整绑定展开后再写入 `conditionChecks`，通过的条件与例外结果都带完整 `binding` 和所属 `fireId`；失败条件保留失败时的部分绑定；被例外排除/持续锁跳过的绑定也保留完整检查记录。UI fire 卡片优先按 `fireId`（回退完整绑定）关联条件真值；只有规则确实没有显式条件/例外时才显示“无条件”，有显式条件却缺记录时显示“条件真值未记录…未求值不能显示为无条件”。已验证 A.R3 的 6 个杯-席绑定每个 fire 都有“主体 对应 变量:seat ✓ 通过”，多条件+例外绑定互不串线。
+- **F3 预演状态不再误标“结果一致”**：预演判定同时检查完成度/席位变化、草稿差异、`resultHash`、轮次、事件日志和 trace diff/字段差异；分数不变但轮次/事件/字段实际变化时徽章与摘要显示“预演：分数不变，世界有变化（未提交）… 字段差异 N 项”，只有真正无变化才显示“结果与当前一致”。
+- **F4/F5/F6 顺手修复**：复制保护改为比较复制槽与源规则的语义键（改字段再改回原值仍会拦截 `COPY_REQUIRES_EDIT`）；预演在途时立即禁用“预演（未提交）”追踪标签；事件来源触发实例 `sourceFireIds` 改为可点击回链（按步骤定位），fireId 展示为 UI 一致的“步骤 N · 触发#k”（内部 ID 保留在 title 中）。
+- **浏览器复验**：F1 在编辑器中切到“身份集合 =”后 `= {宾客}` 不触发（guest.01 实为两身份）、切“身份集合 ≠”触发 face、勾选“宾客+失踪守界员”后 `=` 触发；F2 组合 A 预演步骤 2 的 6 个 A.R3 fire 全部显示条件通过 chip 且无“无条件”，步骤 4 cup.06 同样显示条件；F3 基线提交后自动预演显示“分数不变，世界有变化（未提交）/字段差异 7 项”；F4 复制后改触发再改回仍被 `COPY_REQUIRES_EDIT` 拦截；F5 编辑瞬间“预演（未提交）”标签立即 disabled；F6 点击 E8 的来源触发实例后跳到步骤 2；控制台无错误。
+- **剩余非阻塞项**：报告 F7 的少量文案/排版（手动离席 banner 空格、第六席主因更口语化、回溯后预演方式重置）与“复制到指定空槽/独立受影响数量”等编辑器增强未纳入本次修复；第三阶段未开始。
 
 ### 核心实现要点
 

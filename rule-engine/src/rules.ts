@@ -325,7 +325,23 @@ function validateCondition(
     if (!COMPARE_OPS.includes(cond.op as CompareOp)) {
       issues.push({ code: 'INVALID_VOCABULARY', message: `未知比较运算符：${String(cond.op)}`, path });
     }
-    if (!['string', 'number', 'boolean'].includes(typeof cond.value)) {
+    if (cond.property === 'identity') {
+      // 身份是集合：拥有/不拥有用单个身份令牌；集合 =/≠ 用身份令牌数组（旧草稿字符串按单元素集合兼容）。
+      const op = cond.op;
+      if (!['contains', 'notContains', '=', '≠'].includes(String(op))) {
+        issues.push({ code: 'INVALID_VALUE', message: '身份属性只支持 拥有(contains)/不拥有(notContains)/集合 =(=)/≠', path });
+      } else if (op === 'contains' || op === 'notContains') {
+        if (!isIdentityToken(cond.value)) {
+          issues.push({ code: 'INVALID_VALUE', message: '身份“拥有/不拥有”比较值必须是单个受控身份令牌', path });
+        }
+      } else if (Array.isArray(cond.value)) {
+        if (cond.value.some((v) => !isIdentityToken(v))) {
+          issues.push({ code: 'INVALID_VOCABULARY', message: '身份集合中的每一项必须是受控身份令牌', path });
+        }
+      } else if (!isIdentityToken(cond.value)) {
+        issues.push({ code: 'INVALID_VALUE', message: '身份集合 =/≠ 的值必须是身份令牌或身份令牌数组（旧草稿单令牌按单元素集合兼容）', path });
+      }
+    } else if (typeof cond.value !== 'string' && typeof cond.value !== 'number' && typeof cond.value !== 'boolean') {
       issues.push({ code: 'INVALID_VALUE', message: '属性比较值必须是受控标量', path });
     }
     return;

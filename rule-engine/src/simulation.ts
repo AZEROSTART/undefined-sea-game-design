@@ -84,7 +84,13 @@ export type SimOutcome =
 
 /* ----------------------------- 小工具 ----------------------------- */
 
-function compareValues(actual: unknown, op: string, expected: string | number | boolean): boolean {
+function identitySetOf(value: unknown): string[] {
+  if (Array.isArray(value)) return sortedUnique(value.map((v) => String(v)));
+  if (value === null || value === undefined) return [];
+  return [String(value)];
+}
+
+function compareValues(actual: unknown, op: string, expected: string | number | boolean | string[]): boolean {
   if (op === 'contains') {
     if (Array.isArray(actual)) return actual.includes(expected as never);
     if (typeof actual === 'string') return actual.includes(String(expected));
@@ -94,6 +100,16 @@ function compareValues(actual: unknown, op: string, expected: string | number | 
     if (Array.isArray(actual)) return !actual.includes(expected as never);
     if (typeof actual === 'string') return !actual.includes(String(expected));
     return true;
+  }
+  // 集合类型（身份集合等）：= / ≠ 按集合相等/不等，与顺序、重复无关；旧单值按单元素集合兼容。
+  if (Array.isArray(actual)) {
+    if (op === '=' || op === '≠') {
+      const a = sortedUnique(actual.map((v) => String(v)));
+      const b = identitySetOf(expected);
+      const equal = a.length === b.length && a.every((v, i) => v === b[i]);
+      return op === '=' ? equal : !equal;
+    }
+    return false;
   }
   if (typeof actual === 'number' && typeof expected === 'number') {
     switch (op) {
@@ -132,6 +148,14 @@ const PROPERTY_LABELS: Record<string, string> = {
   retainedEvidenceType: '保留证据类型',
   isRetainedCupOwner: '是保留杯主人',
   ownerless: '无主',
+};
+
+const IDENTITY_LABELS_SIM: Record<string, string> = {
+  Guest: '宾客',
+  MissingWarden: '失踪守界员',
+  Autonomous: '自主者',
+  Operator: '操作者',
+  Nonexistent: '不存在者',
 };
 
 const RELATION_LABELS: Record<string, string> = {
@@ -187,8 +211,17 @@ function conditionSummary(cond: Condition | null | undefined): string {
   switch (cond.kind) {
     case 'Existence':
       return `存在(${exprLabel(cond.target)}) ${cond.exists ? '存在' : '不存在'}`;
-    case 'Property':
+    case 'Property': {
+      if (cond.property === 'identity') {
+        if (cond.op === 'contains' || cond.op === 'notContains') {
+          return `${exprLabel(cond.target)}.身份 ${cond.op === 'contains' ? '拥有' : '不拥有'} ${IDENTITY_LABELS_SIM[String(cond.value)] ?? String(cond.value)}`;
+        }
+        const tokens = identitySetOf(cond.value);
+        const text = tokens.length ? `{${tokens.map((v) => IDENTITY_LABELS_SIM[v] ?? v).join('、')}}` : '空集合';
+        return `${exprLabel(cond.target)}.身份集合 ${cond.op} ${text}`;
+      }
       return `${exprLabel(cond.target)}.${PROPERTY_LABELS[cond.property] ?? cond.property} ${cond.op} ${String(cond.value)}`;
+    }
     case 'Count':
       return `数量(${exprLabel(cond.set)}) ${cond.op} ${cond.value}`;
     case 'Relation':
@@ -2143,34 +2176,49 @@ export function simulateRun(
           { limit: env.limits.maxBindingsPerRule, lastEvent: popped?.type ?? null },
         );
       }
-      const completeBindings: Array<Record<string, string>> = [];
+      const completeBindings: Array<{
+        env: Record<string, string>;
+        passedChecks: Array<{ index: number; kind: string; summary: string }>;
+      }> = [];
       for (const subject of subjects) {
-        let envs: Array<Record<string, string>> = [{ self: subject }];
+        // 沿条件链携带“已通过检查”，最终绑定展开后再补全完整绑定与 fireId，避免丢失新绑定变量。
+        let states: Array<{ env: Record<string, string>; passedChecks: Array<{ index: number; kind: string; summary: string }> }> = [
+          { env: { self: subject }, passedChecks: [] },
+        ];
         for (let condIndex = 0; condIndex < rule.conditions.length; condIndex += 1) {
           const cond = rule.conditions[condIndex];
-          const next: Array<Record<string, string>> = [];
-          for (const e of envs) {
-            const expanded = expandCondition(cond, e, ctx);
-            conditionChecks.push({
-              eventId: popped?.serial ?? null,
-              ruleId: rule.id,
-              subjectId: subject,
-              binding: { ...e },
-              index: condIndex,
-              kind: cond.kind,
-              summary: conditionSummary(cond),
-              passed: expanded.length > 0,
-            });
-            next.push(...expanded);
+          const summary = conditionSummary(cond);
+          const nextStates: Array<{ env: Record<string, string>; passedChecks: Array<{ index: number; kind: string; summary: string }> }> = [];
+          for (const state of states) {
+            const expanded = expandCondition(cond, state.env, ctx);
+            if (expanded.length === 0) {
+              conditionChecks.push({
+                eventId: popped?.serial ?? null,
+                ruleId: rule.id,
+                subjectId: subject,
+                binding: { ...state.env },
+                index: condIndex,
+                kind: cond.kind,
+                summary,
+                passed: false,
+              });
+            } else {
+              for (const nextEnv of expanded) {
+                nextStates.push({
+                  env: nextEnv,
+                  passedChecks: [...state.passedChecks, { index: condIndex, kind: cond.kind, summary }],
+                });
+              }
+            }
           }
-          envs = next;
-          if (envs.length === 0) break;
+          states = nextStates;
+          if (states.length === 0) break;
         }
-        if (envs.length === 0) {
+        if (states.length === 0) {
           misses.push({ ruleId: rule.id, subjectId: subject, reason: 'ConditionsNotSatisfied' });
         }
-        for (const e of envs) {
-          completeBindings.push(e);
+        for (const state of states) {
+          completeBindings.push(state);
           if (completeBindings.length > env.limits.maxBindingsPerRule) {
             return abort(
               'BindingLimitExceeded',
@@ -2185,27 +2233,51 @@ export function simulateRun(
         if (!effectiveByRule.has(rule.id)) effectiveByRule.set(rule.id, new Set());
       }
 
-      for (const env of completeBindings) {
-        if (rule.exception) {
-          const exceptionHit = evalConditionBoolean(rule.exception, env, ctx);
+      const pushBindingChecks = (
+        binding: { env: Record<string, string>; passedChecks: Array<{ index: number; kind: string; summary: string }> },
+        fireId: string | undefined,
+        exceptionPassed: boolean | null,
+      ): void => {
+        for (const c of binding.passedChecks) {
           conditionChecks.push({
             eventId: popped?.serial ?? null,
             ruleId: rule.id,
-            subjectId: env.self,
-            binding: { ...env },
+            subjectId: binding.env.self,
+            binding: { ...binding.env },
+            ...(fireId ? { fireId } : {}),
+            index: c.index,
+            kind: c.kind,
+            summary: c.summary,
+            passed: true,
+          });
+        }
+        if (rule.exception && exceptionPassed !== null) {
+          conditionChecks.push({
+            eventId: popped?.serial ?? null,
+            ruleId: rule.id,
+            subjectId: binding.env.self,
+            binding: { ...binding.env },
+            ...(fireId ? { fireId } : {}),
             index: 'exception',
             kind: 'Exception',
             summary: `例外：${conditionSummary(rule.exception)}`,
-            passed: exceptionHit,
+            passed: exceptionPassed,
           });
-          if (exceptionHit) {
-            misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'Exception' });
-            continue;
-          }
+        }
+      };
+
+      for (const binding of completeBindings) {
+        const env = binding.env;
+        const exceptionHit = rule.exception ? evalConditionBoolean(rule.exception, env, ctx) : false;
+        if (exceptionHit) {
+          pushBindingChecks(binding, undefined, true);
+          misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'Exception' });
+          continue;
         }
         const plan = planAction(rule, env, ctx);
         if (plan.status === 'skipped') {
           const fireId = `S${steps}.E${popped?.serial ?? 'R'}.${rule.id}.${fires.length}`;
+          pushBindingChecks(binding, fireId, rule.exception ? false : null);
           fires.push({
             fireId,
             eventId: popped?.serial ?? null,
@@ -2226,6 +2298,8 @@ export function simulateRun(
           const key = `${rule.id}|${stableStringify(env)}|${plan.targetKey ?? ''}`;
           effectiveByRule.get(rule.id)!.add(key);
           if (locks.has(key)) {
+            // 已锁跳过：依旧记录完整绑定的条件真值（无 fireId），避免后续误判为无条件。
+            pushBindingChecks(binding, undefined, rule.exception ? false : null);
             misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'AlreadyTriggered' });
             continue;
           }
@@ -2236,6 +2310,7 @@ export function simulateRun(
             // 提案型持久规则：把锁键挂在来源上，只有提案被实际接受（非同级互斥拒绝）才消耗锁
             plan.proposal.source.lockKey = key;
           }
+          pushBindingChecks(binding, fireId, rule.exception ? false : null);
           collectPlan(collector, plan);
           fires.push({
             fireId,
@@ -2250,6 +2325,7 @@ export function simulateRun(
             graySource: rule.ownerKind === 'gray',
           });
         } else {
+          pushBindingChecks(binding, fireId, rule.exception ? false : null);
           collectPlan(collector, plan);
           fires.push({
             fireId,

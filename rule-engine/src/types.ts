@@ -207,7 +207,11 @@ export interface PropertyCondition {
   target: EntityExpr;
   property: PropertyName;
   op: CompareOp;
-  value: string | number | boolean;
+  /**
+   * 标量属性用 string/number/boolean；identity 集合的 =/≠ 用受控身份令牌数组（空数组=空集合）。
+   * 旧草稿的字符串值对 identity =/≠ 仍按单元素集合兼容。
+   */
+  value: string | number | boolean | string[];
 }
 
 export interface CountCondition {
