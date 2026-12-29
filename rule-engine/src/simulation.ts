@@ -610,6 +610,8 @@ function triggerMatches(trigger: EventTrigger | undefined, event: EventInstance)
 interface Source {
   ruleId: string;
   gray: boolean;
+  /** 持久规则完整绑定的触发锁键；仅在提案被实际接受后消耗。 */
+  lockKey?: string;
 }
 
 type Proposal =
@@ -644,6 +646,7 @@ function planAction(rule: RuleDef, env: Record<string, string>, ctx: EvalContext
   const polarity = act.polarity ?? 'add';
 
   if (!subject) return { status: 'skipped', reason: 'SubjectMissing' };
+  if (subject.type === 'Banquet') return { status: 'skipped', reason: 'TargetProtected' };
 
   if (act.kind === 'Ring') {
     if (subject.type !== 'Bell') return { status: 'skipped', reason: 'SubjectNotBell' };
@@ -669,6 +672,9 @@ function planAction(rule: RuleDef, env: Record<string, string>, ctx: EvalContext
   }
 
   if (act.kind === 'Display' && act.target && (act.target as { kind?: string }).kind === 'token') {
+    if (subject.type !== 'Badge') {
+      return { status: 'skipped', reason: 'InvalidDisplaySubject' };
+    }
     const token = (act.target as { kind: 'token'; value: TextToken }).value;
     return {
       status: 'proposed',
@@ -708,6 +714,9 @@ function planAction(rule: RuleDef, env: Record<string, string>, ctx: EvalContext
 
   switch (act.kind) {
     case 'Belong': {
+      if (!['Cup', 'Badge', 'Reflection'].includes(subject.type)) {
+        return { status: 'skipped', reason: 'InvalidBelongSubject', targetIds: resolved };
+      }
       if (polarity === 'remove') {
         const current = view.relations.belongs[selfId] ?? null;
         if (current !== targetId) return { status: 'skipped', reason: 'NotCurrentOwner', targetIds: resolved };
@@ -788,6 +797,9 @@ function planAction(rule: RuleDef, env: Record<string, string>, ctx: EvalContext
     }
     case 'Face': {
       if (targetObj.type === 'Banquet') return { status: 'skipped', reason: 'TargetProtected', targetIds: resolved };
+      if (!['Cup', 'Seat', 'Reflection'].includes(subject.type) && !subject.identities.includes('Guest')) {
+        return { status: 'skipped', reason: 'InvalidFaceSubject', targetIds: resolved };
+      }
       return {
         status: 'proposed',
         targetIds: resolved,
@@ -946,6 +958,7 @@ interface ApplyResult {
   diff: string[];
   conflictsTouched: string[];
   events: EventInstance[];
+  acceptedLockKeys: string[];
 }
 
 function groupSources(sources: Source[]): { ids: string[]; gray: boolean } {
@@ -955,7 +968,7 @@ function groupSources(sources: Source[]): { ids: string[]; gray: boolean } {
 
 function makeValueGroups<T extends string | boolean | null>(
   proposals: Array<{ value: T; source: Source }>,
-): Array<{ value: T; sources: string[]; gray: boolean }> {
+): Array<{ value: T; sources: string[]; gray: boolean; rawSources: Source[] }> {
   const groups = new Map<string, { value: T; sources: Source[] }>();
   for (const p of proposals) {
     const key = JSON.stringify(p.value);
@@ -964,7 +977,12 @@ function makeValueGroups<T extends string | boolean | null>(
     else groups.set(key, { value: p.value, sources: [p.source] });
   }
   return Array.from(groups.values())
-    .map((g) => ({ value: g.value, sources: sortedUnique(g.sources.map((s) => s.ruleId)), gray: g.sources.some((s) => s.gray) }))
+    .map((g) => ({
+      value: g.value,
+      sources: sortedUnique(g.sources.map((s) => s.ruleId)),
+      gray: g.sources.some((s) => s.gray),
+      rawSources: g.sources,
+    }))
     .sort((a, b) => JSON.stringify(a.value).localeCompare(JSON.stringify(b.value)));
 }
 
@@ -978,6 +996,7 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
   proposals: Array<{ value: T; source: Source }>;
   oldValue: T;
   onChange: (value: T, winnerSources: string[]) => void;
+  onAccepted?: (sources: Source[]) => void;
   diff: string[];
   conflictsTouched: string[];
 }): void {
@@ -987,6 +1006,7 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
   const groups = makeValueGroups<T>(proposals);
   if (groups.length === 1) {
     removeConflict(working, key);
+    args.onAccepted?.(groups[0].rawSources);
     args.onChange(groups[0].value, groups[0].sources);
     return;
   }
@@ -1007,6 +1027,8 @@ function applySingleValueProposals<T extends string | boolean | null>(args: {
       details: { property: propertyName, oldValue, winner: winner.value, winnerSources: winner.sources, rejectedSources: rejected },
     };
     if (addAnomaly(working, anomaly)) args.diff.push(`anomaly:${anomaly.key}`);
+    // 灰色优先是已裁决的结果：参与双方都视为本次触发已处理，避免下一步被拒方单独重试翻盘。
+    args.onAccepted?.(groups.flatMap((g) => g.rawSources));
     args.onChange(winner.value, winner.sources);
     return;
   }
@@ -1044,6 +1066,12 @@ function applyProposals(
   const diff: string[] = [];
   const conflictsTouched: string[] = [];
   const events: EventInstance[] = [];
+  const acceptedLockKeys = new Set<string>();
+  const acceptSources = (sources: Source[]): void => {
+    for (const src of sources) {
+      if (src.lockKey) acceptedLockKeys.add(src.lockKey);
+    }
+  };
 
   // 1) 动作目标并列产生的越界与证据标签
   for (const a of collector.anomalies) {
@@ -1068,6 +1096,7 @@ function applyProposals(
       oldValue,
       diff,
       conflictsTouched,
+      onAccepted: acceptSources,
       onChange: (value) => {
         const current = working.relations.belongs[objectId] ?? null;
         if (current === value) return;
@@ -1104,6 +1133,7 @@ function applyProposals(
       oldValue,
       diff,
       conflictsTouched,
+      onAccepted: acceptSources,
       onChange: (value) => {
         const current = working.relations.follows[objectId] ?? null;
         if (current === value) return;
@@ -1129,6 +1159,7 @@ function applyProposals(
       oldValue,
       diff,
       conflictsTouched,
+      onAccepted: acceptSources,
       onChange: (value) => {
         const current = working.relations.facing[objectId] ?? null;
         if (current === value) return;
@@ -1153,6 +1184,7 @@ function applyProposals(
       oldValue,
       diff,
       conflictsTouched,
+      onAccepted: acceptSources,
       onChange: (value) => {
         const current = working.relations.reflects[objectId] ?? null;
         if (current === value || value === null) return;
@@ -1180,6 +1212,7 @@ function applyProposals(
       oldValue,
       diff,
       conflictsTouched,
+      onAccepted: acceptSources,
       onChange: (value) => {
         const obj = working.objects[objectId];
         if (!obj || value === null || obj.name === value) return;
@@ -1244,6 +1277,8 @@ function applyProposals(
           details: { property: 'Identity', identity: entry.identity, oldValue, winner: winnerAdd ? 'add' : 'remove', winnerSources, rejectedSources: rejected },
         };
         if (addAnomaly(working, anomaly)) diff.push(`anomaly:${anomaly.key}`);
+        // 灰色优先为已裁决结果：双方锁均消耗，保持稳定
+        acceptSources([...entry.adds, ...entry.removes]);
         if (winnerAdd) applyAdd(winnerSources, true);
         else applyRemove();
         continue;
@@ -1276,9 +1311,11 @@ function applyProposals(
     }
     if (entry.adds.length > 0) {
       removeConflict(working, key);
+      acceptSources(entry.adds);
       applyAdd(sortedUnique(entry.adds.map((s) => s.ruleId)), null);
     } else if (entry.removes.length > 0) {
       removeConflict(working, key);
+      acceptSources(entry.removes);
       applyRemove();
     }
   }
@@ -1392,12 +1429,19 @@ function applyProposals(
   // 合并重复离席提案：任一灰色签发来源即可签发记录
   const leaveGroups = new Map<
     string,
-    { guestId: string; seatId: string; sign: boolean; signerRuleId?: string; sourceIds: string[] }
+    { guestId: string; seatId: string; sign: boolean; signerRuleId?: string; sourceIds: string[]; sources: Source[] }
   >();
   for (const p of collector.seatLeaves) {
     const key = `${p.guestId}|${p.seatId}`;
-    const g = leaveGroups.get(key) ?? { guestId: p.guestId, seatId: p.seatId, sign: false, sourceIds: [] };
+    const g = leaveGroups.get(key) ?? {
+      guestId: p.guestId,
+      seatId: p.seatId,
+      sign: false,
+      sourceIds: [],
+      sources: [],
+    };
     g.sourceIds.push(p.source.ruleId);
+    g.sources.push(p.source);
     if (p.signLegalLeave) {
       g.sign = true;
       if (!g.signerRuleId || p.source.ruleId < g.signerRuleId) g.signerRuleId = p.source.ruleId;
@@ -1409,6 +1453,7 @@ function applyProposals(
     if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) continue;
     if (working.relations.seatedAt[g.guestId] !== g.seatId) continue;
     delete working.relations.seatedAt[g.guestId];
+    acceptSources(g.sources);
     diff.push(`leave:${g.guestId}@${g.seatId}`);
     if (removeRaiseRecordsByGuest(working, g.guestId)) diff.push(`clearRaiseRecords:guest:${g.guestId}`);
     const sourceIds = sortedUnique(g.sourceIds);
@@ -1449,16 +1494,26 @@ function applyProposals(
   }
 
   // 合并重复入席提案
-  const enterGroups = new Map<string, { guestId: string; seatId: string }>();
-  for (const p of collector.seatEnters) enterGroups.set(`${p.guestId}|${p.seatId}`, { guestId: p.guestId, seatId: p.seatId });
+  const enterGroups = new Map<string, { guestId: string; seatId: string; sources: Source[] }>();
+  for (const p of collector.seatEnters) {
+    const key = `${p.guestId}|${p.seatId}`;
+    const existing = enterGroups.get(key);
+    if (existing) existing.sources.push(p.source);
+    else enterGroups.set(key, { guestId: p.guestId, seatId: p.seatId, sources: [p.source] });
+  }
   for (const key of [...enterGroups.keys()].sort()) {
     const g = enterGroups.get(key)!;
     if (conflictedGuests.has(g.guestId) || conflictedSeats.has(g.seatId)) continue;
     const currentSeat = working.relations.seatedAt[g.guestId] ?? null;
-    if (currentSeat === g.seatId) continue; // 同值重复写入直接收敛
+    if (currentSeat === g.seatId) {
+      // 同值重复写入直接收敛，但该提案已被接受（消费触发锁）
+      acceptSources(g.sources);
+      continue;
+    }
     if (currentSeat !== null) continue;
     if (getOccupant(working, g.seatId) !== null) continue;
     working.relations.seatedAt[g.guestId] = g.seatId;
+    acceptSources(g.sources);
     diff.push(`seat:${g.guestId}@${g.seatId}`);
     if (removeRaiseRecordsByGuest(working, g.guestId)) diff.push(`clearRaiseRecords:guest:${g.guestId}`);
     const beforeLeaves = working.roundStats.legalLeaves.length;
@@ -1480,6 +1535,7 @@ function applyProposals(
 
   // 5) Ring：每个成功提案产生一次钟响事件（计数在消费事件时递增）
   for (const r of [...collector.rings].sort((a, b) => `${a.source.ruleId}|${a.bellId}`.localeCompare(`${b.source.ruleId}|${b.bellId}`))) {
+    acceptSources([r.source]);
     events.push(
       makeEvent('BellRung', {
         sourceRuleId: r.source.ruleId,
@@ -1497,6 +1553,7 @@ function applyProposals(
     `${a.guestId}|${a.seatId}|${a.cupId}`.localeCompare(`${b.guestId}|${b.seatId}|${b.cupId}`),
   );
   for (const r of raiseList) {
+    acceptSources(r.sources);
     const guest = working.objects[r.guestId];
     const cup = working.objects[r.cupId];
     if (guest) guest.raised = true;
@@ -1603,7 +1660,7 @@ function applyProposals(
     // evidence 在调用方通过 ctx 传入；这里由 simulateRun 在 apply 后补充 proofLedger
   }
 
-  return { diff, conflictsTouched, events };
+  return { diff, conflictsTouched, events, acceptedLockKeys: [...acceptedLockKeys].sort() };
 }
 
 /* ----------------------------- 主模拟入口 ----------------------------- */
@@ -1891,7 +1948,8 @@ export function simulateRun(
     const ctx: EvalContext = { world: view, evidence, event: popped };
     const collector = newCollector();
     const effectiveByRule = new Map<string, Set<string>>();
-    const newLocks = new Set<string>();
+    // 无目标唯一性异常的立即生效锁（并列异常记录后即视为本次触发已处理）
+    const immediateLocks = new Set<string>();
     const processedPersistent: string[] = [];
 
     for (const rule of orderedRules) {
@@ -1973,7 +2031,13 @@ export function simulateRun(
             misses.push({ ruleId: rule.id, subjectId: env.self, binding: env, reason: 'AlreadyTriggered' });
             continue;
           }
-          newLocks.add(key);
+          if (plan.status === 'ambiguous' || !plan.proposal) {
+            // 目标并列异常/无提案：异常已记录，立即锁住避免复查重复刷异常
+            immediateLocks.add(key);
+          } else {
+            // 提案型持久规则：把锁键挂在来源上，只有提案被实际接受（非同级互斥拒绝）才消耗锁
+            plan.proposal.source.lockKey = key;
+          }
           collectPlan(collector, plan);
           fires.push({
             ruleId: rule.id,
@@ -2012,16 +2076,16 @@ export function simulateRun(
         }
       }
     }
-    for (const key of newLocks) {
+    const applied = applyProposals(working, view, collector, round, makeEvent);
+    diff.push(...applied.diff);
+    conflictsTouched.push(...applied.conflictsTouched);
+    // 成功触发锁：立即锁 + 实际被接受提案所携带的锁键；被同级互斥拒绝的提案不消耗锁
+    for (const key of [...immediateLocks, ...applied.acceptedLockKeys]) {
       if (!locks.has(key)) {
         locks.add(key);
         locksAdded.push(key);
       }
     }
-
-    const applied = applyProposals(working, view, collector, round, makeEvent);
-    diff.push(...applied.diff);
-    conflictsTouched.push(...applied.conflictsTouched);
 
     // 证明成立：证据有效 + 三项日志齐全 + 保留杯主人 = 倒影映照对象
     if (evidence) {

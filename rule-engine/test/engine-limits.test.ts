@@ -199,14 +199,14 @@ test('条件词表：Count 与 Streak 可组合求值（首关示例未用，但
   );
   const streakRule = playerRule(
     'T.cond.streak',
-    '每当钟响起且钟响连续发生 ≥ 1 次，bell.01 朝向 seat.01。',
-    { kind: 'type', type: 'Bell' },
-    action('Face', { target: { kind: 'const', id: 'seat.01' } }),
+    '每当钟响起且钟响连续发生 ≥ 1 次，seat.01 朝向 seat.06。',
+    { kind: 'id', id: 'seat.01' },
+    action('Face', { target: { kind: 'const', id: 'seat.06' } }),
     { trigger: { event: 'BellRung' }, conditions: [streakCond('BellRung', 'consecutive', '≥', 1)] },
   );
   const engine = new RuleEngine();
   const step = run(engine, { kind: 'ring', rules: slotRules(countRule, streakRule) }, '条件词表');
   assert.equal(step.snapshot.world.relations.facing['cup.06'], 'seat.01');
-  assert.equal(step.snapshot.world.relations.facing['bell.01'], 'seat.01');
+  assert.equal(step.snapshot.world.relations.facing['seat.01'], 'seat.06');
   assert.equal(step.snapshot.world.roundStats.streaks.BellRung, 1);
 });

@@ -6,7 +6,7 @@ import {
   existenceCond,
   followTarget,
   inputSourceRef,
-  nearestGuests,
+  nearestGuestsExpr,
   occupantOf,
   ofType,
   ownedBy,
@@ -185,7 +185,7 @@ export function nearestRule(id = 'F.nearest'): RuleDef {
     id,
     '杯子 属于 最近于它的宾客。',
     { kind: 'type', type: 'Cup' },
-    action('Belong', { target: nearestGuests(self) }),
+    action('Belong', { target: nearestGuestsExpr(self) }),
   );
 }
 
@@ -376,5 +376,3 @@ export function runToReflection(engine = new RuleEngine()): {
   const reflection = run(engine, { kind: 'ring', rules: slotRules(base, reflectionRule()) }, 'T19 倒影');
   return { engine, baseline5, nearest, seatOwner, reflection };
 }
-
-export { formatCompletion, ROOT_IDS };

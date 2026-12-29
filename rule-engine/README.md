@@ -22,7 +22,7 @@ node src/cli.ts demo
 npm run demo
 ```
 
-当前结果：**32 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试）。
+当前结果：**44 个测试全部通过**（19 个 T 规格 + 13 个组合/最终谎言/硬上限/确定性/条件测试 + 12 个独立审核回归测试）。
 
 ## 裁定 d 与文档修订
 
@@ -62,11 +62,25 @@ rule-engine/
     t01-t19-specs.test.ts           T01–T19 逐条映射
     combinations-final-lie.test.ts  A–D 与 7.6 逐步路径证据
     engine-limits.test.ts           32/128 硬上限、规则顺序、事件批排序、条件、静态 SCC 等
+    audit-regressions.test.ts       独立审核 befc765 的 B1/B2/B3 与回溯证据回归
 ```
+
+## 独立审核 `befc765` 的回归修复
+
+报告：`/private/var/folders/cw/8r4d8ppn0xnfp24l8nbll3340000gn/T/opencode/audit/report-befc765.md`（仓库外只读审核）。对应回归测试在 `test/audit-regressions.test.ts`，修复前先跑出 9 个失败（B1/B2/B3、barrel），修复后全绿。
+
+- **B1 持续规则触发锁**：持久规则不再在 `planAction` 后无条件加锁；触发锁键挂在提案来源上，只有提案被实际接受（单值/身份/席位/离席/举杯/响钟写入成功，或灰色优先已裁决）才进入 `triggerLocks`。同级互斥被拒的提案不消耗锁，因此删除冲突规则后同一持久规则能在下一轮生效；冲突稳定存在时复查重试不改变世界，`factChanged=false` 即收敛，不会重试死循环或撞 64 步上限。席位争抢同样适用（条件转假后锁按原规则解除）。
+- **B2 branchId**：线性延伸继承父分支；从已有子节点的快照分叉时，以新分叉根快照 ID 生成 `branch:<snapshotId>`（如 `branch:snap.0004`），跨父节点全局唯一且同命令序列重跑确定；快照 ID/parentId 树、`replayTo` 与 ResultHash 不受影响。
+- **B3.1 合法 id 主体**：`validateRule` 对 `subject={kind:'id'}` 解析当前世界对象，`bell.01` 的 Ring、`guest.01` 的 Raise/SeatAt、`badge.06` 的 Display 合法令牌均通过；动态能力仍接受 self 身份条件。
+- **B3.2 通配主体**：`subject={kind:'type'}` 至少需要 `type` 或正向 `identity`/`alsoIdentity` 之一，否则返回 `SUBJECT_SCOPE_REQUIRED`；§5.3“全部成为全部”不再靠 Or 条件才被拒。
+- **B3.3 Belong 主体白名单**：校验与运行时都只允许 Cup/Badge/Reflection；id 主体不再绕过。同步收口 Face 主体为杯/席/宾客/倒影（非 Bell 等），与 §3.2 对齐。
+- **B3.4 Display**：仅执行两种已定义语义——倒影显示对象（写 `Reflects`）、工牌显示受控名字令牌（写 `Badge.name`）；席位显示（对象或令牌）因首关没有已定义的可写公开标记，校验明确返回 `INVALID_ACTION_SUBJECT_TYPE`，运行时也不会再把令牌写入非工牌对象。
+- **B3.5 API/诊断**：`submit({rules:null})` 或非数组草稿返回 `phase:'validation'`（`INVALID_RULE`）而非 TypeError；`SLOT_LIMIT` 与目标 `TARGET_PROTECTED` 重叠推送去重；barrel `index.ts` 显式导出，`nearestGuests` 保留为 world 查询、表达式构造器导出为 `nearestGuestsExpr`（`rules.ts` 直接导入的原名 `nearestGuests` 仍保留兼容）。
+- **回溯证据**：补充回归测试确认分叉使用当前证据槽、历史 `replayTo` 使用各自快照的 `EvidenceAtInput`；换来源证据的分支哈希不同且互不串线；版本不兼容或来源快照缺失在读取时判假，不触发证明/G。
 
 ### 核心实现要点
 
-- **可组合规则**：规则是声明式 AST（主体筛选 + 事件触发器 + ≤2 个“且”条件 + ≤1 例外 + 8 类动作），主体、条件和动作目标通过表达式求值（`self`、`bindVar`、`corresponding`、`seatOf`、`occupantOf`、`ownedBy`、`followTarget`、`reflectTarget`、`nearestGuests` 等）。
+- **可组合规则**：规则是声明式 AST（主体筛选 + 事件触发器 + ≤2 个“且”条件 + ≤1 例外 + 8 类动作），主体、条件和动作目标通过表达式求值（`self`、`bindVar`、`corresponding`、`seatOf`、`occupantOf`、`ownedBy`、`followTarget`、`reflectTarget`、`nearestGuestsExpr` 等）。
 - **确定性事件队列**：FIFO；同批事件按“钟响 → 举杯成功 → 全员举杯 → 离席”，再按来源规则 ID、主体 ID、目标 ID 排序；外部输入逐个执行到稳定；消费 `BellRung` 时递增 `RoundRingCount` / `TotalRingCount`。规则求值顺序按稳定规则 ID，不依赖槽位/展示顺序。
 - **步骤状态机**：回合开始步只匹配开始事件规则；其余事件步匹配对应事件规则 + 持续规则；空队列才做复查步。每步用同一份只读视图匹配全部规则，再原子合并提案。
 - **冲突**：单值属性（主人/跟随/朝向/映照/名字）同轮多值、身份同项增删、争抢同席/一人抢两席按互斥处理，旧值为稳定锚点并记录 `ConflictRecord` 与 `MutualExclusion`；灰色提案优先并记录被拒来源（`GrayOverride`）；换规则后按来源重查。失去宾客身份但仍有占座边生成 `ResidualSeat` 冲突并可恢复身份/回溯修复。
@@ -74,7 +88,7 @@ rule-engine/
 - **持久规则触发锁**：按“完整绑定（含解析后的目标）”在条件由假变真时执行一次，初装为空；跨轮保留同 ID 同内容规则的锁，重装/改内容重置；回溯随快照恢复。
 - **席位置与计分**：六席各自最多计一次。履约要求当前存在且非不存在者、具有宾客身份且资格无未决冲突、唯一入席、拥有该席对应杯、本轮有该人于该席举起该杯的成功记录；合法离席只认本轮灰色规则签发且席空；离席/换主/失去身份立即清掉相关记录。重复举杯只追加记录/事件，不重复计席。
 - **异常保留**：`EvidenceSlot` 保存来源快照、对象、冲突类型、可见现象、版本；保留不改世界、不执行规则；替换需确认；清空不影响历史；历史重放/回放使用快照里记录的 `EvidenceAtInput`，分叉使用当前槽；来源缺失或版本不兼容判假。证明读取还要求同一保留杯沿本分支有 `tie`/`follow`/`reflection` 三项日志。
-- **快照与回溯/回放**：快照含文档列出的 ParentId、Round、World（对象/关系/统计/冲突/异常/证明日志/冻结位置）、ActivePlayerRules、ActiveGrayRules、EventLog、ResultHash、GoalState、Version、Seed、Focus、TriggerLocks、Counters、EvidenceAtInput、Unlocks；可回溯任意提交点，从有子节点的快照继续运行会创建新分支；`replayTransition` / `replayTo` 按原输入序列与当时证据重放并逐快照比对 ResultHash。
+- **快照与回溯/回放**：快照含文档列出的 ParentId、Round、World（对象/关系/统计/冲突/异常/证明日志/冻结位置）、ActivePlayerRules、ActiveGrayRules、EventLog、ResultHash、GoalState、Version、Seed、Focus、TriggerLocks、Counters、EvidenceAtInput、Unlocks；可回溯任意提交点，从有子节点的快照继续运行会创建新分支（`branch:<分叉根快照ID>`）；`replayTransition` / `replayTo` 按原输入序列与当时证据重放并逐快照比对 ResultHash。
 - **因果追踪**：每个快照保存该次运行的 `StepTrace[]`（每步弹出事件/复查、规则触发/跳过/例外/已锁原因、目标并列异常、冲突触碰、派发事件、字段差异、步骤结束完成度、锁增删）与 `EventLog`。
 
 ## T01–T19 测试映射
@@ -149,3 +163,4 @@ rule-engine/
 7. **条件覆盖**：T01–T19 实际用到的条件种类为 Event/Existence/Property/Relation；`Count`、`Streak` 已实现并有基础测试，但首关示例未使用，复杂“遇同类不匹配归零”的连续语义未做大规模验证。
 8. **异常保留槽边界**：只支持单个证据槽与 `Ownerless` 类型；版本不兼容/来源缺失在读取时判假（保留入口拒绝悬空来源）；证据替换确认已实现，但证据读取对其他章节类型的扩展未做。
 9. **未验证平台**：仅在 macOS + Node v26.13.0 运行；未在 Windows、低版本 Node 或 Unity/C# 运行时验证。C# 数据模型映射是后续工作。
+10. **审核遗留（非阻塞）**：`Display Seat` 因文档未定义席位公开标记的可写属性，目前明确拒绝而不是静默执行跳过；因果可视化仍为步级 `StepTrace`/`EventLog`（未新增 fire→EventId 显式边、逐条件真值明细或相位权重标签）；章节专属证明链/灰规自动启用仍留在核心，后续多章扩展可抽成数据/插件；静态 SCC 仍只是类型级近似。

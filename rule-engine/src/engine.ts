@@ -223,17 +223,19 @@ export class RuleEngine {
     if (command.kind === 'ring' || command.kind === 'silentOpen') {
       let rules: (RuleDef | null)[];
       if (command.rules !== undefined) {
-        if (command.rules.length > 4) {
+        if (!Array.isArray(command.rules)) {
           validationErrors.push({
-            code: 'SLOT_LIMIT',
-            message: '玩家规则槽最多 4 条，第 5 条被阻止，旧规则未被覆盖',
+            code: 'INVALID_RULE',
+            message: '规则槽必须是数组（最多 4 条），null/非数组草稿不会提交',
             path: 'rules',
           });
+          rules = padSlots([]);
+        } else {
+          validationErrors.push(
+            ...validateDraft(command.rules, { world: base.world, unlocks: effectiveUnlocks }),
+          );
+          rules = padSlots(command.rules);
         }
-        validationErrors.push(
-          ...validateDraft(command.rules, { world: base.world, unlocks: effectiveUnlocks }),
-        );
-        rules = padSlots(command.rules);
       } else {
         rules = padSlots(cloneJson(base.activePlayerRules) as (RuleDef | null)[]);
       }
@@ -299,8 +301,8 @@ export class RuleEngine {
     }
     const core = out.core;
     const snapshotId = `snap.${String(++this.snapshotSeq).padStart(4, '0')}`;
-    const branchId =
-      base.children.length === 0 ? base.branchId : `${base.branchId}.${base.children.length + 1}`;
+    // 线性延伸继承当前分支；一旦从已有子节点的快照分叉，就以新分叉根快照 ID 作为全局唯一 branchId。
+    const branchId = base.children.length === 0 ? base.branchId : `branch:${snapshotId}`;
     const snapshot: Snapshot = {
       snapshotId,
       parentId: base.snapshotId,

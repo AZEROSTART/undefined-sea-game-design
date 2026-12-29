@@ -63,6 +63,8 @@ export function reflectTarget(of: EntityExpr): EntityExpr {
 export function nearestGuests(of: EntityExpr): EntityExpr {
   return { kind: 'nearestGuests', of };
 }
+/** 与 world.ts 的查询函数 nearestGuests 同名；barrel 中以本别名导出表达式构造器。 */
+export const nearestGuestsExpr = nearestGuests;
 export function ofType(type: import('./vocabulary.ts').ObjectType): EntityExpr {
   return { kind: 'ofType', type };
 }
@@ -379,31 +381,31 @@ function validateTargetExpr(
     return;
   }
   validateExpr(target, world, issues, path);
-  if (isRecord(target) && target.kind === 'const' && target.id === ROOT_IDS.banquet) {
-    issues.push({ code: 'TARGET_PROTECTED', message: '宴会不能被普通动作直接改写', path });
-  }
-  if (
-    isRecord(target) &&
-    ((target.kind === 'ofType' && target.type === 'Banquet') ||
-      (target.kind === 'const' && target.id === ROOT_IDS.banquet))
-  ) {
-    issues.push({ code: 'TARGET_PROTECTED', message: '宴会/目标判定器受保护', path });
-  }
-  if (isRecord(target) && target.kind === 'corresponding' && target.targetType === 'Banquet') {
-    issues.push({ code: 'TARGET_PROTECTED', message: '宴会/目标判定器受保护', path });
+  if (isRecord(target)) {
+    const isProtectedExpr =
+      (target.kind === 'const' && target.id === ROOT_IDS.banquet) ||
+      (target.kind === 'ofType' && target.type === 'Banquet') ||
+      (target.kind === 'corresponding' && target.targetType === 'Banquet');
+    if (isProtectedExpr) {
+      issues.push({ code: 'TARGET_PROTECTED', message: '宴会/目标判定器受保护，不能被普通动作直接改写', path });
+    }
   }
 }
 
-function selectorGuaranteesType(subject: SubjectSelector, type: string): boolean {
-  if (subject.kind === 'id') return false;
+function selectorGuaranteesType(subject: SubjectSelector, type: string, world: WorldState): boolean {
+  if (subject.kind === 'id') return world.objects[subject.id]?.type === type;
   if (subject.kind === 'type') return subject.type === type;
   return false;
 }
 
-function selectorGuaranteesIdentity(rule: RuleDef, identity: string): boolean {
+function selectorGuaranteesIdentity(rule: RuleDef, identity: string, world: WorldState): boolean {
   if (rule.subject.kind === 'type') {
     if (rule.subject.identity === identity) return true;
     if (rule.subject.alsoIdentity === identity) return true;
+  }
+  if (rule.subject.kind === 'id') {
+    const obj = world.objects[rule.subject.id];
+    if (obj && (obj.identities as readonly string[]).includes(identity)) return true;
   }
   return rule.conditions.some(
     (c) =>
@@ -415,10 +417,20 @@ function selectorGuaranteesIdentity(rule: RuleDef, identity: string): boolean {
   );
 }
 
-function selectorStructuralType(rule: RuleDef): string | undefined {
-  if (rule.subject.kind === 'type') return rule.subject.type;
-  if (rule.subject.kind === 'id') return undefined;
+/** 已知的结构类型；type 通配/仅身份筛选返回 undefined。 */
+function selectorStructuralType(subject: SubjectSelector | undefined, world: WorldState): string | undefined {
+  if (!subject) return undefined;
+  if (subject.kind === 'type') return subject.type;
+  if (subject.kind === 'id') return world.objects[subject.id]?.type;
   return undefined;
+}
+
+function selectorHasScope(subject: Extract<SubjectSelector, { kind: 'type' }>): boolean {
+  return (
+    typeof subject.type === 'string' ||
+    typeof subject.identity === 'string' ||
+    typeof subject.alsoIdentity === 'string'
+  );
 }
 
 /** 单条规则的白名单/类型/权限校验（§5.3）。 */
@@ -466,6 +478,13 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
     }
     if (subject.type === 'Banquet') {
       issues.push(withRule({ code: 'TARGET_PROTECTED', message: '宴会/完成度是受保护目标，不能作为玩家规则主体', path: 'subject' }));
+    }
+    if (!selectorHasScope(subject)) {
+      issues.push(withRule({
+        code: 'SUBJECT_SCOPE_REQUIRED',
+        message: '主体必须有明确对象类型或身份筛选，不能是“全部对象”通配；请选择具体对象或筛选',
+        path: 'subject',
+      }));
     }
   } else if (subject.kind === 'id') {
     if (typeof subject.id !== 'string' || !world.objects[subject.id]) {
@@ -536,8 +555,9 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
     }
   }
 
-  const subjType = selectorStructuralType({ subject, conditions: Array.isArray(conditions) ? conditions : [] } as RuleDef);
-  const actAllowToken = act.kind === 'Display' && (subjType === 'Badge' || subjType === 'Seat');
+  const subjType = selectorStructuralType(subject as SubjectSelector | undefined, world);
+  // Display 仅执行两种明确语义：倒影显示对象、工牌显示受控名字令牌。
+  const actAllowToken = act.kind === 'Display' && subjType === 'Badge';
   if (act.target !== undefined || ['Belong', 'SeatAt', 'Follow', 'Face', 'Display', 'Raise'].includes(act.kind)) {
     if (act.kind === 'Display' && subjType === 'Reflection') {
       validateTargetExpr(act.target, act.kind, world, issues, 'action.target', false);
@@ -548,7 +568,7 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
 
   switch (act.kind) {
     case 'Ring': {
-      if (!selectorGuaranteesType(subject as SubjectSelector, 'Bell')) {
+      if (!selectorGuaranteesType(subject as SubjectSelector, 'Bell', world)) {
         issues.push(withRule({ code: 'ACTION_SUBJECT_MISMATCH', message: '只有钟能执行响起', path: 'action' }));
       }
       if (act.target !== undefined || act.identity !== undefined) {
@@ -560,13 +580,13 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
       if (!act.target || isRecord(act.target) && (act.target as Record<string, unknown>).kind === 'token') {
         issues.push(withRule({ code: 'INVALID_ACTION_TARGET_TYPE', message: '举起必须指定单杯目标', path: 'action.target' }));
       }
-      if (!selectorGuaranteesIdentity({ subject, conditions: Array.isArray(conditions) ? conditions : [], trigger, exception: rule.exception, action: act, id: ruleId ?? '', ownerKind: rule.ownerKind } as RuleDef, 'Guest')) {
+      if (!selectorGuaranteesIdentity({ subject, conditions: Array.isArray(conditions) ? conditions : [], trigger, exception: rule.exception, action: act, id: ruleId ?? '', ownerKind: rule.ownerKind } as RuleDef, 'Guest', world)) {
         issues.push(withRule({ code: 'MISSING_GUEST_CAPABILITY', message: '主体需具有宾客身份才能举杯', path: 'action' }));
       }
       break;
     }
     case 'SeatAt': {
-      if (!(rule.ownerKind === 'gray' && act.signLegalLeave) && !selectorGuaranteesIdentity({ subject, conditions: Array.isArray(conditions) ? conditions : [], trigger, exception: rule.exception, action: act, id: ruleId ?? '', ownerKind: rule.ownerKind } as RuleDef, 'Guest')) {
+      if (!(rule.ownerKind === 'gray' && act.signLegalLeave) && !selectorGuaranteesIdentity({ subject, conditions: Array.isArray(conditions) ? conditions : [], trigger, exception: rule.exception, action: act, id: ruleId ?? '', ownerKind: rule.ownerKind } as RuleDef, 'Guest', world)) {
         issues.push(withRule({ code: 'MISSING_GUEST_CAPABILITY', message: '主体需具有宾客身份才能入席/离开；可先让其“成为宾客”', path: 'action' }));
       }
       if (!act.target) {
@@ -575,7 +595,7 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
       break;
     }
     case 'Belong': {
-      if (subjType !== undefined && !['Cup', 'Badge', 'Reflection'].includes(subjType)) {
+      if (!subjType || !['Cup', 'Badge', 'Reflection'].includes(subjType)) {
         issues.push(withRule({ code: 'INVALID_ACTION_SUBJECT_TYPE', message: '“属于”的主体仅支持杯子、工牌、倒影', path: 'subject' }));
       }
       if (!act.target) {
@@ -583,16 +603,35 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
       }
       break;
     }
-    case 'Follow':
-    case 'Face': {
+    case 'Follow': {
       if (!act.target || (isRecord(act.target) && (act.target as Record<string, unknown>).kind === 'token')) {
-        issues.push(withRule({ code: 'INVALID_ACTION_TARGET_TYPE', message: `“${act.kind}”目标必须是可见对象`, path: 'action.target' }));
+        issues.push(withRule({ code: 'INVALID_ACTION_TARGET_TYPE', message: '“跟随”目标必须是可见对象', path: 'action.target' }));
+      }
+      break;
+    }
+    case 'Face': {
+      const faceTypes = subjType ? [subjType] : [];
+      const faceTypeOk = faceTypes.length > 0 && faceTypes.every((t) => ['Cup', 'Seat', 'Reflection'].includes(t));
+      const faceGuestOk = selectorGuaranteesIdentity(
+        { subject, conditions: Array.isArray(conditions) ? conditions : [], trigger, exception: rule.exception, action: act, id: ruleId ?? '', ownerKind: rule.ownerKind } as RuleDef,
+        'Guest',
+        world,
+      );
+      if (!faceTypeOk && !faceGuestOk) {
+        issues.push(withRule({ code: 'INVALID_ACTION_SUBJECT_TYPE', message: '“朝向”的主体仅支持杯子、席位、宾客、倒影', path: 'subject' }));
+      }
+      if (!act.target || (isRecord(act.target) && (act.target as Record<string, unknown>).kind === 'token')) {
+        issues.push(withRule({ code: 'INVALID_ACTION_TARGET_TYPE', message: '“朝向”目标必须是可见对象', path: 'action.target' }));
       }
       break;
     }
     case 'Display': {
-      if (!['Reflection', 'Badge', 'Seat'].includes(subjType ?? '')) {
-        issues.push(withRule({ code: 'INVALID_ACTION_SUBJECT_TYPE', message: '“显示”的主体仅支持倒影、工牌、席位', path: 'subject' }));
+      if (!['Reflection', 'Badge'].includes(subjType ?? '')) {
+        issues.push(withRule({
+          code: 'INVALID_ACTION_SUBJECT_TYPE',
+          message: '“显示”仅支持倒影（显示对象）与工牌（名字令牌）；席位的显示/公开标记在首关无已定义可写属性',
+          path: 'subject',
+        }));
       }
       if (subjType === 'Badge') {
         if (!isRecord(act.target) || act.target.kind !== 'token') {
@@ -687,7 +726,7 @@ export function illegalExampleIssues(world: WorldState, unlocks: string[] = []):
       id: 'illegal.empty-subject',
       ownerKind: 'player',
       subject: { kind: 'type' },
-      conditions: [{ kind: 'Or', items: [] }],
+      conditions: [],
       action: { kind: 'Become', polarity: 'add', identity: 'Guest' },
     },
     '完成度 成为 6/6。': {
