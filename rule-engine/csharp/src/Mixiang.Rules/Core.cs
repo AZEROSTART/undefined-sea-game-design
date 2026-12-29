@@ -202,11 +202,22 @@ public static class WorldQueries
             .ToList();
     }
 
+    public static bool HasIdentityConflict(WorldState world, string objectId, string identity)
+    {
+        var key = $"identity:{objectId}:{identity}";
+        return world.Conflicts.Any(c =>
+            c is JsonObject co
+            && co["key"]?.GetValue<string>() == key
+            && co["type"]?.GetValue<string>() == "Identity");
+    }
+
     public static bool IsEligibleGuest(WorldState world, string id)
     {
         if (!world.Objects.TryGetValue(id, out var obj) || !obj.Exists) return false;
         if (!obj.Identities.Contains("Guest")) return false;
         if (obj.Identities.Contains("Nonexistent")) return false;
+        if (HasIdentityConflict(world, id, "Guest")) return false;
+        if (HasIdentityConflict(world, id, "Nonexistent")) return false;
         return true;
     }
 

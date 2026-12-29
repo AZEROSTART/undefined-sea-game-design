@@ -15,7 +15,13 @@ public static class TrustedSpec
     public const int TrustedSeed = 20261229;
 
     /// <summary>已实现行为验证的案例；其它必测案例只做独立结构校验。</summary>
-    public static readonly string[] CoveredCaseIds = ["bell-5of6", "combo-a-6of6"];
+    public static readonly string[] CoveredCaseIds =
+    [
+        "bell-5of6",
+        "combo-a-6of6",
+        "combo-c-three-rings",
+        "combo-c-silent-controls",
+    ];
 
     private const string TrustedGrayRulesJson =
         """{"gray.G":{"id":"gray.G","ownerKind":"gray","label":"每当回合开始且已证明的主人不是不存在者，该主人成为宾客。","subject":{"kind":"provenMaster"},"conditions":[{"kind":"Property","target":{"kind":"self"},"property":"identity","op":"notContains","value":"Nonexistent"}],"trigger":{"event":"RoundStarted"},"autoActivateOnProof":true,"action":{"kind":"Become","polarity":"add","identity":"Guest"}},"gray.L":{"id":"gray.L","ownerKind":"gray","label":"已入席的不存在者离开所在席。","subject":{"kind":"type","identity":"Nonexistent","seated":"seated"},"conditions":[],"action":{"kind":"SeatAt","polarity":"remove","target":{"kind":"seatOf","of":{"kind":"self"}},"signLegalLeave":true}},"gray.N":{"id":"gray.N","ownerKind":"gray","label":"每当合法离席，该宾客成为不存在者。","subject":{"kind":"eventSubject"},"conditions":[],"trigger":{"event":"Leave","legal":true},"action":{"kind":"Become","polarity":"add","identity":"Nonexistent"}}}""";
@@ -216,6 +222,8 @@ public sealed class VerificationResult
     public int InitialChecked { get; set; }
     public int BellChecked { get; set; }
     public int ComboAChecked { get; set; }
+    public int ComboCThreeRingsChecked { get; set; }
+    public int ComboCSilentControlsChecked { get; set; }
     public int StructureChecked { get; set; }
     public int ConfigChecked { get; set; }
     public double CupPosePositionTolerance { get; init; }
@@ -265,8 +273,8 @@ public static class ReplayVerifier
         var diffs = new List<FieldDiff>();
         var notes = new List<string>
         {
-            "验证分层：全部 6 个必测案例执行独立 v1 结构校验（顺序/步数/步序/操作签名/快照/分支）；行为重放与字段比对仅覆盖已实现案例 bell-5of6 与 combo-a-6of6。",
-            "未实现行为验证的案例（combo-c-three-rings、combo-c-silent-controls、backtrack-recovery、danger-and-safe-ending）只校验结构，不声称其玩法/预期已通过 C# 验证；Unity 运行未覆盖。",
+            "验证分层：全部 6 个必测案例执行独立 v1 结构校验（顺序/步数/步序/操作签名/快照/分支）；行为重放与字段比对覆盖已实现案例 bell-5of6、combo-a-6of6、combo-c-three-rings、combo-c-silent-controls。",
+            "未实现行为验证的案例（backtrack-recovery、danger-and-safe-ending）只校验结构，不声称其玩法/预期已通过 C# 验证；Unity 运行未覆盖。",
         };
         var configChecked = 0;
         var structureChecked = 0;
@@ -424,6 +432,8 @@ public static class ReplayVerifier
         var cases = root["cases"] as JsonArray ?? new JsonArray();
         var bellChecked = 0;
         var comboAChecked = 0;
+        var comboCThreeChecked = 0;
+        var comboCControlsChecked = 0;
         var behaviorChecked = 0;
         foreach (var required in TrustedSpec.RequiredCases)
         {
@@ -447,31 +457,61 @@ public static class ReplayVerifier
                 var prefix = $"$.cases[{caseIndex}].steps[{stepIndex}]";
                 var operation = stepNode["operation"] as JsonObject;
                 var opName = operation?["op"] is JsonValue ov && ov.TryGetValue<string>(out var s) ? s : null;
-                if (opName != "ring")
+                if (opName is not ("ring" or "silentOpen" or "backtrack"))
                 {
-                    AddDiff(diffs, $"{prefix}.operation.op", opName is null ? "missing" : "value", "ring", opName ?? "<missing>",
-                        "C# 独立行为校验当前仅覆盖已实现案例的 ring 操作；其它操作未覆盖");
+                    AddDiff(diffs, $"{prefix}.operation.op", opName is null ? "missing" : "value", "ring|silentOpen|backtrack", opName ?? "<missing>",
+                        $"C# 独立行为校验未覆盖该操作：{opName ?? "<missing>"}");
                     behaviorChecked += 1;
                     break;
                 }
-                var ruleSlots = new RuleDef?[4];
-                if (operation!["rules"] is JsonArray rulesArr)
-                {
-                    for (var i = 0; i < Math.Min(4, rulesArr.Count); i++)
-                    {
-                        ruleSlots[i] = rulesArr[i] is null ? null : RuleParser.Parse(rulesArr[i]!);
-                    }
-                }
-                var activateGray = (operation["activateGray"] as JsonArray ?? []).Select(x => x!.GetValue<string>()).ToList();
+                var activateGray = (operation!["activateGray"] as JsonArray ?? []).Select(x => x!.GetValue<string>()).ToList();
                 var grantUnlocks = (operation["grantUnlocks"] as JsonArray ?? []).Select(x => x!.GetValue<string>()).ToList();
                 try
                 {
-                    caseEngine.Ring(ruleSlots, activateGray, grantUnlocks);
+                    if (opName == "backtrack")
+                    {
+                        var toSnapshot = operation["toSnapshot"]?.GetValue<string>() ?? string.Empty;
+                        caseEngine.Backtrack(toSnapshot);
+                    }
+                    else
+                    {
+                        // 先校验原始草稿再解析，非法草稿不进入推演（与 TS prepareCommand 同层）。
+                        var rawRules = operation["rules"] as JsonArray ?? new JsonArray();
+                        var baseSnap = caseEngine.GetCurrent();
+                        var effectiveUnlocks = baseSnap.Unlocks
+                            .Concat(grantUnlocks)
+                            .Distinct(StringComparer.Ordinal)
+                            .OrderBy(x => x, StringComparer.Ordinal)
+                            .ToList();
+                        var validationIssues = DraftValidator.ValidateDraft(rawRules, baseSnap.World, effectiveUnlocks);
+                        if (validationIssues.Count > 0)
+                        {
+                            var detail = new JsonObject
+                            {
+                                ["phase"] = "validation",
+                                ["errors"] = new JsonArray(validationIssues.Select(i => (JsonNode?)i.ToJson()).ToArray()),
+                            }.ToJsonString();
+                            AddDiff(diffs, $"{prefix}.operation", "value", "ok", detail,
+                                $"{opName} 重放未成功：草稿校验未通过");
+                            behaviorChecked += 1;
+                            break;
+                        }
+                        var ruleSlots = new RuleDef?[rawRules.Count];
+                        for (var i = 0; i < rawRules.Count; i++)
+                        {
+                            ruleSlots[i] = rawRules[i] is null ? null : RuleParser.Parse(rawRules[i]!);
+                        }
+                        if (opName == "silentOpen") caseEngine.SilentOpen(ruleSlots, activateGray, grantUnlocks);
+                        else caseEngine.Ring(ruleSlots, activateGray, grantUnlocks);
+                    }
                 }
-                catch (Exception ex) when (ex is NotSupportedException or SimulationAbortException)
+                catch (Exception ex) when (ex is NotSupportedException or SimulationAbortException or RuleValidationException or KeyNotFoundException or FormatException)
                 {
-                    AddDiff(diffs, $"{prefix}.operation", "value", "C# 已覆盖的 ring 推演", ex.Message,
-                        $"C# 推演未能覆盖该输入：{ex.Message}");
+                    var detail = ex is RuleValidationException rve
+                        ? "validation: " + string.Join("; ", rve.Issues.Select(i => $"{i.Code}@{i.Path ?? i.RuleId ?? "rule"}"))
+                        : ex.Message;
+                    AddDiff(diffs, $"{prefix}.operation", "value", "C# 已覆盖的推演", detail,
+                        $"C# 推演未能覆盖该输入：{detail}");
                     behaviorChecked += 1;
                     break;
                 }
@@ -483,6 +523,8 @@ public static class ReplayVerifier
             behaviorChecked += caseChecked;
             if (required.Id == "bell-5of6") bellChecked = caseChecked;
             else if (required.Id == "combo-a-6of6") comboAChecked = caseChecked;
+            else if (required.Id == "combo-c-three-rings") comboCThreeChecked = caseChecked;
+            else if (required.Id == "combo-c-silent-controls") comboCControlsChecked = caseChecked;
         }
 
         return new VerificationResult
@@ -492,6 +534,8 @@ public static class ReplayVerifier
             InitialChecked = initialCompare.Checked,
             BellChecked = bellChecked,
             ComboAChecked = comboAChecked,
+            ComboCThreeRingsChecked = comboCThreeChecked,
+            ComboCSilentControlsChecked = comboCControlsChecked,
             StructureChecked = structureChecked,
             ConfigChecked = configChecked,
             CupPosePositionTolerance = effectivePos,

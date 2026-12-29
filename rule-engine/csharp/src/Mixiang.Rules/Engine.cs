@@ -116,7 +116,7 @@ public sealed class RuleEngine
         foreach (var rule in activePlayerRules
                      .Where(r => r is not null)
                      .Select(r => r!)
-                     .OrderBy(r => r.Id, StringComparer.Ordinal))
+                     .OrderBy(r => r.Id, JsCollation.Comparer.Instance))
         {
             rules.Add(rule.Raw.DeepClone());
         }
@@ -150,10 +150,50 @@ public sealed class RuleEngine
     /// <summary>提交一次敲钟（ring）输入；rules 为满 4 槽（可含 null）的输入规则。</summary>
     public Snapshot Ring(RuleDef?[] rules, IReadOnlyList<string>? activateGray = null, IReadOnlyList<string>? grantUnlocks = null)
     {
+        return OpenRound(rules, silentOpen: false, activateGray, grantUnlocks);
+    }
+
+    /// <summary>提交一次静默开轮（silentOpen）：不产生输入钟响，只消费回合开始与规则连锁。</summary>
+    public Snapshot SilentOpen(RuleDef?[] rules, IReadOnlyList<string>? activateGray = null, IReadOnlyList<string>? grantUnlocks = null)
+    {
+        return OpenRound(rules, silentOpen: true, activateGray, grantUnlocks);
+    }
+
+    /// <summary>回溯到时间线已有快照：只改当前指针，不删除旧分支、不新增快照。</summary>
+    public Snapshot Backtrack(string snapshotId)
+    {
+        if (!Timeline.TryGetValue(snapshotId, out var snapshot))
+        {
+            throw new KeyNotFoundException($"快照不存在：{snapshotId}");
+        }
+        _currentSnapshotId = snapshotId;
+        return snapshot;
+    }
+
+    private Snapshot OpenRound(RuleDef?[] rules, bool silentOpen, IReadOnlyList<string>? activateGray, IReadOnlyList<string>? grantUnlocks)
+    {
         if (activateGray is { Count: > 0 }) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
         if (grantUnlocks is { Count: > 0 }) throw new NotSupportedException("UNLOCK_TOKENS_NOT_COVERED");
         var baseSnap = GetCurrent();
         if (baseSnap.ActiveGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
+
+        // 草稿校验先于任何状态/序号变更：支持动作的非法草稿被拒绝后时间线保持不变。
+        var rawDraft = new JsonArray();
+        if (rules is not null)
+        {
+            foreach (var r in rules)
+            {
+                rawDraft.Add(r is null ? null : r.Raw.DeepClone());
+            }
+        }
+        var effectiveUnlocks = baseSnap.Unlocks
+            .Concat(grantUnlocks ?? [])
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+        var issues = DraftValidator.ValidateDraft(rawDraft, baseSnap.World, effectiveUnlocks);
+        if (issues.Count > 0) throw new RuleValidationException(issues);
+
         var padded = PadRules(rules);
         var activePlayerRules = padded.Select(r => r).ToArray();
         var activeGrayRules = baseSnap.ActiveGrayRules.ToList();
@@ -177,7 +217,7 @@ public sealed class RuleEngine
             .Where(key => keptRuleIds.Contains(key.Split('|')[0]))
             .ToList();
 
-        var result = SimulateRing(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks);
+        var result = SimulateOpen(baseSnap, activePlayerRules, activeGrayRules, unlocks, initialLocks, silentOpen);
         var snapshotId = $"snap.{++_snapshotSeq:D4}";
         var branchId = baseSnap.Children.Count == 0 ? baseSnap.BranchId : $"branch:{snapshotId}";
         var snapshot = new Snapshot
@@ -306,7 +346,7 @@ public sealed class RuleEngine
         public List<string> TriggerLocks { get; init; } = [];
     }
 
-    private SimResult SimulateRing(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules, List<string> unlocks, List<string> initialLocks)
+    private SimResult SimulateOpen(Snapshot baseSnap, RuleDef?[] activePlayerRules, List<string> activeGrayRules, List<string> unlocks, List<string> initialLocks, bool silentOpen)
     {
         if (activeGrayRules.Count > 0) throw new NotSupportedException("GRAY_RULES_NOT_COVERED");
         var working = baseSnap.World.Clone();
@@ -345,27 +385,30 @@ public sealed class RuleEngine
         }
 
         queue.Add(MakeEvent("RoundStarted", "system.round", "system"));
-        var bellIds = working.Objects.Keys
-            .OrderBy(k => k, StringComparer.Ordinal)
-            .Where(id => working.Objects[id].Type == "Bell" && working.Objects[id].Exists)
-            .ToList();
-        if (bellIds.Count == 0)
+        if (!silentOpen)
         {
-            throw new SimulationAbortException("CounterOverflow", "找不到可响起的钟");
+            var bellIds = working.Objects.Keys
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .Where(id => working.Objects[id].Type == "Bell" && working.Objects[id].Exists)
+                .ToList();
+            if (bellIds.Count == 0)
+            {
+                throw new SimulationAbortException("CounterOverflow", "找不到可响起的钟");
+            }
+            queue.Add(MakeEvent("BellRung", "system.ringInput", "input", subjectId: bellIds[0], targetId: bellIds[0]));
         }
-        queue.Add(MakeEvent("BellRung", "system.ringInput", "input", subjectId: bellIds[0], targetId: bellIds[0]));
 
         var trace = new List<StepTrace>();
         var eventLog = new List<EventLogEntry>();
         var steps = 0;
-        var needsReview = false;
+        var needsReview = silentOpen;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var locks = new HashSet<string>(initialLocks, StringComparer.Ordinal);
 
         var orderedRules = activePlayerRules
             .Where(r => r is not null)
             .Select(r => r!)
-            .OrderBy(r => r.Id, StringComparer.Ordinal)
+            .OrderBy(r => r.Id, JsCollation.Comparer.Instance)
             .ToList();
 
         while (queue.Count > 0 || needsReview)
@@ -1093,7 +1136,7 @@ public sealed class RuleEngine
                     Raw = g.Select(x => x.Source).ToList(),
                     Sources = ExprEvaluator.SortedUnique(g.Select(x => x.Source.RuleId)),
                 })
-                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .OrderBy(g => g.Key, JsCollation.Comparer.Instance)
                 .ToList();
             if (groups.Count == 1)
             {
@@ -1166,7 +1209,7 @@ public sealed class RuleEngine
 
         // 3) IdentitySet：集合可合并；同轮同一身份增删互斥。
         foreach (var entry in collector.Identities.Values
-                     .OrderBy(e => $"{e.ObjectId}|{e.Identity}", StringComparer.Ordinal)
+                     .OrderBy(e => $"{e.ObjectId}|{e.Identity}", JsCollation.Comparer.Instance)
                      .ToList())
         {
             if (!working.Objects.TryGetValue(entry.ObjectId, out var obj)) continue;
@@ -1277,12 +1320,12 @@ public sealed class RuleEngine
             }
             list.Add(source);
         }
-        foreach (var p in collector.SeatEnters.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", StringComparer.Ordinal))
+        foreach (var p in collector.SeatEnters.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", JsCollation.Comparer.Instance))
         {
             AddSeatValue(guestValues, p.GuestId, p.SeatId, p.Source);
             AddSeatValue(seatValues, p.SeatId, p.GuestId, p.Source);
         }
-        foreach (var p in collector.SeatLeaves.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", StringComparer.Ordinal))
+        foreach (var p in collector.SeatLeaves.OrderBy(x => $"{x.GuestId}|{x.SeatId}|{x.Source.RuleId}", JsCollation.Comparer.Instance))
         {
             AddSeatValue(guestValues, p.GuestId, null, p.Source);
             AddSeatValue(seatValues, p.SeatId, null, p.Source);
@@ -1292,7 +1335,7 @@ public sealed class RuleEngine
         JsonArray ToConflictValues(Dictionary<string, List<ProposalSource>> inner)
         {
             var arr = new JsonArray();
-            foreach (var (vk, sources) in inner.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            foreach (var (vk, sources) in inner.OrderBy(kv => kv.Key, JsCollation.Comparer.Instance))
             {
                 var value = vk == "null" ? null : JsonNode.Parse(vk);
                 arr.Add(new JsonObject
@@ -1484,7 +1527,7 @@ public sealed class RuleEngine
 
         // 5) Ring：每个成功提案产生一次钟响事件（计数在消费事件时递增）
         foreach (var r in collector.Rings
-                     .OrderBy(x => $"{x.Source.RuleId}|{x.ObjectId}", StringComparer.Ordinal)
+                     .OrderBy(x => $"{x.Source.RuleId}|{x.ObjectId}", JsCollation.Comparer.Instance)
                      .ToList())
         {
             AcceptSources([r.Source]);
@@ -1497,7 +1540,7 @@ public sealed class RuleEngine
         // 6) Raise：同人同杯合并；成功者恰好覆盖步首全部有效入席宾客且非空时派发一次全员举杯
         var stepStartSeated = WorldQueries.EffectiveSeatedGuests(view);
         var successfulRaisers = new HashSet<string>(StringComparer.Ordinal);
-        var raiseList = collector.Raises.Values.OrderBy(r => r.Key, StringComparer.Ordinal).ToList();
+        var raiseList = collector.Raises.Values.OrderBy(r => r.Key, JsCollation.Comparer.Instance).ToList();
         foreach (var r in raiseList)
         {
             AcceptSources(r.Sources);
@@ -1558,6 +1601,44 @@ public sealed class RuleEngine
         }).ToList();
         if (working.RoundStats.RaiseRecords.Count != beforePrune) result.Diff.Add("pruneInvalidRaiseRecords");
 
+        // 7) 失去宾客身份但仍有占座边：生成 ResidualSeat 冲突与阻断异常（不能悄悄删除占座）。
+        working.Conflicts.RemoveAll(c => c is JsonObject co && co["type"]?.GetValue<string>() == "ResidualSeat");
+        foreach (var guestId in working.Relations.SeatedAt.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+        {
+            var seatId = working.Relations.SeatedAt[guestId];
+            if (working.Objects.TryGetValue(guestId, out var guest) && guest.Exists && !guest.Identities.Contains("Guest"))
+            {
+                var key = $"residual:{guestId}@{seatId}";
+                var message = $"席位 {seatId} 仍记得一个已不是宾客的对象 {guestId}";
+                UpsertConflict(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "ResidualSeat",
+                    ["property"] = "Identity",
+                    ["objectId"] = guestId,
+                    ["oldValue"] = seatId,
+                    ["values"] = new JsonArray(new JsonObject
+                    {
+                        ["value"] = "SeatedWithoutGuest",
+                        ["sources"] = new JsonArray((JsonNode?)JsonValue.Create("system.qualification")),
+                        ["gray"] = false,
+                    }),
+                    ["sources"] = new JsonArray((JsonNode?)JsonValue.Create("system.qualification")),
+                    ["message"] = message,
+                });
+                AddAnomaly(working, new JsonObject
+                {
+                    ["key"] = key,
+                    ["type"] = "ResidualSeat",
+                    ["message"] = message,
+                    ["subjectId"] = guestId,
+                    ["seatId"] = seatId,
+                    ["blocking"] = true,
+                    ["details"] = new JsonObject { ["guestId"] = guestId, ["seatId"] = seatId },
+                });
+            }
+        }
+
         foreach (var list in result.ProducedEventIdsByFire.Values) list.Sort();
         return result;
     }
@@ -1567,12 +1648,12 @@ public sealed class RuleEngine
         return events
             .Select((e, index) => (e, index))
             .OrderBy(x => Vocabulary.EventPriority[x.e.Type])
-            .ThenBy(x => x.e.SourceRuleId ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(x => x.e.SubjectId ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(x => x.e.TargetId ?? string.Empty, StringComparer.Ordinal)
-            .ThenBy(x => x.e.Type, StringComparer.Ordinal)
-            .ThenBy(x => x.e.Members is null ? string.Empty : string.Join(",", x.e.Members), StringComparer.Ordinal)
-            .ThenBy(x => x.e.Legal is null ? string.Empty : (x.e.Legal.Value ? "true" : "false"), StringComparer.Ordinal)
+            .ThenBy(x => x.e.SourceRuleId ?? string.Empty, JsCollation.Comparer.Instance)
+            .ThenBy(x => x.e.SubjectId ?? string.Empty, JsCollation.Comparer.Instance)
+            .ThenBy(x => x.e.TargetId ?? string.Empty, JsCollation.Comparer.Instance)
+            .ThenBy(x => x.e.Type, JsCollation.Comparer.Instance)
+            .ThenBy(x => x.e.Members is null ? string.Empty : string.Join(",", x.e.Members), JsCollation.Comparer.Instance)
+            .ThenBy(x => x.e.Legal is null ? string.Empty : (x.e.Legal.Value ? "true" : "false"), JsCollation.Comparer.Instance)
             .ThenBy(x => x.index)
             .Select(x => x.e)
             .ToList();

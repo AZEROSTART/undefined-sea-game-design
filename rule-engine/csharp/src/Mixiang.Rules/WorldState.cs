@@ -362,11 +362,11 @@ public sealed class WorldState
             {
                 RaiseRecords = RoundStats.RaiseRecords
                     .Select(r => r.Clone())
-                    .OrderBy(r => $"{r.GuestId}|{r.SeatId}|{r.CupId}", StringComparer.Ordinal)
+                    .OrderBy(r => $"{r.GuestId}|{r.SeatId}|{r.CupId}", JsCollation.Comparer.Instance)
                     .ToList(),
                 LegalLeaves = RoundStats.LegalLeaves
                     .Select(r => r.Clone())
-                    .OrderBy(r => $"{r.SeatId}|{r.GuestId}|{r.IssuerRuleId}", StringComparer.Ordinal)
+                    .OrderBy(r => $"{r.SeatId}|{r.GuestId}|{r.IssuerRuleId}", JsCollation.Comparer.Instance)
                     .ToList(),
                 EventCounts = SortedDict(RoundStats.EventCounts),
                 Streaks = SortedDict(RoundStats.Streaks),
@@ -374,11 +374,11 @@ public sealed class WorldState
             },
             Anomalies = Anomalies
                 .Select(a => a?.DeepClone())
-                .OrderBy(a => a?["key"]?.GetValue<string>() ?? string.Empty, StringComparer.Ordinal)
+                .OrderBy(a => a?["key"]?.GetValue<string>() ?? string.Empty, JsCollation.Comparer.Instance)
                 .ToList(),
             Conflicts = Conflicts
                 .Select(c => NormalizeConflict(c))
-                .OrderBy(c => c?["key"]?.GetValue<string>() ?? string.Empty, StringComparer.Ordinal)
+                .OrderBy(c => c?["key"]?.GetValue<string>() ?? string.Empty, JsCollation.Comparer.Instance)
                 .ToList(),
             ProofTags = new Dictionary<string, ProofTags>(StringComparer.Ordinal),
             ProofLedger = ProofLedger.Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList(),
