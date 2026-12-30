@@ -2,8 +2,8 @@
   "exitCode": 0,
   "status": {
     "entries": [],
-    "cursor": 13,
-    "session": "2f1124b4abf542d5a129f71311bb96db",
+    "cursor": 17,
+    "session": "c7d3270069424363af162c35d8027c20",
     "returned": 0,
     "dropped": false,
     "reset": false,
@@ -13,8 +13,8 @@
       "log": 0
     },
     "groundTruth": {
-      "sampledUtc": "2026-12-30T06:11:52.537909Z",
-      "ageMs": 30,
+      "sampledUtc": "2026-12-30T06:22:02.266976Z",
+      "ageMs": 211,
       "compilationFailed": true,
       "compiling": false,
       "consoleErrors": 1,

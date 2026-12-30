@@ -14,7 +14,7 @@
     "runInBackground": true,
     "autoTick": true,
     "autoTickIntervalMs": 16,
-    "lastHeartbeat": "2026-12-30T06:11:58.129162Z",
+    "lastHeartbeat": "2026-12-30T06:22:08.406801Z",
     "projectPath": "<project>",
     "unityVersion": "6000.7.1f1",
     "role": "main",
@@ -30,7 +30,7 @@
     "RunInBackground": true,
     "TargetFrameRate": 60,
     "TimeScale": 1.0,
-    "RealTimeSinceStartup": 0.3117838,
+    "RealTimeSinceStartup": 0.6110986,
     "FrameCount": 4,
     "LoadedLevelName": "SixthSeat",
     "LoadedLevelBuildIndex": 0,
@@ -45,14 +45,14 @@
       "GpuTimingAvailable": false,
       "CpuFrameTimeMs": 0.0,
       "GpuFrameTimeMs": 0.0,
-      "TotalAllocatedMemory": 654519968,
-      "TotalReservedMemory": 1130226128,
-      "MonoUsedSize": 83001344,
-      "MonoHeapSize": 118079488,
-      "GcMemory": 83001344,
+      "TotalAllocatedMemory": 726530117,
+      "TotalReservedMemory": 1385436016,
+      "MonoUsedSize": 94539776,
+      "MonoHeapSize": 129810432,
+      "GcMemory": 94539776,
       "Counters": {}
     },
     "PipelineDriver": null,
-    "Timestamp": "2026-12-30T06:11:58.170028Z"
+    "Timestamp": "2026-12-30T06:22:08.449413Z"
   }
 }

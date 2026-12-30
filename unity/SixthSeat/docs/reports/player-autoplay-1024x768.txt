@@ -72,55 +72,55 @@ PASS  urp-pipeline-active  [UniversalRenderPipelineAsset]
 PASS  assets-loaded-in-runtime  [meshes=31 cameras=2 materials=42]
 PASS  two-cameras-hero-survey  [active=Hero heroFov=24.9 surveyFov=31.0]
 PASS  glb-materials-use-urp-lit  [Universal Render Pipeline/Lit]
-PASS  scene-renderers-visible-after-camera-render  [visibleRenderers=31 cameraPos=(0.00, 6.10, -14.00) fwd=(0.00, -0.29, 0.96) graphics=Metal]
-INFO  layout=screen1024x768 scale=0.853 leftPanel=(12.0,62.0,288.0x651.0) rightPanel=(828.0,62.0,360.0x332.0)
-INFO  controls.s0=camera.Hero=1056,18 camera.Survey=1141,18 clearEvidence=215,163 clearFocus=210,106 cup.01=144,218 cup.02=144,246 cup.03=144,274 cup.04=144,302 cup.05=144,330 cup.06=144,358 focus=77,106 restart=195,413 retain=82,163 slot1.Action.left=905,244 slot1.Action.right=1156,244 slot1.Cond1.left=905,194 slot1.Cond1.right=1155,194 slot1.Cond2.left=905,218 slot1.Cond2.right=1155,218 slot1.Subject.left=905,144 slot1.Subject.right=1155,144 slot1.Trigger.left=905,168 slot1.Trigger.right=1155,168 slot1.clear=1142,116 slot2.add=1128,282 slot3.add=1128,322 slot4.add=1128,364 undo=62,413
+PASS  scene-renderers-visible-after-camera-render  [visibleRenderers=32 cameraPos=(0.00, 6.10, -14.00) fwd=(0.00, -0.29, 0.96) graphics=Metal]
+INFO  layout=screen1024x768 scale=0.853 leftPanel=(0.0,0.0,0.0x0.0) rightPanel=(0.0,0.0,0.0x0.0)
+INFO  controls.s0=camera.Hero=1018,24 camera.Survey=1125,24 clearFocus=504,831 focus=392,831 restart=695,831 toggle.diagnostics=894,831 toggle.rules=800,831 undo=604,831
 PASS  s0-initial-snapshot  [snap=snap.0000 round=0 completion=0 hash=c3477da0a930]
 PASS  s0-cup06-landed-on-saucer-in-render  [cup06=(0.00, 1.61, -2.02) (glb default y=1.99 → rest y=1.605) cup01.y=1.6050]
 PASS  s0-no-anomaly-indicator
-PASS  s0-frame-rendered-not-blank  [初态 S0：6361/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
-PASS  focus-cup06-frame-rendered  [注视 cup.06：6367/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  s0-frame-rendered-not-blank  [初态 S0：7747/10275 画布采样像素非背景（1024x768，逻辑区域 x[324,760)）]
+PASS  focus-cup06-frame-rendered  [注视 cup.06：7763/10275 画布采样像素非背景（1024x768，逻辑区域 x[324,760)）]
 PASS  cups-pick-select-focus-all-hero  [cup.06 clicked@(518,296) → snap.0006 focusId=cup.06]
-INFO  camera=Hero screen=1024x768 panelL=(12.0,62.0,288.0x806.0) panelR=(828.0,62.0,360.0x332.0) cups=cup.01@(278,350) cup.02@(334,418) cup.03@(507,441) cup.04@(683,420) cup.05@(749,353) cup.06@(518,296)
-PASS  ui-hit-area-visible-intercepts-and-transparent-passes-hero  [rightPanel=(828.0,62.0,360.0x332.0) insideBlocks=True belowPoint=(840,412) inPanelColumn=True belowPasses=True topBlocks=True logical=1200x900]
+INFO  camera=Hero screen=1024x768 panelL=(0.0,0.0,0.0x0.0) panelR=(0.0,0.0,0.0x0.0) cups=cup.01@(278,350) cup.02@(334,418) cup.03@(507,441) cup.04@(683,420) cup.05@(749,353) cup.06@(518,296)
+PASS  ui-hit-area-visible-intercepts-and-transparent-passes-hero  [collapsedDefault=True formerColumnsPass=True/True rightPanel=(828.0,68.0,360.0x356.0) insideBlocks=True belowPoint=(840,442) inPanelColumn=True belowPasses=True topBlocks=True dockBlocks=True logical=1200x900]
 PASS  clear-focus-in-player-hero  [snap=snap.0007 focus=null]
 PASS  cups-pick-select-focus-all-survey  [cup.06 clicked@(478,216) → snap.0013 focusId=cup.06]
-INFO  camera=Survey screen=1024x768 panelL=(12.0,62.0,288.0x806.0) panelR=(828.0,62.0,360.0x332.0) cups=cup.01@(329,362) cup.02@(392,521) cup.03@(543,560) cup.04@(672,476) cup.05@(674,304) cup.06@(478,216)
-PASS  ui-hit-area-visible-intercepts-and-transparent-passes-survey  [rightPanel=(828.0,62.0,360.0x332.0) insideBlocks=True belowPoint=(840,412) inPanelColumn=True belowPasses=True topBlocks=True logical=1200x900]
+INFO  camera=Survey screen=1024x768 panelL=(0.0,0.0,0.0x0.0) panelR=(0.0,0.0,0.0x0.0) cups=cup.01@(329,362) cup.02@(392,521) cup.03@(543,560) cup.04@(672,476) cup.05@(674,304) cup.06@(478,216)
+PASS  ui-hit-area-visible-intercepts-and-transparent-passes-survey  [collapsedDefault=True formerColumnsPass=True/True rightPanel=(828.0,68.0,360.0x356.0) insideBlocks=True belowPoint=(840,442) inPanelColumn=True belowPasses=True topBlocks=True dockBlocks=True logical=1200x900]
 PASS  clear-focus-in-player-survey  [snap=snap.0014 focus=null]
 PASS  survey-glass-bell-click-real-path  [at=(394,448) action=ring target=bell.01]
 PASS  survey-first-bell-5of6  [snap=snap.0015 completion=5 raise=5]
-PASS  survey-first-bell-anomaly-rendered  [cup06Lift=0.3668 anomalyOn=True]
-PASS  survey-bell-5of6-frame-rendered  [Survey 机位首响 5/6：8442/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  survey-first-bell-anomaly-rendered  [cup06Lift=0.3673 anomalyOn=True]
+PASS  survey-bell-5of6-frame-rendered  [Survey 机位首响 5/6：9454/10275 画布采样像素非背景（1024x768，逻辑区域 x[324,760)）]
 PASS  restart-s0-ready-for-bell  [slots=草稿,空,空,空]
 PASS  click-glass-bell-raycast-pick  [at=(379,633) status=pick action=ring target=bell.01 candidates=1]
 PASS  first-bell-ring-event-driven-5of6  [snap=snap.0001 round=1 completion=5 hash=03bb9d5896fc repeat=03bb9d5896fc raise=cup.01,cup.02,cup.03,cup.04,cup.05]
 PASS  first-ring-no-anomaly-before-open-is-false  [seat.06 resolved=False reason=EmptySeatNoLegalLeave]
-PASS  raise-animation-staggered-in-player  [t+0.30s cup01Lift=0.1745 cup05Lift=0.0000]
+PASS  raise-animation-staggered-in-player  [t+0.30s cup01Lift=0.1760 cup05Lift=0.0000]
 PASS  settled-after-first-ring-cups-raised-cup06-anomaly  [lifts=[0.385,0.385,0.385,0.385,0.385,0.290] anomalyOn=True tagProjected=True]
-PASS  first-ring-5of6-frame-rendered  [5/6 第六杯悬空：6460/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  first-ring-5of6-frame-rendered  [5/6 第六杯悬空：7910/10275 画布采样像素非背景（1024x768，逻辑区域 x[324,760)）]
 PASS  player-retain-and-clear-evidence  [retained=cup.06:悬空 cleared=True]
 PASS  undo-resets-to-s0-cup06-back-on-saucer  [snap=snap.0000 cup06Pos=(0.00, 1.61, -2.02) cup01Lift=0.0000 anomalyOn=False]
-PASS  undo-s0-frame-rendered  [撤销回 S0：6384/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  undo-s0-frame-rendered  [撤销回 S0：7789/10275 画布采样像素非背景（1024x768，逻辑区域 x[324,760)）]
 PASS  re-ring-after-undo-branches-from-s0  [snap=snap.0002 parent=snap.0000 branch=branch:snap.0002 completion=5]
 PASS  undo-again-back-to-s0
 PASS  four-slot-combo-a-assembled-valid  [issues=0 labels=槽1:每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。 | 槽2:若该席位没有入席者：任一席位 → 成为 宾客。 | 槽3:具有宾客身份且未入席的席位 → 入席 自己。 | 槽4:若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。]
-INFO  controls.comboA=camera.Hero=1056,18 camera.Survey=1141,18 clearEvidence=215,163 clearFocus=210,106 cup.01=144,218 cup.02=144,246 cup.03=144,274 cup.04=144,302 cup.05=144,330 cup.06=144,358 focus=77,106 restart=195,413 retain=82,163 slot1.Action.left=905,244 slot1.Action.right=1156,244 slot1.Cond1.left=905,194 slot1.Cond1.right=1155,194 slot1.Cond2.left=905,218 slot1.Cond2.right=1155,218 slot1.Subject.left=905,144 slot1.Subject.right=1155,144 slot1.Trigger.left=905,168 slot1.Trigger.right=1155,168 slot1.add=1128,116 slot1.clear=1142,116 slot2.Action.left=905,410 slot2.Action.right=1155,410 slot2.Cond1.left=905,360 slot2.Cond1.right=1155,360 slot2.Cond2.left=905,384 slot2.Cond2.right=1155,384 slot2.Subject.left=905,310 slot2.Subject.right=1155,310 slot2.Trigger.left=905,334 slot2.Trigger.right=1155,334 slot2.add=1128,282 slot2.clear=1142,282 slot3.Action.left=905,576 slot3.Action.right=1155,576 slot3.Cond1.left=905,526 slot3.Cond1.right=1155,526 slot3.Cond2.left=905,550 slot3.Cond2.right=1155,550 slot3.Subject.left=905,476 slot3.Subject.right=1155,476 slot3.Trigger.left=905,500 slot3.Trigger.right=1155,500 slot3.add=1128,322 slot3.clear=1142,448 slot4.Action.left=905,742 slot4.Action.right=1155,742 slot4.Cond1.left=905,692 slot4.Cond1.right=1155,692 slot4.Cond2.left=905,716 slot4.Cond2.right=1155,716 slot4.Subject.left=905,642 slot4.Subject.right=1155,642 slot4.Trigger.left=905,666 slot4.Trigger.right=1155,666 slot4.add=1128,364 slot4.clear=1142,614 undo=62,413
-PASS  four-slot-combo-a-frame-rendered  [拼好四槽：6368/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+INFO  controls.comboA=camera.Hero=1018,24 camera.Survey=1125,24 clearFocus=504,831 focus=392,831 restart=695,831 rules.close=1144,90 slot1.Action.left=905,274 slot1.Action.right=1156,274 slot1.Cond1.left=905,224 slot1.Cond1.right=1155,224 slot1.Cond2.left=905,248 slot1.Cond2.right=1155,248 slot1.Subject.left=905,174 slot1.Subject.right=1155,174 slot1.Trigger.left=905,198 slot1.Trigger.right=1155,198 slot1.clear=1142,146 slot2.Action.left=905,440 slot2.Action.right=1155,440 slot2.Cond1.left=905,390 slot2.Cond1.right=1155,390 slot2.Cond2.left=905,414 slot2.Cond2.right=1155,414 slot2.Subject.left=905,340 slot2.Subject.right=1155,340 slot2.Trigger.left=905,364 slot2.Trigger.right=1155,364 slot2.clear=1142,312 slot3.Action.left=905,606 slot3.Action.right=1155,606 slot3.Cond1.left=905,556 slot3.Cond1.right=1155,556 slot3.Cond2.left=905,580 slot3.Cond2.right=1155,580 slot3.Subject.left=905,506 slot3.Subject.right=1155,506 slot3.Trigger.left=905,530 slot3.Trigger.right=1155,530 slot3.clear=1142,478 slot4.Action.left=905,772 slot4.Action.right=1155,772 slot4.Cond1.left=905,722 slot4.Cond1.right=1155,722 slot4.Cond2.left=905,746 slot4.Cond2.right=1155,746 slot4.Subject.left=905,672 slot4.Subject.right=1155,672 slot4.Trigger.left=905,696 slot4.Trigger.right=1155,696 slot4.clear=1142,644 toggle.diagnostics=894,831 toggle.rules=800,831 undo=604,831
+PASS  four-slot-combo-a-frame-rendered  [拼好四槽：8732/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  combo-a-first-ring-5of6-and-hash  [snap=snap.0001 round=1 completion=5 hash=386fd55ae8e4 reference=386fd55ae8e4 raise=cup.01,cup.02,cup.03,cup.04,cup.05]
 PASS  combo-a-first-ring-state-facts-in-player  [seat06 guest=True seatedSelf=True cup06Owner=seat.06 raiseRecords=5]
 PASS  combo-a-first-ring-cup06-on-saucer-not-anomaly  [cup06Lift=0.0000 anomalyOn=False]
-PASS  combo-a-first-5of6-frame-rendered  [组合 A 首响 5/6：6459/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  combo-a-first-5of6-frame-rendered  [组合 A 首响 5/6：8937/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  combo-a-second-ring-6of6-and-hash  [snap=snap.0002 round=2 completion=6 hash=ebbda346a159 raise=cup.01,cup.02,cup.03,cup.04,cup.05,cup.06 seat06Via=Fulfillment]
 PASS  combo-a-second-ring-cup06-raised-in-render  [cup06Lift=0.3850 anomalyOn=False]
-PASS  combo-a-second-6of6-frame-rendered  [组合 A 再响 6/6：6460/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  combo-a-second-6of6-frame-rendered  [组合 A 再响 6/6：8992/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  camera-survey-active
-PASS  survey-camera-frame-rendered  [Survey 机位 6/6：8405/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  survey-camera-frame-rendered  [Survey 机位 6/6：10551/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  undo-one-step-back-to-combo-a-5of6  [snap=snap.0001 completion=5 cup06Lift=0.0000 slotsReloaded=True]
-PASS  undo-combo-a-frame-rendered  [撤销回 5/6：6460/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  undo-combo-a-frame-rendered  [撤销回 5/6：8985/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  restart-back-to-s0-from-combo-a  [slots=草稿,空,空,空]
-PASS  restart-s0-frame-rendered  [重开回 S0：6368/12056 画布采样像素非背景（1024x768，逻辑区域 x[308,820)）]
+PASS  restart-s0-frame-rendered  [重开回 S0：8817/11645 画布采样像素非背景（1024x768，逻辑区域 x[324,820)）]
 PASS  bell-double-click-gate-in-player  [firstPick=True secondPick=True rejectedDelta=1 round=1 completion=5 timeline=2]
-INFO  clicks: bellAccepted=6 bellRejected=1 uiButtons=0 uiFields=0 canvasPointers=19 uiActions=60 lastAction=restart pickCalls=19 ringSubmits=6 focusSubmits=14 undo=3 restart=4
+INFO  clicks: bellAccepted=6 bellRejected=1 uiButtons=0 uiFields=0 canvasPointers=19 uiActions=65 lastAction=restart pickCalls=19 ringSubmits=6 focusSubmits=14 undo=3 restart=4
 MIXIANG_UNITY_AUTOPLAY_RESULT PASS passed=49 failed=0
 === MIXIANG_UNITY_AUTOPLAY_END ===
