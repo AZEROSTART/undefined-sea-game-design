@@ -1,0 +1,303 @@
+{
+  "ok": true,
+  "error": "",
+  "capturedAtUtc": "2026-12-30T06:13:03.0265520Z",
+  "unityVersion": "6000.7.1f1",
+  "playMode": "playing",
+  "isPlaying": true,
+  "sceneName": "SixthSeat",
+  "scenePath": "Assets/Scenes/SixthSeat.unity",
+  "sceneDirty": false,
+  "snapshotId": "snap.0001",
+  "parentId": "snap.0000",
+  "round": 1,
+  "branchId": "main",
+  "completion": 5,
+  "resultHash": "03bb9d5896fc9594b1a2c69240f831e2f43a8177c564a89c15366cf09dae11ba",
+  "focusId": "",
+  "selectedId": "bell.01",
+  "lastMessage": "钟响 → 第 1 轮 · 完成度 5/6 · 举杯事件 5 只（cup.01、cup.02、cup.03、cup.04、cup.05）· 钟响事件 1 次 · 快照 snap.0001 · 哈希 03bb9d58",
+  "lastError": "",
+  "timelineCount": 2,
+  "ringCount": 1,
+  "focusSubmitCount": 24,
+  "undoCount": 0,
+  "restartCount": 1,
+  "slots": [
+    {
+      "slot": 1,
+      "present": true,
+      "label": "每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。",
+      "dirty": false,
+      "subject": 0,
+      "trigger": 1,
+      "cond1": 0,
+      "cond2": 0,
+      "action": 0
+    },
+    {
+      "slot": 2,
+      "present": false,
+      "label": "",
+      "dirty": false,
+      "subject": -1,
+      "trigger": -1,
+      "cond1": -1,
+      "cond2": -1,
+      "action": -1
+    },
+    {
+      "slot": 3,
+      "present": false,
+      "label": "",
+      "dirty": false,
+      "subject": -1,
+      "trigger": -1,
+      "cond1": -1,
+      "cond2": -1,
+      "action": -1
+    },
+    {
+      "slot": 4,
+      "present": false,
+      "label": "",
+      "dirty": false,
+      "subject": -1,
+      "trigger": -1,
+      "cond1": -1,
+      "cond2": -1,
+      "action": -1
+    }
+  ],
+  "draftValid": true,
+  "draftIssueCount": 0,
+  "eventLog": [
+    "已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。",
+    "钟响 → 第 1 轮 · 完成度 5/6 · 举杯事件 5 只（cup.01、cup.02、cup.03、cup.04、cup.05）· 钟响事件 1 次 · 快照 snap.0001 · 哈希 03bb9d58"
+  ],
+  "cups": [
+    {
+      "id": "cup.01",
+      "raised": true,
+      "owner": "guest.01",
+      "ownerLabel": "guest.01",
+      "seatId": "seat.01",
+      "occupant": "guest.01",
+      "anomaly": false,
+      "phase": "已举杯",
+      "exists": true,
+      "lift": 0.38499999046325684,
+      "localX": -1.88583242893219,
+      "localY": 1.9900000095367432,
+      "localZ": -0.7239032983779907,
+      "restY": 1.6050000190734863
+    },
+    {
+      "id": "cup.02",
+      "raised": true,
+      "owner": "guest.02",
+      "ownerLabel": "guest.02",
+      "seatId": "seat.02",
+      "occupant": "guest.02",
+      "anomaly": false,
+      "phase": "已举杯",
+      "exists": true,
+      "lift": 0.38499999046325684,
+      "localX": -1.591781735420227,
+      "localY": 1.9900000095367432,
+      "localZ": 1.243636131286621,
+      "restY": 1.6050000190734863
+    },
+    {
+      "id": "cup.03",
+      "raised": true,
+      "owner": "guest.03",
+      "ownerLabel": "guest.03",
+      "seatId": "seat.03",
+      "occupant": "guest.03",
+      "anomaly": false,
+      "phase": "已举杯",
+      "exists": true,
+      "lift": 0.38499999046325684,
+      "localX": 0.0,
+      "localY": 1.9900000095367432,
+      "localZ": 2.0199999809265137,
+      "restY": 1.6050000190734863
+    },
+    {
+      "id": "cup.04",
+      "raised": true,
+      "owner": "guest.04",
+      "ownerLabel": "guest.04",
+      "seatId": "seat.04",
+      "occupant": "guest.04",
+      "anomaly": false,
+      "phase": "已举杯",
+      "exists": true,
+      "lift": 0.38499999046325684,
+      "localX": 1.591781735420227,
+      "localY": 1.9900000095367432,
+      "localZ": 1.243636131286621,
+      "restY": 1.6050000190734863
+    },
+    {
+      "id": "cup.05",
+      "raised": true,
+      "owner": "guest.05",
+      "ownerLabel": "guest.05",
+      "seatId": "seat.05",
+      "occupant": "guest.05",
+      "anomaly": false,
+      "phase": "已举杯",
+      "exists": true,
+      "lift": 0.38499999046325684,
+      "localX": 1.88583242893219,
+      "localY": 1.9900000095367432,
+      "localZ": -0.7239032983779907,
+      "restY": 1.6050000190734863
+    },
+    {
+      "id": "cup.06",
+      "raised": false,
+      "owner": "",
+      "ownerLabel": "无主",
+      "seatId": "seat.06",
+      "occupant": "",
+      "anomaly": true,
+      "phase": "悬空异常（无主）",
+      "exists": true,
+      "lift": 0.29720330238342285,
+      "localX": 0.029421333223581314,
+      "localY": 1.9022033214569092,
+      "localZ": -2.0445055961608887,
+      "restY": 1.6050000190734863
+    }
+  ],
+  "seats": [
+    {
+      "id": "seat.01",
+      "resolved": true,
+      "via": "Fulfillment",
+      "reason": "Fulfilled",
+      "occupant": "",
+      "identities": ""
+    },
+    {
+      "id": "seat.02",
+      "resolved": true,
+      "via": "Fulfillment",
+      "reason": "Fulfilled",
+      "occupant": "",
+      "identities": ""
+    },
+    {
+      "id": "seat.03",
+      "resolved": true,
+      "via": "Fulfillment",
+      "reason": "Fulfilled",
+      "occupant": "",
+      "identities": ""
+    },
+    {
+      "id": "seat.04",
+      "resolved": true,
+      "via": "Fulfillment",
+      "reason": "Fulfilled",
+      "occupant": "",
+      "identities": ""
+    },
+    {
+      "id": "seat.05",
+      "resolved": true,
+      "via": "Fulfillment",
+      "reason": "Fulfilled",
+      "occupant": "",
+      "identities": ""
+    },
+    {
+      "id": "seat.06",
+      "resolved": false,
+      "via": "",
+      "reason": "EmptySeatNoLegalLeave",
+      "occupant": "",
+      "identities": ""
+    }
+  ],
+  "raiseEvents": [
+    "cup.01",
+    "cup.02",
+    "cup.03",
+    "cup.04",
+    "cup.05"
+  ],
+  "raiseRecords": 5,
+  "evidenceObjectId": "",
+  "evidencePhenomenon": "",
+  "evidenceSourceSnapshotId": "",
+  "anomalyOn": true,
+  "activeCamera": "Hero",
+  "pickCallCount": 13,
+  "uiLastAction": "canvas:bell.01",
+  "uiButtonClicks": 28,
+  "uiFieldClicks": 0,
+  "uiRingAccepted": 1,
+  "uiRingRejected": 0,
+  "lastPickStatus": "pick",
+  "lastPickTarget": "bell.01",
+  "lastPickAction": "ring",
+  "lastPickCycle": false,
+  "lastPickTotal": 1,
+  "lastPickNotice": "命中玻璃钟 · 提交四槽并敲钟",
+  "lastPickCandidates": [
+    "bell.01"
+  ],
+  "rulesExpanded": false,
+  "diagnosticsExpanded": false,
+  "leftPanelVisible": false,
+  "rightPanelVisible": false,
+  "uiScale": 0.8888888955116272,
+  "logicalWidth": 1440.0,
+  "logicalHeight": 900.0,
+  "leftPanelHit": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 0.0,
+    "height": 0.0
+  },
+  "rightPanelHit": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 0.0,
+    "height": 0.0
+  },
+  "dockHit": {
+    "x": 340.0,
+    "y": 816.0,
+    "width": 760.0,
+    "height": 46.0
+  },
+  "topBarHit": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 1440.0,
+    "height": 56.0
+  },
+  "bottomBarHit": {
+    "x": 0.0,
+    "y": 870.0,
+    "width": 1440.0,
+    "height": 30.0
+  },
+  "visibleUiControls": [
+    "camera.Hero",
+    "camera.Survey",
+    "focus",
+    "clearFocus",
+    "undo",
+    "restart",
+    "toggle.rules",
+    "toggle.diagnostics"
+  ],
+  "uiHintText": "提示：钟响 → 第 1 轮 · 完成度 5/6 · 举杯 5 只 · 钟响事件 1 次",
+  "uiGoalSummary": "目标：让六席全部举杯 · 进度 5/6"
+}

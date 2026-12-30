@@ -23,17 +23,18 @@ open -na "$BUILD_APP"                                          # 默认 1500×90
 
 | 输入 | 作用 |
 | --- | --- |
-| 点击 3D 杯子 / 左侧六杯列表 | 选中杯子（射线多命中时再次点击在候选间切换） |
-| `F` / 左栏「注视选中 (F)」 | 对选中对象提交真实 `Engine.Focus`，产生 `ObserveStarted` 事件与注视环 |
-| `C` / 「移开视线 (C)」 | `Engine.Focus(null)` 清除注视 |
+| 点击 3D 杯子 / 诊断面板的六杯列表 | 选中杯子（射线多命中时再次点击在候选间切换） |
+| `F` / 底部操作坞「注视选中 (F)」 | 对选中对象提交真实 `Engine.Focus`，产生 `ObserveStarted` 事件与注视环 |
+| `C` / 底部操作坞「移开视线 (C)」 | `Engine.Focus(null)` 清除注视 |
 | 点击 3D 玻璃钟 / `Space` | 用当前四槽草稿调用真实 `Engine.Ring`；0.45s 内快速双击只开一轮 |
-| 左栏「保留第六杯异常 (R)」/「清空保留槽 (Del)」 | 真实 `Engine.RetainEvidence` / `ClearEvidence`（`cup.06` 悬空时可用） |
-| `Z` / 「撤销 (Z)」 | `Engine.Backtrack(parent)`，杯/钟立即按目标快照复位，四槽载回该快照生效规则 |
-| `Backspace` / 「重开」 | 新建 `RuleEngine(initialWorld)` 回 S0，四槽恢复「槽 1 基线 + 其余空」 |
-| `1` / `2` 或右上角按钮 | 切换既有 `Hero` / `Survey` 相机 |
-| 右侧「规则四槽」的「添加规则 / 清空 / ◀ / ▶」 | 用结构化白名单词条组合规则；敲钟时提交校验与推演 |
+| 底部操作坞「诊断」展开后的「保留第六杯异常 (R)」/「清空保留槽 (Del)」 | 真实 `Engine.RetainEvidence` / `ClearEvidence`（`cup.06` 悬空时可用） |
+| `Z` / 底部操作坞「撤销 (Z)」 | `Engine.Backtrack(parent)`，杯/钟立即按目标快照复位，四槽载回该快照生效规则 |
+| `Backspace` / 底部操作坞「重开 (退格)」 | 新建 `RuleEngine(initialWorld)` 回 S0，四槽恢复「槽 1 基线 + 其余空」 |
+| `1` / `2` 或顶栏「主视角 (1)」/「环视机位 (2)」 | 切换既有 `Hero` / `Survey` 相机 |
+| 底部操作坞「规则编辑」展开后的「添加规则 / 清空 / ◀ / ▶」 | 用结构化白名单词条组合规则；敲钟时提交校验与推演 |
+| 底部操作坞「规则编辑」/「诊断」或面板「收起 ▴」 | 按需展开/收起四槽规则编辑器与观察诊断面板（默认均收起） |
 
-界面显示：完成度 `x/6` 只读 `Snapshot.Goal.Completion`；六席 ✓/✗ 只读 `Goal.SeatStatus`；结果哈希只读 `Snapshot.ResultHash`；事件日志来自真实快照/事件。
+界面显示：顶栏只显示简洁中文目标进度「目标：让六席全部举杯」+ 六段进度条 + `x/6`（只读 `Snapshot.Goal.Completion` 与 `Goal.SeatStatus` 的 `Resolved` 真值）；底部操作坞常驻选中/注视状态、注视、移开、撤销、重开、规则编辑、诊断入口；底栏提示与诊断面板中的快照、哈希、杯/席 id、原因枚举等英文调试字段统一清洗为中文；展开诊断面板可看六杯中文状态、六席中文进度与清洗后的最近动态。
 
 ### 用界面拼出组合 A（两响 5/6 → 6/6）
 
@@ -59,10 +60,12 @@ open -na "$BUILD_APP"                                          # 默认 1500×90
 - **初始第六杯落碟与异常反馈**：S0 时 `cup.06` 落在 `RT_Saucer_06`（`y=1.605`、单位四元数，覆盖 GLB 默认悬浮的 `y=1.99` 倾斜姿态）；首响后无主且未举时按 `round>0 && !owner && !raised` 逻辑悬空（`+0.34` 起伏/轻摆），并显示既有配色的异常环、光柱与「第六杯 · 悬空异常（无主）」标签。
 - **四槽结构化组合**：`RuleCatalog.cs` 白名单词条拼装真实 `RuleDef` JSON，交由核心 `DraftValidator` 校验；非法草稿（如未解锁「成为不存在者」、超过条件上限）整次原子拒绝、不写时间线。槽位编辑、清空、添加、撤销后回载、重开重置全部可用；卡片不随文案换行跳动，四槽填满在各支持尺寸都不溢出。
 - **撤销 / 重开**：`Undo` 只移动引擎当前快照指针并复位表现（丢弃旧动画）；若目标快照是 S0，按引擎语义四槽草稿载回 S0 生效规则（全空），可点「添加规则」重新填基线；`Restart` 新建引擎回 S0 并恢复「槽 1 基线 + 其余空」、清空保留槽与时间线。（注视本身会生成快照，先注视再敲钟后撤销一次会回到注视快照并显示四槽全空，再撤销或重开即可回 S0。）
-- **计分**：`完成度 x/6`、六席状态原因（如 `EmptySeatNoLegalLeave`、`NoRaiseRecord`、`Fulfillment`）全部来自引擎 `Goal`。
-- **可见面板命中区（本轮修复）**：`HudUI.LeftPanelHitRect` / `RightPanelHitRect` 在 OnGUI Repaint 时用 `GUILayoutUtility.GetLastRect()` 取实际绘制面板矩形；`IsPointerOverUi` 只拦截顶栏、底栏与这两个可见面板。面板内控件仍由 IMGUI 消费并阻止画布拾取；面板下方透明区域放行给 3D 画布。面板宽度随窗口响应式收窄（左 276–304、右 360–420 逻辑像素），Hero 右前杯 `cup.05` 在 S0 可正常直点；四槽填满时 1500×900、1440×900、1280×800、1600×900 仍不遮挡任何杯/钟中心，1024×768 四槽填满时右前杯在可见面板下方（可用六杯列表或 Survey，Survey 六杯/钟仍可直点）。
-- **缺字修复（本轮修复）**：错误提示前缀由字体缺失的 `⚠` 改为 ASCII `"[!] "`，非法草稿红字在右栏与底栏均正常显示。
-- **真实输入路径（本轮修复）**：巡检不再使用绕过 UI 的 `TryClickEngineId`（已删除）；3D 点击统一经 `HudUI.ProcessCanvasPointer`（先 `IsPointerOverUi` 可见面板命中判断，再 `WorldView.PickAtScreen` → `HandlePick`）；注视/清空/保留/撤销/重开/槽位循环/机位切换走按钮、键盘与巡检共用的 `HudUI.Perform*` 入口。
+- **计分**：`完成度 x/6`、六席状态原因（如 `EmptySeatNoLegalLeave`、`NoRaiseRecord`、`Fulfillment`）全部来自引擎 `Goal`；界面只把它们显示为中文进度条与中文原因，不改判定。
+- **默认收起与按需展开（本轮 UI 操作逻辑）**：`HudUI.RulesExpanded` / `DiagnosticsExpanded` 默认 `false`，左「观察与诊断」、右「规则四槽」两个开发面板默认不绘制，人物与桌面完整可见；顶栏给出中文目标进度与机位按钮，底部操作坞常驻选中/注视状态、「注视选中 (F)」「移开视线 (C)」「撤销 (Z)」「重开 (退格)」「规则编辑」「诊断」。点「规则编辑」展开四槽面板（原有 `slotN:*` 控件 ID 与行为不变），点「诊断」展开六杯中文列表、保留异常、六席中文进度与清洗后的最近动态；面板内「收起 ▴」或再次点操作坞按钮折叠。只改了 `HudUI` 布局/文字清洗与 `Autopilot` 巡检假设，未改美术、灯光、材质、场景资产或规则/数值。
+- **隐藏英文调试信息**：顶栏不再显示 `snap.0000`、分支、结果哈希、`URP` 等字段；诊断面板把 `cup.06`/`seat.06`/`guest.06`/`bell.01` 显示为「第 6 杯 / 第 6 席 / 宾客 1 / 玻璃钟」，把 `EmptySeatNoLegalLeave`/`NoRaiseRecord`/`Fulfillment` 显示为「尚无入席者 / 尚未举杯 / 已举杯归位」，把快照/哈希/校验码从提示与动态中清洗掉（`HudUI.CleanDisplayText`）。`StateJson()`/`PointerTargetsJson()` 等只读探针的原始字段保持完整，供测试交叉核对。
+- **防透明区域吞点击**：`HudUI.LeftPanelHitRect` / `RightPanelHitRect` 在 Repaint 只记录实际展开面板的矩形，收起时宽高为 0；`IsPointerOverUi` 只拦截顶栏、底栏、操作坞与当前实际展开面板，`ControlRects` 每帧裁剪隐藏控件。收起状态原左右面板列与舞台中央全部放行给 `WorldView.PickAtScreen`；展开状态面板下方透明区域、面板外舞台放行；四槽填满时槽位按钮全部位于展开面板内且不被操作坞/底栏遮挡（1500×900、1280×800、1024×768 实测）。
+- **缺字修复（历史）**：错误提示前缀由字体缺失的 `⚠` 改为 ASCII `"[!] "`，非法草稿红字在右栏与底栏均正常显示。
+- **真实输入路径**：3D 点击统一经 `HudUI.ProcessCanvasPointer`（先 `IsPointerOverUi` / `IsLogicalPointOverUi` 命中判断，再 `WorldView.PickAtScreen` → `HandlePick`）；注视/清空/保留/撤销/重开/槽位循环/机位切换/展开折叠走按钮、键盘与巡检共用的 `HudUI.Perform*` 入口。快捷键 `1/2/F/C/Z/Backspace/Space/R/Delete` 全部保留。
 
 ## 3. 工程结构
 
@@ -107,7 +110,7 @@ unity/SixthSeat/
 | 编辑器 URP 离屏出图（nocturne 默认） | `RunEditorRenderVerify`（`-batchmode`，`SubmitRenderRequest`） | **PASS 13 / 0**，5 张 1500×900 | `docs/reports/editor-render-report.txt`、`docs/screenshots/editor-*.png` |
 | 本机独立播放器自动巡检（1500×900，nocturne 默认） | 重建 `Builds/SixthSeat.app` 后 `-mixiang-autoplay` | 构建 Succeeded（0 error / 0 warning，90,593,602 B）；**PASS 60 / 0**（含 11 张截图） | `docs/reports/player-autoplay-report.txt`、`docs/screenshots/player-*.png` |
 | 多尺寸自动巡检（nocturne 默认） | 1280×800、1024×768 | 各 **PASS 49 / 0** | `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt` |
-| Editor 控制实测（nocturne 默认） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘，Glass Box 编译恢复、双机位、cup.05/06、点钟 5/6、四槽组合 A 6/6、撤销、截图） | **89 / 0**，10 张 1500×900 截图 | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
+| Editor 控制实测（本轮 UI 操作逻辑，nocturne 默认） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘；Glass Box 编译恢复，1500×900 / 1280×800 / 1024×768 三尺寸 × 双机位六杯+钟、规则 A 两响 5/6→6/6、撤销/重开、展开折叠、透明区不吞点击、截图） | **479 / 0**，36 张真实尺寸截图（3 尺寸 × 12 张） | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
 | 图形 Editor Play（507ca37 发布基线历史证据，旧版人物） | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
 | 真实系统级输入回归（507ca37 发布基线历史证据，旧版人物） | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动发布构建 | 1500×900 全流程与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
 | 规则核心 DLL 可重复构建 | `tools/build_core_dll.sh` | 不同目录两次构建 SHA-256 完全一致，产物无本机绝对路径 | 见 §5 |
@@ -120,6 +123,7 @@ unity/SixthSeat/
 4. 保留/清空异常；撤销回 S0 验证杯 06 回碟、未倾、无异常；空槽 1 添加基线后再次点钟生成分叉快照 5/6，再撤销。
 5. 重开后经 `PerformAddBaselineSlot` / `PerformCycleSlotField` 拼出组合 A；独立第二次控制器运行作为哈希对照。点钟首响：5/6、`seat.06` 身份 `Guest` 且自坐、`cup.06` 归 `seat.06`、举杯记录 5 条、杯 06 落碟不悬空；再点钟：6/6、6 条举杯含 `cup.06`、六杯全举、`seat.06` 以 `Fulfillment` 解决（真实系统输入实测哈希 `386fd55a…` → `ebbda346a159…`）。
 6. 切 `Survey` 机位截图；撤销一步回 5/6 并验证 `cup.06` 落回碟、四槽回载；重开回 S0；经真实画布入口连续两次点玻璃钟验证第二次被双击门合并（时间线仍 2 个快照）。
+7. **本轮 UI 操作逻辑（Editor 控制脚本，三尺寸各跑完整一遍）**：默认两面板收起且可见控件只有核心入口（不含 `slot*`/`cup.*`）；收起时原左右面板列与舞台中央 `UiHitTestJson` 均为放行，顶栏/底栏/操作坞拦截；真实指针点顶栏机位按钮切 `Hero`/`Survey`，每机位 3D 六杯逐一点击选中 → 操作坞「注视选中」→「移开视线」；主视角点操作坞「撤销」回 S0、「重开」回基线；点「规则编辑」/「诊断」/面板「收起 ▴」验证展开折叠、面板边界、面板下方透明区放行、所有 slot 按钮在展开面板内且不被操作坞/底栏遮挡；诊断六杯列表按钮选中 + 操作坞注视；四槽仍用真实指针逐个点 `slotN:*` 拼组合 A，收起后点玻璃钟两响 5/6→6/6，6/6 展开诊断核对中文进度；`Z` 撤销两步、`Backspace` 重开快捷键；`uiHintText`/`uiGoalSummary` 断言无英文调试字段；每尺寸 Play 中 Console 0 error。三尺寸 1500×900、1280×800、1024×768 各 12 张实拍截图。
 
 可复现命令：
 
@@ -175,9 +179,22 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 | ![](docs/screenshots/real-08-1280x800-hero-cup05.png) | 1280×800 真实点击 Hero `cup.05` 选中 |
 | ![](docs/screenshots/real-09-restart-s0.png) | 真实按键 `Backspace` 重开回 S0 |
 
+本轮 UI 操作逻辑（Editor Pipeline Input System 真实输入；默认收起、按需展开；三尺寸各有 12 张，命名 `NN-*.png` 为 1500×900，`1280x800-*` / `1024x768-*` 为对应尺寸）：
+
+| 1500×900 | 1280×800 | 1024×768 |
+| --- | --- | --- |
+| ![](docs/editor-control/screenshots/01-s0-initial.png) | ![](docs/editor-control/screenshots/1280x800-01-s0-initial.png) | ![](docs/editor-control/screenshots/1024x768-01-s0-initial.png) |
+| ![](docs/editor-control/screenshots/04b-rules-s0-expanded.png) | ![](docs/editor-control/screenshots/1280x800-04b-rules-s0-expanded.png) | ![](docs/editor-control/screenshots/1024x768-04b-rules-s0-expanded.png) |
+| ![](docs/editor-control/screenshots/04c-diagnostics-s0-expanded.png) | ![](docs/editor-control/screenshots/1280x800-04c-diagnostics-s0-expanded.png) | ![](docs/editor-control/screenshots/1024x768-04c-diagnostics-s0-expanded.png) |
+| ![](docs/editor-control/screenshots/05-combo-a-four-slots.png) | ![](docs/editor-control/screenshots/1280x800-05-combo-a-four-slots.png) | ![](docs/editor-control/screenshots/1024x768-05-combo-a-four-slots.png) |
+| ![](docs/editor-control/screenshots/07-combo-a-second-6of6.png) | ![](docs/editor-control/screenshots/1280x800-07-combo-a-second-6of6.png) | ![](docs/editor-control/screenshots/1024x768-07-combo-a-second-6of6.png) |
+| ![](docs/editor-control/screenshots/08-diagnostics-6of6.png) | ![](docs/editor-control/screenshots/1280x800-08-diagnostics-6of6.png) | ![](docs/editor-control/screenshots/1024x768-08-diagnostics-6of6.png) |
+
+说明：以上三列表格为默认收起清爽画面、展开四槽/诊断、组合 A 两响 6/6 的实拍；每尺寸另有 `02-focus-cup06`、`03-bell-5of6-anomaly`、`04-undo-baseline-s0`、`06-combo-a-first-5of6`、`09-undo-combo-a-5of6`、`10-undo-to-s0`。下文 `player-*.png` 是 baaa58e 旧版常驻面板布局下的播放器历史截图，本轮未重建播放器，仅作历史保留。
+
 编辑器侧：
 
-| URP 离屏渲染（批处理 Editor，无 IMGUI，1500×900） | 图形 Editor Play（实际 Unity Editor Play 模式，Game 视图 691×344） |
+| URP 离屏渲染（批处理 Editor，无 IMGUI，1500×900） | 图形 Editor Play（507ca37 历史证据，旧版人物） |
 | --- | --- |
 | ![](docs/screenshots/editor-02-5of6-anomaly.png) | ![](docs/screenshots/editor-play-07-combo-a-second-6of6.png) |
 | ![](docs/screenshots/editor-04-combo-a-second-6of6.png) | ![](docs/screenshots/editor-play-08-survey-6of6.png) |
@@ -189,7 +206,8 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - **平台与后端**：只构建并实测 macOS arm64、Mono2x 本机播放器（Metal）；Windows/Linux、IL2CPP/AOT、WebGL、移动端与手柄均未验证。
 - **图形 Editor Play**：在同意同一份 Unity Editor Software Terms（Last updated: November 17, 2026；与验收证据截图的 SHA-256 逐字节一致 `bbc1097b…`）后已在本机通过 `RunEditorPlaythrough` 跑通自动巡检 **60/0** 并正常退出；该次默认 Game 视图为 691×344（逻辑布局 scale=0.382），编辑器窗口与 Game 视图尺寸依赖 Editor 布局；未在图形 Editor 中做真实 CGEvent 鼠标点按（真实输入在独立 Player 中验证）。Unity 自身 QuickSearch 启动索引有一次与游戏代码无关的 `ArgumentOutOfRangeException` 日志。
 - **真实输入口径**：真实系统级鼠标/键盘由 Swift `CGEvent` `.cghidEventTap` 注入并配合系统截屏，非人手操作；覆盖 1500×900 全流程与 1280×800、1024×768 的 Hero/Survey `cup.05` 点选、机位切换、重开与非法草稿提示。未覆盖物理鼠标右键/滚轮、输入法文本、长按连发、多显示器 DPI 变化、触控与手柄。
-- **多尺寸边界**：1500×900、1440×900、1600×900、1280×800 在四槽填满时六杯中心与玻璃钟均在可见面板外；1024×768（4:3）在 S0/短面板时两机位六杯+钟均可直点，四槽填满时 Hero 右前杯 `cup.05` 位于可见右面板下方（按设计被控件拦截，可用六杯列表或 Survey 点选，Survey 仍可直点全部六杯与钟）。更窄（手机竖屏）或超宽屏未验证。
+- **多尺寸边界（本轮 UI）**：默认两个开发面板收起后，1500×900、1280×800、1024×768 三尺寸在 Hero/Survey 双机位下六杯与玻璃钟中心均可直接点击（实测选中/敲钟成功），透明区域不再吞点击。展开规则四槽或诊断面板属于按需覆盖，会遮挡其实际矩形下方的场景（例如 1024×768 展开四槽时盖住部分右侧人物），收起即恢复；三尺寸下面板与操作坞/底栏无重叠、槽位按钮均可达。其他尺寸（手机竖屏、超宽屏）或 GUI Editor 窗口自由缩放未验证。
+- **本轮未重跑项**：只做了 Editor Play（Pipeline + batchmode）三尺寸实测；未重建独立播放器、未运行 `tools/verify_all.sh` 的播放器自动巡检与图形 Editor Play（`Autopilot.cs` 已适配默认收起与按需展开的命中区断言，但播放器端到端未在本轮复跑）。Unity 首开仍自动把 `UniversalRenderPipelineGlobalSettings.asset` 的 `m_RuntimeSettings.m_List` 清空，已在提交前恢复该自动改写，不混入本次提交。
 - **GLB 解析边界**：`GlbRuntimeLoader` 只支持 `sixth.glb` 使用的子集（POSITION/NORMAL/uint16 索引、PBR 因子材质、透视相机；不支持贴图、蒙皮、动画、morph、扩展、KHR 材质）。
 - **视觉/音频**：未实现黑雾/云上双相 Shader、深度雾、云海、第六椅双版本、后处理 Volume、音量/音乐分层/空间音效、开场与结局导演、完整 10 条发现手记/证明链 UI、静默开轮按钮、灰规/解锁勾选与手动离席按钮。规则核心本身支持这些操作，UI 仅暴露首版所需入口。
 - **四槽词条**：`RuleCatalog` 为受限白名单（8 主体、5 触发、5 条件、8 动作），可拼出组合 A 及若干变体，不等价于浏览器版全部词条编辑器组合；未发现规则组合的结果仍由真实引擎给出（非法草稿显示 `DraftValidator` 诊断码）。
@@ -220,4 +238,4 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - `docs/reports/editor-play-report.txt`：图形 Unity Editor Play 自动巡检 60 项（含 11 张 Game 视图截图）。
 - `docs/reports/real-input-regression.md`：507ca37 发布基线真实系统级 CGEvent 输入回归记录、条款证据与修复验证（旧版人物历史证据），截图见 `docs/screenshots/real-*.png`。
 - `docs/reports/nocturne-unity-integration-report.md`：本次暗黑版 nocturne（5b0f53b）接入 Unity 默认的改动、哈希、双机位/杯钟/四槽/撤销复测、独立 Player 构建与 Editor 控制实测汇总。
-- `docs/editor-control/run-summary.json` 与 `docs/editor-control/evidence/`：暗黑版默认下 Editor 控制 89 项实测的脱敏结构化证据与 10 张截图。
+- `docs/editor-control/run-summary.json` 与 `docs/editor-control/evidence/`：本轮 UI 操作逻辑下 Editor 控制 **479 项**实测（含三尺寸双机位六杯、钟、规则 A 两响、撤销重开、展开折叠与命中区探针）的脱敏结构化证据与 36 张截图。

@@ -1,0 +1,21 @@
+{
+  "exitCode": 0,
+  "editorStatus": {
+    "status": "ready",
+    "compiling": false,
+    "domainReloadInProgress": false,
+    "codeLoadCount": 2,
+    "autoRefresh": "enabled",
+    "playMode": "stopped",
+    "sceneDirty": false,
+    "foreground": true,
+    "runInBackground": true,
+    "autoTick": true,
+    "autoTickIntervalMs": 16,
+    "lastHeartbeat": "2026-12-30T06:13:26.440712Z",
+    "projectPath": "<project>",
+    "unityVersion": "6000.7.1f1",
+    "role": "main",
+    "instanceName": "Main Editor"
+  }
+}

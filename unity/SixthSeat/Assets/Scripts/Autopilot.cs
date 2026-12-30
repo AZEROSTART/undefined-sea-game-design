@@ -176,6 +176,10 @@ namespace MixiangUnity
             report.Check("undo-again-back-to-s0", controller.Current.SnapshotId == "snap.0000" && controller.Current.Goal.Completion == 0);
 
             // 6. 四槽拼出组合 A（经 HudUI.PerformAddBaselineSlot / PerformCycleSlotField，与界面 ◀ ▶ / 添加规则按钮同一入口）。
+            // 规则四槽默认收起，这里模拟玩家点开“规则编辑”，再拼四槽。
+            ui.PerformSetRulesExpanded(true);
+            yield return null;
+            yield return null;
             ui.PerformRestart();
             yield return null;
             ui.PerformAddBaselineSlot(1);
@@ -384,20 +388,31 @@ namespace MixiangUnity
             report.Info("camera=" + cameraName + " screen=" + Screen.width + "x" + Screen.height + " panelL=" + FmtRect(ui.LeftPanelHitRect) + " panelR=" + FmtRect(ui.RightPanelHitRect)
                 + " cups=" + string.Join(" ", positions));
 
-            // 可见面板命中区与控件拦截：面板内拦截；面板下方透明区域放行；顶栏拦截。
+            // 可见面板命中区与控件拦截：默认收起时原面板列放行；按需展开后仅实际面板区域拦截、面板下方透明区域放行；顶栏/底栏/操作坞拦截。
             var scale = Mathf.Max(0.5f, Screen.height / 900f);
             var logicalW = Screen.width / scale;
             var logicalH = Screen.height / scale;
             Func<Vector2, Vector2> toScreen = logical => new Vector2(logical.x * scale, Screen.height - logical.y * scale);
+            var collapsedDefault = ui.RightPanelHitRect.width <= 1f && ui.LeftPanelHitRect.width <= 1f;
+            var formerRightColumnPasses = !ui.IsPointerOverUi(toScreen(new Vector2(logicalW - 120f, logicalH * 0.4f)));
+            var formerLeftColumnPasses = !ui.IsPointerOverUi(toScreen(new Vector2(80f, logicalH * 0.4f)));
+            ui.PerformSetRulesExpanded(true);
+            yield return null;
+            yield return null;
             var pr = ui.RightPanelHitRect;
             var inside = pr.width > 1f && pr.height > 1f && ui.IsPointerOverUi(toScreen(new Vector2(pr.x + 12f, pr.y + 12f)));
-            var belowY = Mathf.Min(pr.yMax + 18f, logicalH - 40f);
+            var belowY = Mathf.Min(pr.yMax + 18f, logicalH - 110f);
             var below = new Vector2(pr.x + 12f, belowY);
             var belowInPanelColumn = below.y > pr.yMax && below.x >= pr.x && below.x <= pr.xMax;
             var belowPasses = belowInPanelColumn && !ui.IsPointerOverUi(toScreen(below));
             var topBlocks = ui.IsPointerOverUi(toScreen(new Vector2(logicalW * 0.5f, 20f)));
-            report.Check("ui-hit-area-visible-intercepts-and-transparent-passes-" + cameraName.ToLowerInvariant(), inside && belowPasses && topBlocks,
-                $"rightPanel={FmtRect(pr)} insideBlocks={inside} belowPoint=({below.x:F0},{below.y:F0}) inPanelColumn={belowInPanelColumn} belowPasses={belowPasses} topBlocks={topBlocks} logical={logicalW:F0}x{logicalH:F0}");
+            var dockBlocks = ui.IsPointerOverUi(toScreen(new Vector2(logicalW * 0.5f, logicalH - 60f)));
+            report.Check("ui-hit-area-visible-intercepts-and-transparent-passes-" + cameraName.ToLowerInvariant(),
+                collapsedDefault && formerRightColumnPasses && formerLeftColumnPasses && inside && belowPasses && topBlocks && dockBlocks,
+                $"collapsedDefault={collapsedDefault} formerColumnsPass={formerRightColumnPasses}/{formerLeftColumnPasses} rightPanel={FmtRect(pr)} insideBlocks={inside} belowPoint=({below.x:F0},{below.y:F0}) inPanelColumn={belowInPanelColumn} belowPasses={belowPasses} topBlocks={topBlocks} dockBlocks={dockBlocks} logical={logicalW:F0}x{logicalH:F0}");
+            ui.PerformSetRulesExpanded(false);
+            yield return null;
+            yield return null;
 
             var beforeClear = controller.Current;
             ui.PerformClearFocus();

@@ -65,6 +65,35 @@ namespace MixiangUnity.EditorTools
         }
 
         [Serializable]
+        public class UiRectInfo
+        {
+            public float x;
+            public float y;
+            public float width;
+            public float height;
+        }
+
+        [Serializable]
+        public class UiHitResult
+        {
+            public bool ok;
+            public string error;
+            public float logicalX;
+            public float logicalY;
+            public bool overUi;
+            public bool rulesExpanded;
+            public bool diagnosticsExpanded;
+            public float logicalWidth;
+            public float logicalHeight;
+            public float scale;
+        }
+
+        private static UiRectInfo ToRectInfo(UnityEngine.Rect r)
+        {
+            return new UiRectInfo { x = r.x, y = r.y, width = r.width, height = r.height };
+        }
+
+        [Serializable]
         public class ControlState
         {
             public bool ok;
@@ -117,6 +146,21 @@ namespace MixiangUnity.EditorTools
             public int lastPickTotal;
             public string lastPickNotice;
             public string[] lastPickCandidates;
+            public bool rulesExpanded;
+            public bool diagnosticsExpanded;
+            public bool leftPanelVisible;
+            public bool rightPanelVisible;
+            public float uiScale;
+            public float logicalWidth;
+            public float logicalHeight;
+            public UiRectInfo leftPanelHit;
+            public UiRectInfo rightPanelHit;
+            public UiRectInfo dockHit;
+            public UiRectInfo topBarHit;
+            public UiRectInfo bottomBarHit;
+            public string[] visibleUiControls;
+            public string uiHintText;
+            public string uiGoalSummary;
         }
 
         [Serializable]
@@ -219,6 +263,21 @@ namespace MixiangUnity.EditorTools
                 uiRingAccepted = ui.RingClickAccepted,
                 uiRingRejected = ui.RingClickRejected,
                 lastPickNotice = ui.LastPickNotice,
+                rulesExpanded = ui.RulesExpanded,
+                diagnosticsExpanded = ui.DiagnosticsExpanded,
+                leftPanelVisible = ui.LeftPanelHitRect.width > 1f && ui.LeftPanelHitRect.height > 1f,
+                rightPanelVisible = ui.RightPanelHitRect.width > 1f && ui.RightPanelHitRect.height > 1f,
+                uiScale = ui.CurrentScale,
+                logicalWidth = ui.LogicalWidth,
+                logicalHeight = ui.LogicalHeight,
+                leftPanelHit = ToRectInfo(ui.LeftPanelHitRect),
+                rightPanelHit = ToRectInfo(ui.RightPanelHitRect),
+                dockHit = ToRectInfo(ui.DockHitRect),
+                topBarHit = ToRectInfo(ui.TopBarHitRect),
+                bottomBarHit = ToRectInfo(ui.BottomBarHitRect),
+                visibleUiControls = ui.GetVisibleControlIds(),
+                uiHintText = ui.LastHintText,
+                uiGoalSummary = ui.LastGoalSummary,
             };
 
             var evidence = controller.GetEvidence();
@@ -325,6 +384,29 @@ namespace MixiangUnity.EditorTools
             return JsonUtility.ToJson(dto);
         }
 
+        /// <summary>只读命中探针：用逻辑坐标检查当前可见顶栏/底栏/操作坞/展开面板是否拦截点击，用于验证透明区域不吞点击。</summary>
+        public static string UiHitTestJson(float logicalX, float logicalY)
+        {
+            var boot = FindBootstrap();
+            if (boot == null || boot.Ui == null)
+            {
+                return JsonUtility.ToJson(new UiHitResult { ok = false, error = "Bootstrap/HudUI not found in the loaded scene." });
+            }
+            var ui = boot.Ui;
+            return JsonUtility.ToJson(new UiHitResult
+            {
+                ok = true,
+                logicalX = logicalX,
+                logicalY = logicalY,
+                overUi = ui.IsLogicalPointOverUi(logicalX, logicalY),
+                rulesExpanded = ui.RulesExpanded,
+                diagnosticsExpanded = ui.DiagnosticsExpanded,
+                logicalWidth = ui.LogicalWidth,
+                logicalHeight = ui.LogicalHeight,
+                scale = ui.CurrentScale,
+            });
+        }
+
         public static string PointerTargetsJson()
         {
             var boot = FindBootstrap();
@@ -406,10 +488,16 @@ namespace MixiangUnity.EditorTools
         /// batchmode 默认 GameView 窗口很小（本机为 321x552 逻辑点），HudUI 按 Screen 高度缩放会挤压面板；
         /// 这里打开 GameView 并把其窗口调整到目标渲染像素尺寸，再用 Handles.GetMainGameViewSize 校验后才返回成功。
         /// </summary>
-        public static async System.Threading.Tasks.Task<string> PrepareControlViewAsync()
+        public static System.Threading.Tasks.Task<string> PrepareControlViewAsync()
         {
-            const int targetW = 1500;
-            const int targetH = 900;
+            return PrepareControlViewSizeAsync(1500, 900);
+        }
+
+        /// <summary>按指定渲染像素尺寸准备 Game 视图（用于三尺寸回归：1500x900、1280x800、1024x768）；仅 Edit Mode 可用。</summary>
+        public static async System.Threading.Tasks.Task<string> PrepareControlViewSizeAsync(int targetWidth, int targetHeight)
+        {
+            var targetW = Mathf.Clamp(targetWidth, 640, 3840);
+            var targetH = Mathf.Clamp(targetHeight, 480, 2160);
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("PrepareControlView refused: editor is playing or changing play mode.");
             var gvType = Type.GetType("UnityEditor.GameView,UnityEditor");

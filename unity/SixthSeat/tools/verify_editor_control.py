@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -521,20 +522,20 @@ class Smoke:
         self.check("compile.recovery-console-clean", gt.get("compilationFailed") is False and gt.get("consoleErrors") == 0, str(gt))
         time.sleep(0.3)
 
-    def capture(self, filename, raw_first=False):
+    def capture(self, filename, raw_first=False, width=1500, height=900):
         path = self.shots_dir / filename
         if path.is_symlink() or os.path.lexists(path):
             raise ScriptError(f"capture 拒绝覆盖已有文件或符号链接：{filename}")
         if raw_first:
             warm = self.raw_dir / "warmup.png"
-            self.command(["capture.game_view", "--source", "screen", "--width", "1500", "--height", "900", "--output-path", str(warm)], timeout=45, parse=False)
+            self.command(["capture.game_view", "--source", "screen", "--width", str(width), "--height", str(height), "--output-path", str(warm)], timeout=45, parse=False)
             time.sleep(0.15)
         # Capture into a unique temp directory outside the repo, verify, then publish without clobbering.
         tmp_dir = Path(tempfile.mkdtemp(prefix="capture-", dir=str(self.raw_dir)))
         tmp_png = tmp_dir / "capture.png"
         try:
             rc, data, out, err = self.command([
-                "capture.game_view", "--source", "screen", "--width", "1500", "--height", "900", "--output-path", str(tmp_png)
+                "capture.game_view", "--source", "screen", "--width", str(width), "--height", str(height), "--output-path", str(tmp_png)
             ], timeout=45)
             if rc != 0 or not isinstance(data, dict):
                 raise ScriptError(f"capture 失败 rc={rc}: {self.sanitize_text((err or out)[:500])}")
@@ -558,7 +559,7 @@ class Smoke:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         self.save(f"capture-{filename}.json", info)
         self.check(f"capture.{filename}.file-written", path.exists() and not path.is_symlink() and path.stat().st_size == final_size and final_size > 20000, str(info))
-        self.check(f"capture.{filename}.game-view-1500x900", data.get("gameViewWidth") == 1500 and data.get("gameViewHeight") == 900, f"gameView={data.get('gameViewWidth')}x{data.get('gameViewHeight')}")
+        self.check(f"capture.{filename}.game-view-{width}x{height}", data.get("gameViewWidth") == width and data.get("gameViewHeight") == height, f"gameView={data.get('gameViewWidth')}x{data.get('gameViewHeight')}")
         self.screenshots.append(str(path.relative_to(self.out_dir)))
         return info
 
@@ -608,17 +609,26 @@ class Smoke:
                 return s
         raise ScriptError(f"state 缺少 {seat_id}")
 
-    def play_flow(self):
-        # 1) open known scene + deterministic Game view size, then enter Play
-        scene = self.eval_json("return MixiangUnity.EditorTools.MixiangControlTools.OpenBaselineScene();")
-        self.save("20-open-baseline-scene.json", scene)
-        self.check("scene.baseline-opened", isinstance(scene, dict) and scene.get("ok") is True and scene.get("scenePath") == "Assets/Scenes/SixthSeat.unity", str(scene))
-        view = self.eval_json("return await MixiangUnity.EditorTools.MixiangControlTools.PrepareControlViewAsync();")
-        self.save("21-prepare-game-view.json", view)
-        self.check("view.prepared-1500x900", isinstance(view, dict) and view.get("ok") is True and view.get("gameViewWidth") == 1500 and view.get("gameViewHeight") == 900, str(view))
+    # ---------- 多尺寸 UI 回归辅助 ----------
+    DEBUG_TEXT_RE = re.compile(r"(snap\.\d|cup\.\d|seat\.\d|bell\.\d|guest\.\d|branch:|\bURP\b|NoRaiseRecord|EmptySeatNoLegalLeave|Fulfillment|operator\.player|\b[0-9a-f]{12}\b)")
 
+    def check_clean_ui_text(self, tag, label, text):
+        text = text or ""
+        self.check(tag + label + ".no-english-debug", bool(text) and not self.DEBUG_TEXT_RE.search(text), f"text={text!r}")
+
+    def hit_test(self, lx, ly):
+        return self.eval_json(f"return MixiangUnity.EditorTools.MixiangControlTools.UiHitTestJson({float(lx):.2f}f, {float(ly):.2f}f);")
+
+    def prepare_size(self, tag, width, height):
+        scene = self.eval_json("return MixiangUnity.EditorTools.MixiangControlTools.OpenBaselineScene();")
+        self.check(tag + "scene.baseline-opened", isinstance(scene, dict) and scene.get("ok") is True and scene.get("scenePath") == "Assets/Scenes/SixthSeat.unity", str(scene))
+        view = self.eval_json(f"return await MixiangUnity.EditorTools.MixiangControlTools.PrepareControlViewSizeAsync({int(width)}, {int(height)});")
+        self.save(f"21-prepare-game-view-{width}x{height}.json", view)
+        self.check(tag + f"view.prepared-{width}x{height}", isinstance(view, dict) and view.get("ok") is True and view.get("gameViewWidth") == width and view.get("gameViewHeight") == height, str(view))
+
+    def start_play(self, tag):
         rc, data, out, err = self.command(["editor.playmode.start"], timeout=45)
-        self.check("play.start-command-ok", rc == 0, f"rc={rc} err={err[:200]}")
+        self.check(tag + "play.start-command-ok", rc == 0, f"rc={rc} err={err[:200]}")
         deadline = time.monotonic() + 30
         st = None
         while time.monotonic() < deadline:
@@ -626,193 +636,13 @@ class Smoke:
             if rc_st == 0 and isinstance(st, dict) and st.get("playMode") == "playing":
                 break
             time.sleep(0.3)
-        self.check("play.editor-playing", isinstance(st, dict) and st.get("playMode") == "playing", str(st))
+        self.check(tag + "play.editor-playing", isinstance(st, dict) and st.get("playMode") == "playing", str(st))
         rc_rt, rt, rout, rerr = self.command(["runtime.status"], timeout=30)
-        self.check("play.runtime-is-playing-sixthseat", rc_rt == 0 and isinstance(rt, dict) and rt.get("IsPlaying") is True and rt.get("LoadedLevelName") == "SixthSeat", str({k: (rt or {}).get(k) for k in ["IsPlaying", "IsFocused", "RunInBackground", "LoadedLevelName", "FrameCount", "TimeScale"]}))
-        self.save("22-play-start.json", {"editorStatus": st, "runtimeStatus": rt})
+        self.check(tag + "play.runtime-is-playing-sixthseat", rc_rt == 0 and isinstance(rt, dict) and rt.get("IsPlaying") is True and rt.get("LoadedLevelName") == "SixthSeat", str({k: (rt or {}).get(k) for k in ["IsPlaying", "IsFocused", "RunInBackground", "LoadedLevelName", "FrameCount", "TimeScale"]}))
+        self.save(f"22-play-start-{tag.rstrip('.')}.json", {"editorStatus": st, "runtimeStatus": rt})
         time.sleep(0.6)
 
-        self.capture("01-s0-initial.png", raw_first=True)
-        s0 = self.state()
-        self.save("23-state-s0.json", s0)
-        self.save("24-targets-s0.json", self.targets())
-        self.check("s0.real-engine-initial", s0.get("ok") is True and s0.get("isPlaying") is True and s0.get("snapshotId") == "snap.0000" and s0.get("round") == 0 and s0.get("completion") == 0 and s0.get("anomalyOn") is False, str({k: s0.get(k) for k in ["snapshotId", "round", "completion", "resultHash"]}))
-        self.check("s0.cup06-on-saucer", abs(self.cup(s0, "cup.06").get("lift", 9)) < 0.01 and all(not c.get("raised") for c in s0.get("cups") or []), f"cup06.lift={self.cup(s0, 'cup.06').get('lift')}")
-
-        # 2) real pointer click selects cup.06 on the 3D canvas
-        targets = self.targets()
-        cup_target = self.engine_target(targets, "cup.06")
-        clicks = []
-        selected = None
-        for attempt in range(5):
-            clicks.append(self.simulate_pointer(cup_target["x"], cup_target["y"]))
-            time.sleep(0.45)
-            selected = self.state()
-            if selected.get("selectedId") == "cup.06" and selected.get("uiLastAction") == "canvas:cup.06":
-                break
-        self.save("25-select-cup06-input.json", {"engineTarget": cup_target, "clicks": clicks})
-        self.save("25-state-select-cup06.json", selected)
-        self.check("select.real-pointer-selected-cup06", selected.get("selectedId") == "cup.06" and selected.get("uiLastAction") == "canvas:cup.06" and selected.get("lastPickStatus") == "pick", str({k: selected.get(k) for k in ["selectedId", "uiLastAction", "lastPickStatus", "lastPickTarget", "lastPickTotal", "lastPickNotice"]}))
-        self.check("select.pick-raycast-single-target", selected.get("lastPickTarget") == "cup.06" and selected.get("snapshotId") == "snap.0000", f"target={selected.get('lastPickTarget')} snap={selected.get('snapshotId')}")
-        self.capture("02-select-cup06.png")
-
-        # 3) Backspace restart, then click glass bell -> baseline 5/6 anomaly
-        restart_input = self.simulate_key("Backspace")
-        time.sleep(0.45)
-        after_restart = self.state()
-        self.save("26-restart-after-select.json", {"input": restart_input, "state": after_restart})
-        self.check("restart.after-select-s0-baseline", after_restart.get("snapshotId") == "snap.0000" and after_restart.get("selectedId") == "" and after_restart.get("restartCount") == 1 and after_restart.get("timelineCount") == 1 and after_restart.get("slots")[0].get("present") is True and all(not s.get("present") for s in after_restart.get("slots")[1:]), str({k: after_restart.get(k) for k in ["snapshotId", "selectedId", "restartCount", "timelineCount"]}))
-
-        # 2b) real pointer click selects cup.05 on Hero 3D canvas (preserve release fifth-cup fix with nocturne default)
-        targets = self.targets()
-        cup05_target = self.engine_target(targets, "cup.05")
-        clicks05 = []
-        selected05 = None
-        for attempt in range(5):
-            clicks05.append(self.simulate_pointer(cup05_target["x"], cup05_target["y"]))
-            time.sleep(0.45)
-            selected05 = self.state()
-            if selected05.get("selectedId") == "cup.05" and selected05.get("uiLastAction") == "canvas:cup.05":
-                break
-        self.save("25b-select-cup05-input.json", {"engineTarget": cup05_target, "clicks": clicks05})
-        self.save("25b-state-select-cup05.json", selected05)
-        self.check("select.real-pointer-selected-cup05", selected05.get("selectedId") == "cup.05" and selected05.get("uiLastAction") == "canvas:cup.05" and selected05.get("lastPickStatus") == "pick", str({k: selected05.get(k) for k in ["selectedId", "uiLastAction", "lastPickStatus", "lastPickTarget", "lastPickTotal", "lastPickNotice"]}))
-        self.capture("02b-select-cup05.png")
-        restart05 = self.simulate_key("Backspace")
-        time.sleep(0.45)
-        after_restart05 = self.state()
-        self.save("26b-restart-after-cup05.json", {"input": restart05, "state": after_restart05})
-        self.check("restart.after-cup05-s0-baseline", after_restart05.get("snapshotId") == "snap.0000" and after_restart05.get("selectedId") == "" and after_restart05.get("restartCount") == 2 and after_restart05.get("slots")[0].get("present") is True and all(not s.get("present") for s in after_restart05.get("slots")[1:]), str({k: after_restart05.get(k) for k in ["snapshotId", "selectedId", "restartCount"]}))
-
-        targets = self.targets()
-        bell_target = self.engine_target(targets, "bell.01")
-        bell_click = self.simulate_pointer(bell_target["x"], bell_target["y"])
-        time.sleep(0.35)
-        bell_state = self.state()
-        self.wait_settled(1.6)
-        bell_state_settled = self.state()
-        self.save("27-bell-5of6-input.json", {"engineTarget": bell_target, "click": bell_click})
-        self.save("27-state-bell-5of6.json", bell_state_settled)
-        self.check("bell-baseline.pointer-click-5of6", bell_state.get("round") == 1 and bell_state.get("completion") == 5 and bell_state.get("uiLastAction") == "canvas:bell.01" and bell_state.get("uiRingAccepted") == 1 and bell_state.get("raiseEvents") == CUP_IDS[:5] and bell_state.get("raiseRecords") == 5, str({k: bell_state.get(k) for k in ["snapshotId", "round", "completion", "uiLastAction", "raiseEvents", "raiseRecords"]}))
-        self.check("bell-baseline.settled-animation-and-anomaly", bell_state_settled.get("anomalyOn") is True and all(abs(self.cup(bell_state_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS[:5]) and 0.28 < self.cup(bell_state_settled, "cup.06")["lift"] < 0.40 and self.cup(bell_state_settled, "cup.06")["raised"] is False and self.cup(bell_state_settled, "cup.06")["owner"] == "" and self.seat(bell_state_settled, "seat.06")["reason"] == "EmptySeatNoLegalLeave", f"lifts={[round(self.cup(bell_state_settled, c)['lift'], 3) for c in CUP_IDS]} anomaly={bell_state_settled.get('anomalyOn')} seat06={self.seat(bell_state_settled, 'seat.06')}")
-        self.capture("03-bell-5of6-anomaly.png")
-
-        # 4) Z undo baseline -> S0 (slots reload empty active rules), capture, then Backspace restart
-        undo_input = self.simulate_key("Z")
-        time.sleep(0.6)
-        undo_state = self.state()
-        self.save("28-undo-s0-input.json", undo_input)
-        self.save("28-state-undo-s0.json", undo_state)
-        self.check("undo-baseline.key-z-returns-s0", undo_state.get("snapshotId") == "snap.0000" and undo_state.get("round") == 0 and undo_state.get("completion") == 0 and undo_state.get("undoCount") == 1 and undo_state.get("anomalyOn") is False and abs(self.cup(undo_state, "cup.06")["lift"]) < 0.01 and all(not c.get("raised") for c in undo_state.get("cups") or []), str({k: undo_state.get(k) for k in ["snapshotId", "round", "completion", "undoCount", "anomalyOn", "uiLastAction"]}))
-        self.check("undo-baseline.slots-reloaded-empty-per-engine", all(not s.get("present") for s in undo_state.get("slots") or []), str([s.get("present") for s in undo_state.get("slots") or []]))
-        self.capture("04-undo-baseline-s0.png")
-
-        restart2 = self.simulate_key("Backspace")
-        time.sleep(0.4)
-        ready_state = self.state()
-        self.save("29-restart-ready-combo.json", {"input": restart2, "state": ready_state})
-        self.check("restart.baseline-restored", ready_state.get("snapshotId") == "snap.0000" and ready_state.get("restartCount") == 3 and ready_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in ready_state.get("slots")[1:]), str({k: ready_state.get(k) for k in ["snapshotId", "restartCount", "completion"]}))
-
-        # 5) assemble combo A using REAL pointer clicks on the visible UI buttons
-        click_log = []
-        state = ready_state
-        for slot in (2, 3, 4):
-            add = self.click_ui(f"slot{slot}.add")
-            click_log.append({"button": f"slot{slot}.add", **add})
-            time.sleep(0.22)
-            state = self.state()
-            self.check(f"combo-a.slot{slot}-added", state["slots"][slot - 1]["present"] is True, str(state["slots"][slot - 1]))
-            for field in FIELD_ORDER:
-                target = COMBO_A_FIELDS[slot][field]
-                guard = 0
-                while state["slots"][slot - 1][field.lower()] != target and guard < 8:
-                    button_id = f"slot{slot}.{field}.right"
-                    click = self.click_ui(button_id)
-                    click_log.append({"button": button_id, **click})
-                    time.sleep(0.14)
-                    state = self.state()
-                    guard += 1
-                self.check(f"combo-a.slot{slot}.{field}-set", state["slots"][slot - 1][field.lower()] == target, f"value={state['slots'][slot-1][field.lower()]} target={target} clicks={guard}")
-        self.save("30-combo-a-ui-clicks.json", {"clickCount": len(click_log), "clicks": click_log})
-        self.save("31-state-combo-a-ready.json", state)
-        self.check("combo-a.four-slots-valid-draft", all(s.get("present") for s in state["slots"]) and state.get("draftValid") is True and state.get("draftIssueCount") == 0 and all(s.get("dirty") for s in state["slots"]), f"draftValid={state.get('draftValid')} labels={[s.get('label') for s in state['slots']]}")
-        self.check("combo-a.ui-field-clicks-counted", state.get("uiFieldClicks", 0) >= 19 and state.get("uiButtonClicks", 0) >= 3, f"uiButtonClicks={state.get('uiButtonClicks')} uiFieldClicks={state.get('uiFieldClicks')} last={state.get('uiLastAction')}")
-        self.capture("05-combo-a-four-slots.png")
-
-        # 6) combo A first ring -> 5/6, seat.06 guest/seated, cup.06 owned by seat.06, landed no anomaly
-        targets = self.targets()
-        bell1 = self.simulate_pointer(self.engine_target(targets, "bell.01")["x"], self.engine_target(targets, "bell.01")["y"])
-        time.sleep(0.4)
-        first = self.state()
-        self.wait_settled(1.6)
-        first_settled = self.state()
-        self.save("32-combo-a-first-input.json", bell1)
-        self.save("32-state-combo-a-5of6.json", first_settled)
-        seat06_first = self.seat(first, "seat.06")
-        self.check("combo-a.first-ring-5of6", first.get("round") == 1 and first.get("completion") == 5 and first.get("parentId") == "snap.0000" and first.get("uiLastAction") == "canvas:bell.01" and first.get("uiRingAccepted") == 2 and first.get("raiseRecords") == 5 and len(first.get("raiseEvents") or []) == 5 and "cup.06" not in (first.get("raiseEvents") or []), str({k: first.get(k) for k in ["snapshotId", "parentId", "round", "completion", "uiLastAction", "raiseEvents", "raiseRecords"]}))
-        self.check("combo-a.first-ring-rule-facts", "Guest" in (seat06_first.get("identities") or "").split(",") and seat06_first.get("occupant") == "seat.06" and self.cup(first, "cup.06")["owner"] == "seat.06" and self.cup(first, "cup.06")["raised"] is False and self.cup(first, "cup.06")["anomaly"] is False, f"seat06={seat06_first} cup06={self.cup(first, 'cup.06')}")
-        self.check("combo-a.first-ring-visual-settle", first_settled.get("anomalyOn") is False and all(abs(self.cup(first_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS[:5]) and abs(self.cup(first_settled, "cup.06")["lift"]) < 0.02, f"lifts={[round(self.cup(first_settled, c)['lift'], 3) for c in CUP_IDS]} anomaly={first_settled.get('anomalyOn')}")
-        self.capture("06-combo-a-first-5of6.png")
-        first_snap = first.get("snapshotId")
-
-        # 7) combo A second ring -> 6/6
-        time.sleep(0.5)
-        targets = self.targets()
-        bell2_target = self.engine_target(targets, "bell.01")
-        bell2 = self.simulate_pointer(bell2_target["x"], bell2_target["y"])
-        time.sleep(0.4)
-        second = self.state()
-        self.wait_settled(1.6)
-        second_settled = self.state()
-        self.save("33-combo-a-second-input.json", bell2)
-        self.save("33-state-combo-a-6of6.json", second_settled)
-        seat06_second = self.seat(second, "seat.06")
-        self.check("combo-a.second-ring-6of6", second.get("round") == 2 and second.get("completion") == 6 and second.get("parentId") == first_snap and second.get("uiRingAccepted") == 3 and len(second.get("raiseEvents") or []) == 6 and "cup.06" in (second.get("raiseEvents") or []) and all(c.get("raised") for c in second.get("cups") or []), str({k: second.get(k) for k in ["snapshotId", "parentId", "round", "completion", "raiseEvents", "raiseRecords"]}))
-        self.check("combo-a.second-ring-seat06-fulfillment", seat06_second.get("resolved") is True and seat06_second.get("via") == "Fulfillment", str(seat06_second))
-        self.check("combo-a.second-ring-settled-cup06-raised", second_settled.get("anomalyOn") is False and abs(self.cup(second_settled, "cup.06")["lift"] - 0.385) < 0.02 and all(abs(self.cup(second_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS), f"lifts={[round(self.cup(second_settled, c)['lift'], 3) for c in CUP_IDS]}")
-        self.check("combo-a.result-hash-changed", second.get("resultHash") != first.get("resultHash") and len(second.get("resultHash") or "") == 64, f"first={str(first.get('resultHash'))[:12]} second={str(second.get('resultHash'))[:12]}")
-        self.capture("07-combo-a-second-6of6.png")
-
-        # 8) Z undo 6/6 -> 5/6 (cup.06 back on saucer, slots reloaded), then Z -> S0
-        undo1 = self.simulate_key("Z")
-        time.sleep(0.65)
-        undo_combo = self.state()
-        self.save("34-undo-combo-a-input.json", undo1)
-        self.save("34-state-undo-combo-a-5of6.json", undo_combo)
-        self.check("undo-combo.key-z-back-to-5of6", undo_combo.get("snapshotId") == first_snap and undo_combo.get("round") == 1 and undo_combo.get("completion") == 5 and undo_combo.get("undoCount") == 2 and undo_combo.get("uiLastAction") == "key:undo" and self.cup(undo_combo, "cup.06")["raised"] is False and abs(self.cup(undo_combo, "cup.06")["lift"]) < 0.02 and undo_combo.get("anomalyOn") is False, str({k: undo_combo.get(k) for k in ["snapshotId", "round", "completion", "undoCount", "uiLastAction"]}) + f" cup06.lift={self.cup(undo_combo, 'cup.06')['lift']}")
-        self.check("undo-combo.slots-reloaded-valid", all(s.get("present") for s in undo_combo.get("slots") or []) and undo_combo.get("draftValid") is True, f"labels={[s.get('label') for s in undo_combo.get('slots') or []]}")
-        self.capture("08-undo-combo-a-5of6.png")
-
-        undo2 = self.simulate_key("Z")
-        time.sleep(0.55)
-        undo_s0 = self.state()
-        self.save("35-undo-to-s0-input.json", undo2)
-        self.save("35-state-undo-to-s0.json", undo_s0)
-        self.check("undo-combo.second-z-back-to-s0", undo_s0.get("snapshotId") == "snap.0000" and undo_s0.get("round") == 0 and undo_s0.get("completion") == 0 and undo_s0.get("undoCount") == 3 and abs(self.cup(undo_s0, "cup.06")["lift"]) < 0.01 and all(not c.get("raised") for c in undo_s0.get("cups") or []), str({k: undo_s0.get(k) for k in ["snapshotId", "round", "completion", "undoCount"]}))
-        self.check("undo-combo.slots-reloaded-empty-at-s0", all(not s.get("present") for s in undo_s0.get("slots") or []), str([s.get("present") for s in undo_s0.get("slots") or []]))
-        self.capture("09-undo-to-s0.png")
-
-        final_restart = self.simulate_key("Backspace")
-        time.sleep(0.4)
-        final_state = self.state()
-        self.save("36-final-restart.json", {"input": final_restart, "state": final_state})
-        self.check("final.restart-baseline-s0", final_state.get("snapshotId") == "snap.0000" and final_state.get("completion") == 0 and final_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in final_state.get("slots")[1:]), str({k: final_state.get(k) for k in ["snapshotId", "completion", "restartCount"]}))
-
-        # 9) console checks while still in Play
-        rc, cs, cout, cerr = self.command(["console.status"], timeout=30)
-        rc_e, ce, cout_e, cerr_e = self.command(["console.get", "--tail", "30", "--level", "error"], timeout=30)
-        rc_w, cw, cout_w, cerr_w = self.command(["console.get", "--tail", "30", "--level", "warn"], timeout=30)
-        console = {
-            "status": cs,
-            "errors": {"counts": (ce or {}).get("counts"), "groundTruth": (ce or {}).get("groundTruth"), "entries": [{"level": e.get("level"), "message": str(e.get("message", ""))[:500]} for e in ((ce or {}).get("entries") or [])]},
-            "warnings": {"counts": (cw or {}).get("counts"), "entriesCount": len((cw or {}).get("entries") or [])},
-        }
-        self.save("40-console-during-play.json", console)
-        error_entries = (ce or {}).get("entries") or []
-        gt = (ce or {}).get("groundTruth") or {}
-        self.check("console.no-play-errors", rc == 0 and rc_e == 0 and (cs or {}).get("counts", {}).get("error") == 0 and gt.get("consoleErrors") == 0 and len(error_entries) == 0 and gt.get("compilationFailed") is False, f"counts={(cs or {}).get('counts')} gt={gt}")
-
-        # 10) stop Play, confirm editor back to stopped
+    def stop_play(self, tag):
         rc, data, out, err = self.command(["editor.playmode.stop"], timeout=30)
         deadline = time.monotonic() + 25
         st = None
@@ -821,11 +651,440 @@ class Smoke:
             if rc_st == 0 and isinstance(st, dict) and st.get("playMode") == "stopped":
                 break
             time.sleep(0.3)
-        self.save("41-play-stop.json", {"exitCode": rc, "editorStatus": st})
-        self.check("play.stop-returns-stopped", rc == 0 and isinstance(st, dict) and st.get("playMode") == "stopped", str(st))
+        self.save(f"41-play-stop-{tag.rstrip('.')}.json", {"exitCode": rc, "editorStatus": st})
+        self.check(tag + "play.stop-returns-stopped", rc == 0 and isinstance(st, dict) and st.get("playMode") == "stopped", str(st))
 
-        # 11) optional read-only MCP stdio probe (no client configuration written)
-        self.mcp_probe()
+    @staticmethod
+    def rect_overlap(a, b):
+        if not a or not b:
+            return 0.0
+        w = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+        h = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
+        return max(0.0, w) * max(0.0, h)
+
+    def visible_controls(self, state):
+        return list(state.get("visibleUiControls") or [])
+
+    def console_checks(self, tag, width, height, suffix=""):
+        rc, cs, cout, cerr = self.command(["console.status"], timeout=30)
+        rc_e, ce, cout_e, cerr_e = self.command(["console.get", "--tail", "30", "--level", "error"], timeout=30)
+        rc_w, cw, cout_w, cerr_w = self.command(["console.get", "--tail", "30", "--level", "warn"], timeout=30)
+        console = {
+            "status": cs,
+            "errors": {"counts": (ce or {}).get("counts"), "groundTruth": (ce or {}).get("groundTruth"), "entries": [{"level": e.get("level"), "message": str(e.get("message", ""))[:500]} for e in ((ce or {}).get("entries") or [])]},
+            "warnings": {"counts": (cw or {}).get("counts"), "entriesCount": len((cw or {}).get("entries") or [])},
+        }
+        self.save(f"40-console-during-play-{width}x{height}{suffix}.json", console)
+        error_entries = (ce or {}).get("entries") or []
+        gt = (ce or {}).get("groundTruth") or {}
+        self.check(tag + "console.no-play-errors", rc == 0 and rc_e == 0 and (cs or {}).get("counts", {}).get("error") == 0 and gt.get("consoleErrors") == 0 and len(error_entries) == 0 and gt.get("compilationFailed") is False, f"counts={(cs or {}).get('counts')} gt={gt}")
+
+    def verify_cups_both_cameras(self, tag, width, height, shot):
+        """三尺寸 × 双机位 × 六杯：真实指针点 3D 杯 → 真实指针点操作坞“注视选中”→“移开视线”。"""
+        state = None
+        for cam in ("Hero", "Survey"):
+            click = self.click_ui(f"camera.{cam}")
+            time.sleep(0.4)
+            state = self.state()
+            self.check(tag + f"cups.camera-{cam.lower()}-ui-button", state.get("activeCamera") == cam and state.get("uiLastAction") == f"camera:{cam}", f"active={state.get('activeCamera')} last={state.get('uiLastAction')}")
+            targets = self.targets()
+            self.check(tag + f"cups.{cam.lower()}.pointer-targets-size", targets.get("screenWidth") == width and targets.get("screenHeight") == height, f"targets={targets.get('screenWidth')}x{targets.get('screenHeight')}")
+            for cup_id in CUP_IDS:
+                target = self.engine_target(targets, cup_id)
+                click_cup = self.simulate_pointer(target["x"], target["y"])
+                time.sleep(0.36)
+                state = self.state()
+                self.check(tag + f"cups.{cam.lower()}.{cup_id}.canvas-click-select",
+                           state.get("selectedId") == cup_id and state.get("uiLastAction") == f"canvas:{cup_id}" and state.get("lastPickStatus") == "pick",
+                           f"click={click_cup['request']} state={{selected={state.get('selectedId')} last={state.get('uiLastAction')} pick={state.get('lastPickStatus')} target={state.get('lastPickTarget')}}}")
+                focus_before = state.get("focusSubmitCount", 0)
+                self.click_ui("focus")
+                time.sleep(0.26)
+                state = self.state()
+                self.check(tag + f"cups.{cam.lower()}.{cup_id}.focus-button",
+                           state.get("focusId") == cup_id and state.get("uiLastAction") == "focus" and state.get("focusSubmitCount", 0) > focus_before and state.get("completion") == 0,
+                           f"focusId={state.get('focusId')} last={state.get('uiLastAction')} focusSubmit={state.get('focusSubmitCount')} completion={state.get('completion')}")
+                if cam == "Hero" and cup_id == "cup.06":
+                    self.capture(shot("02-focus-cup06.png"), width=width, height=height)
+                clear_before = state.get("focusSubmitCount", 0)
+                self.click_ui("clearFocus")
+                time.sleep(0.26)
+                state = self.state()
+                self.check(tag + f"cups.{cam.lower()}.{cup_id}.clear-focus-button",
+                           not state.get("focusId") and state.get("uiLastAction") == "clearFocus" and state.get("focusSubmitCount", 0) > clear_before and state.get("completion") == 0,
+                           f"focusId={state.get('focusId')!r} last={state.get('uiLastAction')} completion={state.get('completion')}")
+            self.save(f"25-cups-{cam.lower()}-{width}x{height}.json", state)
+        return state
+
+    def size_flow(self, width, height):
+        tag = f"{width}x{height}."
+        def shot(name):
+            return name if (width, height) == (1500, 900) else f"{width}x{height}-{name}"
+
+        self.prepare_size(tag, width, height)
+        self.start_play(tag)
+
+        # 0) 初态：默认收起两个开发面板，只有顶栏目标进度 + 操作坞 + 中文提示。
+        s0 = self.state()
+        self.save(f"23-state-s0-{width}x{height}.json", s0)
+        self.save(f"24-targets-s0-{width}x{height}.json", self.targets())
+        self.check(tag + "s0.real-engine-initial", s0.get("ok") is True and s0.get("isPlaying") is True and s0.get("snapshotId") == "snap.0000" and s0.get("round") == 0 and s0.get("completion") == 0 and s0.get("anomalyOn") is False,
+                   str({k: s0.get(k) for k in ["snapshotId", "round", "completion", "resultHash"]}))
+        self.check(tag + "s0.cup06-on-saucer", abs(self.cup(s0, "cup.06").get("lift", 9)) < 0.01 and all(not c.get("raised") for c in s0.get("cups") or []), f"cup06.lift={self.cup(s0, 'cup.06').get('lift')}")
+        self.check(tag + "ui.default-panels-collapsed", s0.get("rulesExpanded") is False and s0.get("diagnosticsExpanded") is False and s0.get("leftPanelVisible") is False and s0.get("rightPanelVisible") is False
+                   and s0["leftPanelHit"]["width"] == 0 and s0["rightPanelHit"]["width"] == 0,
+                   f"rules={s0.get('rulesExpanded')} diag={s0.get('diagnosticsExpanded')} left={s0.get('leftPanelHit')} right={s0.get('rightPanelHit')}")
+        expected_logical_w = width / max(0.5, height / 900.0)
+        expected_logical_h = height / max(0.5, height / 900.0)
+        self.check(tag + "ui.logical-metrics", abs(s0.get("logicalWidth", 0) - expected_logical_w) < 1.5 and abs(s0.get("logicalHeight", 0) - expected_logical_h) < 1.5,
+                   f"logical={s0.get('logicalWidth')}x{s0.get('logicalHeight')} scale={s0.get('uiScale')} expectedW={expected_logical_w:.1f}")
+        self.check(tag + "ui.top-goal-summary", s0.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 0/6", f"summary={s0.get('uiGoalSummary')!r}")
+        self.check_clean_ui_text(tag, "ui.hint-s0", s0.get("uiHintText"))
+        visible = self.visible_controls(s0)
+        core = ["camera.Hero", "camera.Survey", "focus", "clearFocus", "undo", "restart", "toggle.rules", "toggle.diagnostics"]
+        self.check(tag + "ui.collapsed-shows-core-entries", all(k in visible for k in core) and not any(k.startswith("slot") for k in visible) and not any(k.startswith("cup.") for k in visible),
+                   f"visible={sorted(visible)}")
+        dock = s0["dockHit"]
+        self.check(tag + "ui.dock-visible-and-centered", dock["width"] > 600 and dock["height"] > 30 and dock["y"] + dock["height"] < s0["bottomBarHit"]["y"] + 0.5 and abs((dock["x"] + dock["width"] / 2.0) - expected_logical_w / 2.0) < 2.0,
+                   f"dock={dock} bottom={s0['bottomBarHit']} logicalW={expected_logical_w:.1f}")
+        self.capture(shot("01-s0-initial.png"), raw_first=True, width=width, height=height)
+
+        # 0b) 透明区域不吞点击：收起时原左右面板列、舞台中央均放行；顶栏/底栏/操作坞拦截。
+        hit_checks = [
+            ("former-left-column", expected_logical_w * 0.08, 380.0, False),
+            ("former-right-column", expected_logical_w * 0.92, 380.0, False),
+            ("stage-center", expected_logical_w * 0.5, 460.0, False),
+            ("under-topbar-gap", expected_logical_w * 0.5, 62.0, False),
+            ("topbar", expected_logical_w * 0.5, 20.0, True),
+            ("bottombar", expected_logical_w * 0.5, expected_logical_h - 12.0, True),
+            ("dock-center", dock["x"] + dock["width"] / 2.0, dock["y"] + dock["height"] / 2.0, True),
+        ]
+        hit_results = {}
+        for name, lx, ly, expected in hit_checks:
+            res = self.hit_test(lx, ly)
+            hit_results[name] = res
+            self.check(tag + f"ui.hit-collapsed.{name}", res.get("ok") is True and res.get("overUi") is expected, f"logical=({lx:.1f},{ly:.1f}) expected={expected} got={res}")
+        self.save(f"20b-hit-collapsed-{width}x{height}.json", hit_results)
+
+        # 1) 双机位六杯：真实指针点击 3D 杯 + 真实指针点击操作坞“注视/移开视线”。
+        state = self.verify_cups_both_cameras(tag, width, height, shot)
+
+        # 2) 回主视角，真实指针点操作坞“重开”回 S0 基线。
+        self.click_ui("camera.Hero")
+        time.sleep(0.35)
+        state = self.state()
+        self.check(tag + "restart.prep-camera-hero", state.get("activeCamera") == "Hero", f"active={state.get('activeCamera')}")
+        restart_before = state.get("restartCount", 0)
+        self.click_ui("restart")
+        time.sleep(0.35)
+        state = self.state()
+        self.check(tag + "restart.dock-button-s0-baseline",
+                   state.get("snapshotId") == "snap.0000" and state.get("selectedId") == "" and state.get("restartCount") == restart_before + 1 and state.get("timelineCount") == 1
+                   and state.get("slots")[0].get("present") is True and all(not s.get("present") for s in state.get("slots")[1:]) and state.get("uiLastAction") == "restart",
+                   str({k: state.get(k) for k in ["snapshotId", "selectedId", "restartCount", "timelineCount", "uiLastAction"]}))
+        self.check(tag + "restart.focus-and-selection-cleared", not state.get("focusId") and state.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 0/6", f"focus={state.get('focusId')!r} goal={state.get('uiGoalSummary')!r}")
+
+        # 3) 主视角真实指针点玻璃钟 → 基线 5/6 悬空异常；操作坞“撤销”回 S0；操作坞“重开”恢复基线。
+        targets = self.targets()
+        bell_target = self.engine_target(targets, "bell.01")
+        bell_click = self.simulate_pointer(bell_target["x"], bell_target["y"])
+        time.sleep(0.35)
+        bell_state = self.state()
+        self.wait_settled(1.6)
+        bell_settled = self.state()
+        self.save(f"27-bell-5of6-input-{width}x{height}.json", {"engineTarget": bell_target, "click": bell_click})
+        self.save(f"27-state-bell-5of6-{width}x{height}.json", bell_settled)
+        self.check(tag + "bell-baseline.pointer-click-5of6",
+                   bell_state.get("round") == 1 and bell_state.get("completion") == 5 and bell_state.get("uiLastAction") == "canvas:bell.01" and bell_state.get("uiRingAccepted") == 1
+                   and bell_state.get("raiseEvents") == CUP_IDS[:5] and bell_state.get("raiseRecords") == 5,
+                   str({k: bell_state.get(k) for k in ["snapshotId", "round", "completion", "uiLastAction", "raiseEvents", "raiseRecords"]}))
+        self.check(tag + "bell-baseline.settled-animation-and-anomaly",
+                   bell_settled.get("anomalyOn") is True and all(abs(self.cup(bell_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS[:5])
+                   and 0.28 < self.cup(bell_settled, "cup.06")["lift"] < 0.40 and self.cup(bell_settled, "cup.06")["raised"] is False
+                   and self.cup(bell_settled, "cup.06")["owner"] == "" and self.seat(bell_settled, "seat.06")["reason"] == "EmptySeatNoLegalLeave",
+                   f"lifts={[round(self.cup(bell_settled, c)['lift'], 3) for c in CUP_IDS]} anomaly={bell_settled.get('anomalyOn')} seat06={self.seat(bell_settled, 'seat.06')}")
+        self.check(tag + "ui.goal-summary-5of6", bell_settled.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 5/6", f"summary={bell_settled.get('uiGoalSummary')!r}")
+        self.capture(shot("03-bell-5of6-anomaly.png"), width=width, height=height)
+
+        undo_before = bell_settled.get("undoCount", 0)
+        self.click_ui("undo")
+        time.sleep(0.55)
+        undo_state = self.state()
+        self.save(f"28-state-undo-s0-{width}x{height}.json", undo_state)
+        self.check(tag + "undo-baseline.dock-button-returns-s0",
+                   undo_state.get("snapshotId") == "snap.0000" and undo_state.get("round") == 0 and undo_state.get("completion") == 0 and undo_state.get("undoCount") == undo_before + 1
+                   and undo_state.get("anomalyOn") is False and abs(self.cup(undo_state, "cup.06")["lift"]) < 0.01 and all(not c.get("raised") for c in undo_state.get("cups") or []) and undo_state.get("uiLastAction") == "undo",
+                   str({k: undo_state.get(k) for k in ["snapshotId", "round", "completion", "undoCount", "anomalyOn", "uiLastAction"]}))
+        self.check(tag + "undo-baseline.slots-reloaded-empty-per-engine", all(not s.get("present") for s in undo_state.get("slots") or []), str([s.get("present") for s in undo_state.get("slots") or []]))
+        self.check_clean_ui_text(tag, "ui.hint-after-undo", undo_state.get("uiHintText"))
+        self.capture(shot("04-undo-baseline-s0.png"), width=width, height=height)
+
+        restart_before = undo_state.get("restartCount", 0)
+        self.click_ui("restart")
+        time.sleep(0.4)
+        ready_state = self.state()
+        self.save(f"29-restart-ready-combo-{width}x{height}.json", ready_state)
+        self.check(tag + "restart.baseline-restored",
+                   ready_state.get("snapshotId") == "snap.0000" and ready_state.get("restartCount") == restart_before + 1 and ready_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in ready_state.get("slots")[1:]),
+                   str({k: ready_state.get(k) for k in ["snapshotId", "restartCount", "completion"]}))
+
+        # 4) 展开/折叠：规则编辑面板按需展开，只拦截实际面板；收起后恢复放行。
+        former_right = (expected_logical_w * 0.92, 380.0)
+        former_left = (expected_logical_w * 0.08, 380.0)
+
+        self.click_ui("toggle.rules")
+        time.sleep(0.4)
+        rules_open = self.state()
+        self.save(f"50-rules-expanded-s0-{width}x{height}.json", rules_open)
+        pr = rules_open["rightPanelHit"]
+        visible = self.visible_controls(rules_open)
+        slot_required = ["rules.close", "toggle.rules", "slot1.clear", "slot2.add", "slot3.add", "slot4.add"] + [f"slot1.{f}.right" for f in FIELD_ORDER]
+        self.check(tag + "ui.rules-expand-shows-four-slots",
+                   rules_open.get("rulesExpanded") is True and rules_open.get("diagnosticsExpanded") is False and rules_open.get("rightPanelVisible") is True and rules_open.get("leftPanelVisible") is False
+                   and all(k in visible for k in slot_required) and not any(k.startswith("cup.") for k in visible),
+                   f"visible={sorted(visible)}")
+        self.check(tag + "ui.rules-panel-in-bounds-and-above-dock",
+                   pr["width"] > 200 and pr["height"] > 150 and pr["x"] >= 0 and pr["x"] + pr["width"] <= expected_logical_w + 0.5 and pr["y"] >= 56 and pr["y"] + pr["height"] <= rules_open["bottomBarHit"]["y"] + 0.5
+                   and self.rect_overlap(pr, rules_open["dockHit"]) == 0.0 and self.rect_overlap(pr, rules_open["topBarHit"]) == 0.0,
+                   f"panel={pr} dock={rules_open['dockHit']} logicalW={expected_logical_w:.1f}")
+        inside = self.hit_test(pr["x"] + 14.0, pr["y"] + 14.0)
+        below_y = pr["y"] + pr["height"] + 18.0
+        below = self.hit_test(pr["x"] + 20.0, below_y)
+        self.check(tag + "ui.rules-expanded-hit-inside", inside.get("overUi") is True and inside.get("rulesExpanded") is True, str(inside))
+        self.check(tag + "ui.rules-expanded-transparent-below-passes",
+                   below_y < rules_open["dockHit"]["y"] and below_y > pr["y"] + pr["height"] and below.get("overUi") is False,
+                   f"below=({pr['x'] + 20.0:.1f},{below_y:.1f}) result={below} panelBottom={pr['y'] + pr['height']:.1f} dockY={rules_open['dockHit']['y']}")
+        self.capture(shot("04b-rules-s0-expanded.png"), width=width, height=height)
+
+        self.click_ui("rules.close")
+        time.sleep(0.35)
+        rules_closed = self.state()
+        visible = self.visible_controls(rules_closed)
+        self.check(tag + "ui.rules-close-restores-collapsed",
+                   rules_closed.get("rulesExpanded") is False and rules_closed.get("rightPanelVisible") is False and rules_closed["rightPanelHit"]["width"] == 0
+                   and not any(k.startswith("slot") or k == "rules.close" for k in visible) and all(k in visible for k in core),
+                   f"visible={sorted(visible)} right={rules_closed['rightPanelHit']}")
+        closed_hit = self.hit_test(*former_right)
+        self.check(tag + "ui.rules-closed-former-column-passes", closed_hit.get("overUi") is False, str(closed_hit))
+
+        self.click_ui("toggle.diagnostics")
+        time.sleep(0.4)
+        diag_open = self.state()
+        self.save(f"51-diagnostics-expanded-s0-{width}x{height}.json", diag_open)
+        pl = diag_open["leftPanelHit"]
+        visible = self.visible_controls(diag_open)
+        diag_required = ["diagnostics.close", "toggle.diagnostics", "retain", "clearEvidence"] + CUP_IDS
+        self.check(tag + "ui.diagnostics-expand-shows-chinese-tools",
+                   diag_open.get("diagnosticsExpanded") is True and diag_open.get("rulesExpanded") is False and diag_open.get("leftPanelVisible") is True and diag_open.get("rightPanelVisible") is False
+                   and all(k in visible for k in diag_required) and not any(k.startswith("slot") for k in visible),
+                   f"visible={sorted(visible)}")
+        self.check(tag + "ui.diagnostics-panel-in-bounds-and-above-dock",
+                   pl["width"] > 200 and pl["height"] > 150 and pl["x"] >= 0 and pl["x"] + pl["width"] <= expected_logical_w + 0.5 and pl["y"] >= 56 and pl["y"] + pl["height"] <= diag_open["bottomBarHit"]["y"] + 0.5
+                   and self.rect_overlap(pl, diag_open["dockHit"]) == 0.0 and self.rect_overlap(pl, diag_open["topBarHit"]) == 0.0,
+                   f"panel={pl} dock={diag_open['dockHit']} logicalW={expected_logical_w:.1f}")
+        inside = self.hit_test(pl["x"] + 14.0, pl["y"] + 14.0)
+        below_y = pl["y"] + pl["height"] + 18.0
+        below = self.hit_test(pl["x"] + 20.0, below_y)
+        self.check(tag + "ui.diagnostics-expanded-hit-inside", inside.get("overUi") is True and inside.get("diagnosticsExpanded") is True, str(inside))
+        self.check(tag + "ui.diagnostics-expanded-transparent-below-passes",
+                   below_y < diag_open["dockHit"]["y"] and below_y > pl["y"] + pl["height"] and below.get("overUi") is False,
+                   f"below=({pl['x'] + 20.0:.1f},{below_y:.1f}) result={below} panelBottom={pl['y'] + pl['height']:.1f} dockY={diag_open['dockHit']['y']}")
+        self.check_clean_ui_text(tag, "ui.hint-diagnostics-open", diag_open.get("uiHintText"))
+        self.capture(shot("04c-diagnostics-s0-expanded.png"), width=width, height=height)
+
+        # 诊断面板里的六杯列表按钮用真实指针点击选中，再点操作坞注视/移开。
+        self.click_ui("cup.02")
+        time.sleep(0.28)
+        list_state = self.state()
+        self.check(tag + "ui.diagnostics-cup-list-button-selects",
+                   list_state.get("selectedId") == "cup.02" and list_state.get("uiLastAction") == "select:cup.02" and list_state.get("diagnosticsExpanded") is True,
+                   f"selected={list_state.get('selectedId')} last={list_state.get('uiLastAction')} diag={list_state.get('diagnosticsExpanded')}")
+        self.click_ui("focus")
+        time.sleep(0.28)
+        focus_state = self.state()
+        self.check(tag + "ui.dock-focus-after-list-select", focus_state.get("focusId") == "cup.02" and focus_state.get("uiLastAction") == "focus", f"focusId={focus_state.get('focusId')} last={focus_state.get('uiLastAction')}")
+        self.click_ui("clearFocus")
+        time.sleep(0.28)
+        self.click_ui("diagnostics.close")
+        time.sleep(0.35)
+        diag_closed = self.state()
+        visible = self.visible_controls(diag_closed)
+        self.check(tag + "ui.diagnostics-close-restores-collapsed",
+                   diag_closed.get("diagnosticsExpanded") is False and diag_closed.get("leftPanelVisible") is False and diag_closed["leftPanelHit"]["width"] == 0
+                   and not any(k.startswith("cup.") or k in ("diagnostics.close", "retain", "clearEvidence") for k in visible) and all(k in visible for k in core),
+                   f"visible={sorted(visible)} left={diag_closed['leftPanelHit']}")
+        self.check(tag + "ui.diagnostics-closed-former-column-passes", self.hit_test(*former_left).get("overUi") is False, str(self.hit_test(*former_left)))
+
+        self.click_ui("restart")
+        time.sleep(0.35)
+        state = self.state()
+        self.check(tag + "restart.after-diagnostics-s0", state.get("snapshotId") == "snap.0000" and state.get("selectedId") == "" and not state.get("focusId") and state.get("slots")[0].get("present") is True and all(not s.get("present") for s in state.get("slots")[1:]), f"snap={state.get('snapshotId')} sel={state.get('selectedId')} focus={state.get('focusId')!r}")
+
+        # 5) 展开规则四槽，用真实指针点击按钮拼出组合 A（槽 2/3/4 添加 + 逐字段 ◀ ▶）。
+        self.click_ui("toggle.rules")
+        time.sleep(0.4)
+        state = self.state()
+        self.check(tag + "combo-a.rules-expanded", state.get("rulesExpanded") is True and state.get("rightPanelVisible") is True, f"rules={state.get('rulesExpanded')} visible={state.get('rightPanelVisible')}")
+        click_log = []
+        for slot in (2, 3, 4):
+            add = self.click_ui(f"slot{slot}.add")
+            click_log.append({"button": f"slot{slot}.add", **add})
+            time.sleep(0.24)
+            state = self.state()
+            self.check(tag + f"combo-a.slot{slot}-added", state["slots"][slot - 1]["present"] is True, str(state["slots"][slot - 1]))
+            for field in FIELD_ORDER:
+                target = COMBO_A_FIELDS[slot][field]
+                guard = 0
+                while state["slots"][slot - 1][field.lower()] != target and guard < 8:
+                    button_id = f"slot{slot}.{field}.right"
+                    click = self.click_ui(button_id)
+                    click_log.append({"button": button_id, **click})
+                    time.sleep(0.15)
+                    state = self.state()
+                    guard += 1
+                self.check(tag + f"combo-a.slot{slot}.{field}-set", state["slots"][slot - 1][field.lower()] == target, f"value={state['slots'][slot-1][field.lower()]} target={target} clicks={guard}")
+        self.save(f"30-combo-a-ui-clicks-{width}x{height}.json", {"clickCount": len(click_log), "clicks": click_log})
+        self.save(f"31-state-combo-a-ready-{width}x{height}.json", state)
+        self.check(tag + "combo-a.four-slots-valid-draft",
+                   all(s.get("present") for s in state["slots"]) and state.get("draftValid") is True and state.get("draftIssueCount") == 0 and all(s.get("dirty") for s in state["slots"]),
+                   f"draftValid={state.get('draftValid')} labels={[s.get('label') for s in state['slots']]}")
+        self.check(tag + "combo-a.ui-field-clicks-counted", state.get("uiFieldClicks", 0) >= 19 and state.get("uiButtonClicks", 0) >= 3, f"uiButtonClicks={state.get('uiButtonClicks')} uiFieldClicks={state.get('uiFieldClicks')} last={state.get('uiLastAction')}")
+
+        # 四槽填满后，所有 slot 控件仍应位于展开面板内且不被底部操作坞/底栏遮挡（三尺寸可达性）。
+        pr = state["rightPanelHit"]
+        scale = state["uiScale"]
+        targets = self.targets()
+        slot_buttons = [b for b in targets.get("uiButtons") or [] if b["id"].startswith("slot") or b["id"] == "rules.close"]
+        inside_panel = 0
+        under_dock = 0
+        for b in slot_buttons:
+            lx = (b["x"] + b["width"] / 2.0) / scale
+            ly = state["logicalHeight"] - (b["y"] + b["height"] / 2.0) / scale
+            if pr["x"] - 1 <= lx <= pr["x"] + pr["width"] + 1 and pr["y"] - 1 <= ly <= pr["y"] + pr["height"] + 1:
+                inside_panel += 1
+            pt = {"x": lx, "y": ly, "width": 0.0, "height": 0.0}
+            if state["dockHit"]["x"] <= lx <= state["dockHit"]["x"] + state["dockHit"]["width"] and state["dockHit"]["y"] <= ly <= state["dockHit"]["y"] + state["dockHit"]["height"]:
+                under_dock += 1
+        self.check(tag + "combo-a.all-slot-controls-reachable-not-under-dock",
+                   len(slot_buttons) >= 40 and inside_panel == len(slot_buttons) and under_dock == 0 and self.rect_overlap(pr, state["dockHit"]) == 0.0,
+                   f"slotButtons={len(slot_buttons)} insidePanel={inside_panel} underDock={under_dock} panel={pr} dock={state['dockHit']}")
+        self.capture(shot("05-combo-a-four-slots.png"), width=width, height=height)
+
+        # 收起规则编辑，回到清爽画面继续敲钟。
+        self.click_ui("toggle.rules")
+        time.sleep(0.35)
+        collapsed = self.state()
+        self.check(tag + "combo-a.rules-collapsed-for-play", collapsed.get("rulesExpanded") is False and collapsed.get("rightPanelVisible") is False and collapsed["rightPanelHit"]["width"] == 0 and not any(k.startswith("slot") for k in self.visible_controls(collapsed)), f"visible={sorted(self.visible_controls(collapsed))}")
+
+        # 6) 组合 A 首响 → 5/6；再响 → 6/6（真实指针点 3D 玻璃钟）。
+        targets = self.targets()
+        bell1 = self.engine_target(targets, "bell.01")
+        bell_click1 = self.simulate_pointer(bell1["x"], bell1["y"])
+        time.sleep(0.4)
+        first = self.state()
+        self.wait_settled(1.6)
+        first_settled = self.state()
+        self.save(f"32-combo-a-first-input-{width}x{height}.json", bell_click1)
+        self.save(f"32-state-combo-a-5of6-{width}x{height}.json", first_settled)
+        seat06_first = self.seat(first, "seat.06")
+        self.check(tag + "combo-a.first-ring-5of6",
+                   first.get("round") == 1 and first.get("completion") == 5 and first.get("parentId") == "snap.0000" and first.get("uiLastAction") == "canvas:bell.01" and first.get("uiRingAccepted") == 2
+                   and first.get("raiseRecords") == 5 and len(first.get("raiseEvents") or []) == 5 and "cup.06" not in (first.get("raiseEvents") or []),
+                   str({k: first.get(k) for k in ["snapshotId", "parentId", "round", "completion", "uiLastAction", "raiseEvents", "raiseRecords"]}))
+        self.check(tag + "combo-a.first-ring-rule-facts",
+                   "Guest" in (seat06_first.get("identities") or "").split(",") and seat06_first.get("occupant") == "seat.06" and self.cup(first, "cup.06")["owner"] == "seat.06"
+                   and self.cup(first, "cup.06")["raised"] is False and self.cup(first, "cup.06")["anomaly"] is False,
+                   f"seat06={seat06_first} cup06={self.cup(first, 'cup.06')}")
+        self.check(tag + "combo-a.first-ring-visual-settle",
+                   first_settled.get("anomalyOn") is False and all(abs(self.cup(first_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS[:5]) and abs(self.cup(first_settled, "cup.06")["lift"]) < 0.02,
+                   f"lifts={[round(self.cup(first_settled, c)['lift'], 3) for c in CUP_IDS]} anomaly={first_settled.get('anomalyOn')}")
+        self.check(tag + "ui.goal-summary-combo-5of6", first_settled.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 5/6", f"summary={first_settled.get('uiGoalSummary')!r}")
+        self.capture(shot("06-combo-a-first-5of6.png"), width=width, height=height)
+        first_snap = first.get("snapshotId")
+
+        time.sleep(0.55)
+        targets = self.targets()
+        bell2_target = self.engine_target(targets, "bell.01")
+        bell_click2 = self.simulate_pointer(bell2_target["x"], bell2_target["y"])
+        time.sleep(0.4)
+        second = self.state()
+        self.wait_settled(1.6)
+        second_settled = self.state()
+        self.save(f"33-combo-a-second-input-{width}x{height}.json", bell_click2)
+        self.save(f"33-state-combo-a-6of6-{width}x{height}.json", second_settled)
+        seat06_second = self.seat(second, "seat.06")
+        self.check(tag + "combo-a.second-ring-6of6",
+                   second.get("round") == 2 and second.get("completion") == 6 and second.get("parentId") == first_snap and second.get("uiRingAccepted") == 3
+                   and len(second.get("raiseEvents") or []) == 6 and "cup.06" in (second.get("raiseEvents") or []) and all(c.get("raised") for c in second.get("cups") or []),
+                   str({k: second.get(k) for k in ["snapshotId", "parentId", "round", "completion", "raiseEvents", "raiseRecords"]}))
+        self.check(tag + "combo-a.second-ring-seat06-fulfillment", seat06_second.get("resolved") is True and seat06_second.get("via") == "Fulfillment", str(seat06_second))
+        self.check(tag + "combo-a.second-ring-settled-cup06-raised",
+                   second_settled.get("anomalyOn") is False and abs(self.cup(second_settled, "cup.06")["lift"] - 0.385) < 0.02 and all(abs(self.cup(second_settled, c)["lift"] - 0.385) < 0.02 for c in CUP_IDS),
+                   f"lifts={[round(self.cup(second_settled, c)['lift'], 3) for c in CUP_IDS]}")
+        self.check(tag + "combo-a.result-hash-changed", second.get("resultHash") != first.get("resultHash") and len(second.get("resultHash") or "") == 64, f"first={str(first.get('resultHash'))[:12]} second={str(second.get('resultHash'))[:12]}")
+        self.check(tag + "ui.goal-summary-6of6", second_settled.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 6/6", f"summary={second_settled.get('uiGoalSummary')!r}")
+        self.check_clean_ui_text(tag, "ui.hint-6of6", second_settled.get("uiHintText"))
+        self.capture(shot("07-combo-a-second-6of6.png"), width=width, height=height)
+
+        # 6b) 6/6 时展开诊断面板：应显示中文席位进度与清洗后的最近动态，再收起。
+        self.click_ui("toggle.diagnostics")
+        time.sleep(0.4)
+        diag6 = self.state()
+        self.save(f"51-diagnostics-expanded-6of6-{width}x{height}.json", diag6)
+        self.check(tag + "ui.diagnostics-6of6-chinese-summary",
+                   diag6.get("diagnosticsExpanded") is True and diag6.get("leftPanelVisible") is True and diag6.get("uiGoalSummary") == "目标：让六席全部举杯 · 进度 6/6",
+                   f"expanded={diag6.get('diagnosticsExpanded')} visible={diag6.get('leftPanelVisible')} goal={diag6.get('uiGoalSummary')!r}")
+        self.check_clean_ui_text(tag, "ui.hint-6of6-diagnostics", diag6.get("uiHintText"))
+        self.capture(shot("08-diagnostics-6of6.png"), width=width, height=height)
+        self.click_ui("toggle.diagnostics")
+        time.sleep(0.35)
+        diag6_closed = self.state()
+        self.check(tag + "ui.diagnostics-6of6-collapsed", diag6_closed.get("diagnosticsExpanded") is False and diag6_closed.get("leftPanelVisible") is False and diag6_closed["leftPanelHit"]["width"] == 0, f"left={diag6_closed['leftPanelHit']}")
+
+        # 7) 快捷键撤销：Z 6/6 → 5/6（cup.06 落碟、四槽回载仍有效），再 Z → S0，Backspace 重开恢复基线。
+        undo_before = diag6_closed.get("undoCount", 0)
+        self.simulate_key("Z")
+        time.sleep(0.65)
+        undo_combo = self.state()
+        self.save(f"34-state-undo-combo-a-5of6-{width}x{height}.json", undo_combo)
+        self.check(tag + "undo-combo.key-z-back-to-5of6",
+                   undo_combo.get("snapshotId") == first_snap and undo_combo.get("round") == 1 and undo_combo.get("completion") == 5 and undo_combo.get("undoCount") == undo_before + 1
+                   and undo_combo.get("uiLastAction") == "key:undo" and self.cup(undo_combo, "cup.06")["raised"] is False and abs(self.cup(undo_combo, "cup.06")["lift"]) < 0.02 and undo_combo.get("anomalyOn") is False,
+                   str({k: undo_combo.get(k) for k in ["snapshotId", "round", "completion", "undoCount", "uiLastAction"]}) + f" cup06.lift={self.cup(undo_combo, 'cup.06')['lift']}")
+        self.check(tag + "undo-combo.slots-reloaded-valid", all(s.get("present") for s in undo_combo.get("slots") or []) and undo_combo.get("draftValid") is True, f"labels={[s.get('label') for s in undo_combo.get('slots') or []]}")
+        self.check_clean_ui_text(tag, "ui.hint-undo-combo", undo_combo.get("uiHintText"))
+        self.capture(shot("09-undo-combo-a-5of6.png"), width=width, height=height)
+
+        self.simulate_key("Z")
+        time.sleep(0.55)
+        undo_s0 = self.state()
+        self.save(f"35-state-undo-to-s0-{width}x{height}.json", undo_s0)
+        self.check(tag + "undo-combo.second-z-back-to-s0",
+                   undo_s0.get("snapshotId") == "snap.0000" and undo_s0.get("round") == 0 and undo_s0.get("completion") == 0 and undo_s0.get("undoCount") == undo_before + 2
+                   and abs(self.cup(undo_s0, "cup.06")["lift"]) < 0.01 and all(not c.get("raised") for c in undo_s0.get("cups") or []),
+                   str({k: undo_s0.get(k) for k in ["snapshotId", "round", "completion", "undoCount"]}))
+        self.check(tag + "undo-combo.slots-reloaded-empty-at-s0", all(not s.get("present") for s in undo_s0.get("slots") or []), str([s.get("present") for s in undo_s0.get("slots") or []]))
+        self.capture(shot("10-undo-to-s0.png"), width=width, height=height)
+
+        restart_before = undo_s0.get("restartCount", 0)
+        self.simulate_key("Backspace")
+        time.sleep(0.45)
+        final_state = self.state()
+        self.save(f"36-final-restart-{width}x{height}.json", final_state)
+        self.check(tag + "final.restart-baseline-s0",
+                   final_state.get("snapshotId") == "snap.0000" and final_state.get("completion") == 0 and final_state.get("restartCount") == restart_before + 1 and final_state.get("uiLastAction") == "key:restart"
+                   and final_state.get("slots")[0].get("present") is True and all(not s.get("present") for s in final_state.get("slots")[1:]) and final_state.get("rulesExpanded") is False and final_state.get("diagnosticsExpanded") is False,
+                   str({k: final_state.get(k) for k in ["snapshotId", "completion", "restartCount", "uiLastAction"]}))
+
+        # 8) Play 中 Console 无错误。
+        self.console_checks(tag, width, height)
+
+        # 9) 停止 Play，确认回到 stopped。
+        self.stop_play(tag)
+
+    def play_flow(self):
+        for width, height in ((1500, 900), (1280, 800), (1024, 768)):
+            self.size_flow(width, height)
 
     def mcp_probe(self):
         cmd = [self.cli, "mcp", "--project-path", str(self.project), "--tools", "editor_status"]

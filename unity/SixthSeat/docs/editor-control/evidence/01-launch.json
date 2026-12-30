@@ -1,18 +1,18 @@
 {
-  "editorPid": 72183,
+  "editorPid": 3487,
   "instance": {
     "port": 7800,
     "project": "<project>",
     "projectPath": "<project>",
     "version": "6000.7.1f1",
     "editorVersion": "6000.7.1f1",
-    "pid": 72183,
+    "pid": 3487,
     "state": "ready",
     "role": "main",
     "instanceName": "Main Editor",
     "batchmode": true
   },
-  "launchedAt": "2026-12-29T20:40:13Z",
+  "launchedAt": "2026-12-30T06:11:49Z",
   "cliVersion": "1.4.0",
   "unityVersion": "6000.7.1f1"
 }
