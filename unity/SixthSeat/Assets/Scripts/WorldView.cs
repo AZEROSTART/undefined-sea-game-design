@@ -4,13 +4,12 @@ using System.Linq;
 using Mixiang.Rules;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace MixiangUnity
 {
     /// <summary>
     /// 第六席场景表现层：加载既有 sixth.glb 与 nodes.json，建立两台既有相机（Hero / Survey）、
-    /// 复用 runtime README 已定的基础灯光与背景，按真实引擎快照/事件驱动杯姿态、敲钟脉冲与异常指示，
+    /// 安装独立的场景光照与材质，按真实引擎快照/事件驱动杯姿态、敲钟脉冲与异常指示，
     /// 并提供基于三角网格的 CPU 射线多命中拾取（不改模型文件，不调用 Physics 包）。
     /// 选中/注视/异常指示环沿用既有 three3d.js 的尺寸、颜色与摆放参数，仅作功能反馈，不新增美术资产。
     /// </summary>
@@ -53,7 +52,7 @@ namespace MixiangUnity
             Glb = GlbRuntimeLoader.Load(PathCombine(Application.streamingAssetsPath, "Mixiang", "sixth.glb"), _root);
 
             BuildCameras();
-            BuildLightRig();
+            gameObject.AddComponent<NocturneLighting>().Install(Glb, Cameras.Values);
             BuildIndicators();
 
             if (Glb.ObjectsByEngineId.TryGetValue("bell.01", out var bell))
@@ -87,54 +86,16 @@ namespace MixiangUnity
                 cam.nearClipPlane = camInfo.Znear;
                 cam.farClipPlane = camInfo.Zfar;
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                // 复用既有 three3d.js 的深蓝背景 0x06111f。
                 cam.backgroundColor = new Color(6f / 255f, 17f / 255f, 31f / 255f, 1f);
                 cam.allowHDR = true;
                 cam.allowMSAA = true;
                 cam.depth = -1;
                 cam.enabled = false;
-                var urpData = go.AddComponent<UniversalAdditionalCameraData>();
-                urpData.renderPostProcessing = false;
-                urpData.antialiasing = AntialiasingMode.None;
                 Cameras[camInfo.Name] = cam;
             }
             if (!Cameras.ContainsKey("Hero") || !Cameras.ContainsKey("Survey"))
                 throw new InvalidOperationException("GLB 缺少 Hero/Survey 相机，实际：" + string.Join(",", Cameras.Keys));
             SetCamera("Hero");
-        }
-
-        /// <summary>复用 art/first-level/runtime/README.md 与 three3d.js 已记录的灯光与背景；镜像 z 轴以匹配 Unity 相机。</summary>
-        private void BuildLightRig()
-        {
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            var sky = ColorFromHex(0x9bcaff) * 1.2f;
-            var ground = ColorFromHex(0x081422) * 1.2f;
-            RenderSettings.ambientSkyColor = sky;
-            RenderSettings.ambientGroundColor = ground;
-            RenderSettings.ambientEquatorColor = (sky + ground) * 0.5f;
-            AddDirectional("KeyLight", 0xe6f1ff, 2.5f, new Vector3(-5.5f, 8.5f, 5.5f));
-            AddDirectional("BackLight", 0x6da8ff, 1.5f, new Vector3(4.5f, 6.5f, -6.5f));
-            AddDirectional("WarmFillLight", 0xffb27a, 1.15f, new Vector3(3.0f, 2.4f, 6.5f));
-        }
-
-        private static Color ColorFromHex(int rgb)
-        {
-            return new Color(((rgb >> 16) & 0xff) / 255f, ((rgb >> 8) & 0xff) / 255f, (rgb & 0xff) / 255f, 1f);
-        }
-
-        private void AddDirectional(string name, int rgb, float intensity, Vector3 threePos)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            // three.js 灯光位置镜像到 Unity 左手坐标（z 取反），方向指向原点。
-            var pos = new Vector3(threePos.x, threePos.y, -threePos.z);
-            go.transform.localPosition = pos;
-            go.transform.localRotation = Quaternion.LookRotation(-pos.normalized, Vector3.up);
-            var light = go.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = ColorFromHex(rgb);
-            light.intensity = intensity;
-            light.shadows = LightShadows.None;
         }
 
         private void BuildIndicators()
