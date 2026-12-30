@@ -1,0 +1,22 @@
+{
+  "engineTarget": {
+    "id": "bell.01",
+    "visible": true,
+    "x": 501.9439392089844,
+    "y": 659.428955078125,
+    "z": 13.539855003356934
+  },
+  "click": {
+    "request": {
+      "x": 502,
+      "y": 659,
+      "action": "click"
+    },
+    "response": {
+      "Command": "runtime simulate_pointer",
+      "Detail": "pos=(502,659) action=click button=left",
+      "Hits": []
+    },
+    "stderr": "warning: Nothing at (502,659) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+  }
+}

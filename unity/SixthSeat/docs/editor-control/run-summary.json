@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "startedAt": "2026-12-29T20:40:02Z",
-  "finishedAt": "2026-12-29T20:40:51Z",
+  "startedAt": "2026-12-30T06:11:25Z",
+  "finishedAt": "2026-12-30T06:14:15Z",
   "project": "<project>",
-  "branch": "feat/unity-editor-control-clean",
-  "baseCommit": "13a555c6fc461dd5f578780d4340a0f1b9c8f6bd",
+  "branch": "feat/unity-ui-controls",
+  "baseCommit": "baaa58e80e27f6d1e0e64361f1e1990db0e4453d",
   "checks": [
     {
       "name": "packages.com.unity.pipeline.locked-at-1.2.0",
@@ -24,7 +24,7 @@
     {
       "name": "launch.instance-pid-matches-launched",
       "ok": true,
-      "detail": "pid=72183 port=7800 batchmode=True"
+      "detail": "pid=3487 port=7800 batchmode=True"
     },
     {
       "name": "launch.batchmode-target",
@@ -39,12 +39,12 @@
     {
       "name": "launch.editor-ready",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:13.503292Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:11:49.888774Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "initial-console.no-compile-errors",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T20:40:13.393501Z', 'ageMs': 136, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-30T06:11:49.706058Z', 'ageMs': 204, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 8, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "compile.error-exit-code-nonzero",
@@ -59,7 +59,7 @@
     {
       "name": "compile-error.console-ground-truth-failed",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T20:40:16.217646Z', 'ageMs': 14, 'compilationFailed': True, 'compiling': False, 'consoleErrors': 1, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-30T06:11:52.537909Z', 'ageMs': 30, 'compilationFailed': True, 'compiling': False, 'consoleErrors': 1, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
     },
     {
       "name": "compile-error.play-mode-start-rejected",
@@ -69,7 +69,7 @@
     {
       "name": "compile-error.editor-still-stopped",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:16.317993Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 1, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:11:52.63837Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "compile.recovery-exit-zero",
@@ -79,42 +79,82 @@
     {
       "name": "compile.recovery-editor-ready",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:20.380358Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:11:56.583784Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "compile.recovery-console-clean",
       "ok": true,
-      "detail": "{'sampledUtc': '2026-12-29T20:40:20.320247Z', 'ageMs': 87, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "{'sampledUtc': '2026-12-30T06:11:56.535334Z', 'ageMs': 71, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 4, 'consoleLogs': 0, 'seeded': True}"
     },
     {
-      "name": "scene.baseline-opened",
+      "name": "1500x900.scene.baseline-opened",
       "ok": true,
       "detail": "{'ok': True, 'scenePath': 'Assets/Scenes/SixthSeat.unity', 'sceneName': 'SixthSeat', 'rootCount': 1, 'hasBootstrap': True, 'bootstrapNames': ['MixiangSixthSeat']}"
     },
     {
-      "name": "view.prepared-1500x900",
+      "name": "1500x900.view.prepared-1500x900",
       "ok": true,
       "detail": "{'ok': True, 'requestedWidth': 1500, 'requestedHeight': 900, 'gameViewWidth': 1500.0, 'gameViewHeight': 900.0, 'windowX': 0.0, 'windowY': 26.0, 'windowWidth': 750.0, 'windowHeight': 471.0}"
     },
     {
-      "name": "play.start-command-ok",
+      "name": "1500x900.play.start-command-ok",
       "ok": true,
       "detail": "rc=0 err="
     },
     {
-      "name": "play.editor-playing",
+      "name": "1500x900.play.editor-playing",
       "ok": true,
-      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:21.896366Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:11:58.129162Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
-      "name": "play.runtime-is-playing-sixthseat",
+      "name": "1500x900.play.runtime-is-playing-sixthseat",
       "ok": true,
       "detail": "{'IsPlaying': True, 'IsFocused': True, 'RunInBackground': True, 'LoadedLevelName': 'SixthSeat', 'FrameCount': 4, 'TimeScale': 1.0}"
     },
     {
+      "name": "1500x900.s0.real-engine-initial",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'resultHash': 'c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1'}"
+    },
+    {
+      "name": "1500x900.s0.cup06-on-saucer",
+      "ok": true,
+      "detail": "cup06.lift=0.0"
+    },
+    {
+      "name": "1500x900.ui.default-panels-collapsed",
+      "ok": true,
+      "detail": "rules=False diag=False left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0} right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1500x900.ui.logical-metrics",
+      "ok": true,
+      "detail": "logical=1500.0x900.0 scale=1.0 expectedW=1500.0"
+    },
+    {
+      "name": "1500x900.ui.top-goal-summary",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1500x900.ui.hint-s0.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：初态 S0：第 0 轮，完成度 0/6。点击玻璃钟敲响第一轮，或先编辑四槽规则。'"
+    },
+    {
+      "name": "1500x900.ui.collapsed-shows-core-entries",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1500x900.ui.dock-visible-and-centered",
+      "ok": true,
+      "detail": "dock={'x': 370.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} bottom={'x': 0.0, 'y': 870.0, 'width': 1500.0, 'height': 30.0} logicalW=1500.0"
+    },
+    {
       "name": "capture.01-s0-initial.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/01-s0-initial.png', 'bytes': 733018, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/01-s0-initial.png', 'bytes': 661042, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.01-s0-initial.png.game-view-1500x900",
@@ -122,74 +162,284 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "s0.real-engine-initial",
+      "name": "1500x900.ui.hit-collapsed.former-left-column",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'resultHash': 'c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1'}"
+      "detail": "logical=(120.0,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 120.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
     },
     {
-      "name": "s0.cup06-on-saucer",
+      "name": "1500x900.ui.hit-collapsed.former-right-column",
       "ok": true,
-      "detail": "cup06.lift=0.0"
+      "detail": "logical=(1380.0,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 1380.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
     },
     {
-      "name": "select.real-pointer-selected-cup06",
+      "name": "1500x900.ui.hit-collapsed.stage-center",
       "ok": true,
-      "detail": "{'selectedId': 'cup.06', 'uiLastAction': 'canvas:cup.06', 'lastPickStatus': 'pick', 'lastPickTarget': 'cup.06', 'lastPickTotal': 1, 'lastPickNotice': '已选 cup.06 · 按“注视选中 (F)”提交注视'}"
+      "detail": "logical=(750.0,460.0) expected=False got={'ok': True, 'error': '', 'logicalX': 750.0, 'logicalY': 460.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
     },
     {
-      "name": "select.pick-raycast-single-target",
+      "name": "1500x900.ui.hit-collapsed.under-topbar-gap",
       "ok": true,
-      "detail": "target=cup.06 snap=snap.0000"
+      "detail": "logical=(750.0,62.0) expected=False got={'ok': True, 'error': '', 'logicalX': 750.0, 'logicalY': 62.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
     },
     {
-      "name": "capture.02-select-cup06.png.file-written",
+      "name": "1500x900.ui.hit-collapsed.topbar",
       "ok": true,
-      "detail": "{'file': 'screenshots/02-select-cup06.png', 'bytes': 728960, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "logical=(750.0,20.0) expected=True got={'ok': True, 'error': '', 'logicalX': 750.0, 'logicalY': 20.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
     },
     {
-      "name": "capture.02-select-cup06.png.game-view-1500x900",
+      "name": "1500x900.ui.hit-collapsed.bottombar",
+      "ok": true,
+      "detail": "logical=(750.0,888.0) expected=True got={'ok': True, 'error': '', 'logicalX': 750.0, 'logicalY': 888.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.ui.hit-collapsed.dock-center",
+      "ok": true,
+      "detail": "logical=(750.0,839.0) expected=True got={'ok': True, 'error': '', 'logicalX': 750.0, 'logicalY': 839.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.cups.camera-hero-ui-button",
+      "ok": true,
+      "detail": "active=Hero last=camera:Hero"
+    },
+    {
+      "name": "1500x900.cups.hero.pointer-targets-size",
+      "ok": true,
+      "detail": "targets=1500x900"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.01.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 476, 'y': 410, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.01.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.01 last=focus focusSubmit=1 completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 541, 'y': 490, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=3 completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 744, 'y': 517, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=5 completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 951, 'y': 492, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=7 completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 1027, 'y': 414, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=9 completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 757, 'y': 347, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1500x900.cups.hero.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=11 completion=0"
+    },
+    {
+      "name": "capture.02-focus-cup06.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/02-focus-cup06.png', 'bytes': 657989, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.02-focus-cup06.png.game-view-1500x900",
       "ok": true,
       "detail": "gameView=1500x900"
     },
     {
-      "name": "restart.after-select-s0-baseline",
+      "name": "1500x900.cups.hero.cup.06.clear-focus-button",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 1, 'timelineCount': 1}"
+      "detail": "focusId='' last=clearFocus completion=0"
     },
     {
-      "name": "select.real-pointer-selected-cup05",
+      "name": "1500x900.cups.camera-survey-ui-button",
       "ok": true,
-      "detail": "{'selectedId': 'cup.05', 'uiLastAction': 'canvas:cup.05', 'lastPickStatus': 'pick', 'lastPickTarget': 'cup.05', 'lastPickTotal': 1, 'lastPickNotice': '已选 cup.05 · 按“注视选中 (F)”提交注视'}"
+      "detail": "active=Survey last=camera:Survey"
     },
     {
-      "name": "capture.02b-select-cup05.png.file-written",
+      "name": "1500x900.cups.survey.pointer-targets-size",
       "ok": true,
-      "detail": "{'file': 'screenshots/02b-select-cup05.png', 'bytes': 738792, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "targets=1500x900"
     },
     {
-      "name": "capture.02b-select-cup05.png.game-view-1500x900",
+      "name": "1500x900.cups.survey.cup.01.canvas-click-select",
       "ok": true,
-      "detail": "gameView=1500x900"
+      "detail": "click={'x': 535, 'y': 424, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
     },
     {
-      "name": "restart.after-cup05-s0-baseline",
+      "name": "1500x900.cups.survey.cup.01.focus-button",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 2}"
+      "detail": "focusId=cup.01 last=focus focusSubmit=13 completion=0"
     },
     {
-      "name": "bell-baseline.pointer-click-5of6",
+      "name": "1500x900.cups.survey.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 610, 'y': 610, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=15 completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 786, 'y': 656, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=17 completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 938, 'y': 557, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=19 completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 940, 'y': 356, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=21 completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 711, 'y': 253, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=23 completion=0"
+    },
+    {
+      "name": "1500x900.cups.survey.cup.06.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1500x900.restart.prep-camera-hero",
+      "ok": true,
+      "detail": "active=Hero"
+    },
+    {
+      "name": "1500x900.restart.dock-button-s0-baseline",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 1, 'timelineCount': 1, 'uiLastAction': 'restart'}"
+    },
+    {
+      "name": "1500x900.restart.focus-and-selection-cleared",
+      "ok": true,
+      "detail": "focus='' goal='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1500x900.bell-baseline.pointer-click-5of6",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
     },
     {
-      "name": "bell-baseline.settled-animation-and-anomaly",
+      "name": "1500x900.bell-baseline.settled-animation-and-anomaly",
       "ok": true,
-      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.349] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.359] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
+    },
+    {
+      "name": "1500x900.ui.goal-summary-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
     },
     {
       "name": "capture.03-bell-5of6-anomaly.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/03-bell-5of6-anomaly.png', 'bytes': 759246, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/03-bell-5of6-anomaly.png', 'bytes': 659294, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.03-bell-5of6-anomaly.png.game-view-1500x900",
@@ -197,19 +447,24 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "undo-baseline.key-z-returns-s0",
+      "name": "1500x900.undo-baseline.dock-button-returns-s0",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 1, 'anomalyOn': False, 'uiLastAction': 'key:undo'}"
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 1, 'anomalyOn': False, 'uiLastAction': 'undo'}"
     },
     {
-      "name": "undo-baseline.slots-reloaded-empty-per-engine",
+      "name": "1500x900.undo-baseline.slots-reloaded-empty-per-engine",
       "ok": true,
       "detail": "[False, False, False, False]"
     },
     {
+      "name": "1500x900.ui.hint-after-undo.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已撤销（第 0 轮 · 完成度 0/6）；草稿已载入该快照的生效规则。'"
+    },
+    {
       "name": "capture.04-undo-baseline-s0.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/04-undo-baseline-s0.png', 'bytes': 763234, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/04-undo-baseline-s0.png', 'bytes': 659838, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.04-undo-baseline-s0.png.game-view-1500x900",
@@ -217,114 +472,224 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "restart.baseline-restored",
+      "name": "1500x900.restart.baseline-restored",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 3, 'completion': 0}"
+      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 2, 'completion': 0}"
     },
     {
-      "name": "combo-a.slot2-added",
+      "name": "1500x900.ui.rules-expand-shows-four-slots",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'rules.close', 'slot1.Action.left', 'slot1.Action.right', 'slot1.Cond1.left', 'slot1.Cond1.right', 'slot1.Cond2.left', 'slot1.Cond2.right', 'slot1.Subject.left', 'slot1.Subject.right', 'slot1.Trigger.left', 'slot1.Trigger.right', 'slot1.clear', 'slot2.add', 'slot3.add', 'slot4.add', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1500x900.ui.rules-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 1068.0, 'y': 68.0, 'width': 420.0, 'height': 352.0} dock={'x': 370.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1500.0"
+    },
+    {
+      "name": "1500x900.ui.rules-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 1082.0, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.ui.rules-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(1088.0,438.0) result={'ok': True, 'error': '', 'logicalX': 1088.0, 'logicalY': 438.0, 'overUi': False, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0} panelBottom=420.0 dockY=816.0"
+    },
+    {
+      "name": "capture.04b-rules-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/04b-rules-s0-expanded.png', 'bytes': 669291, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.04b-rules-s0-expanded.png.game-view-1500x900",
+      "ok": true,
+      "detail": "gameView=1500x900"
+    },
+    {
+      "name": "1500x900.ui.rules-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1500x900.ui.rules-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 1380.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-expand-shows-chinese-tools",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearEvidence', 'clearFocus', 'cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06', 'diagnostics.close', 'focus', 'restart', 'retain', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 12.0, 'y': 68.0, 'width': 304.0, 'height': 583.0} dock={'x': 370.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1500.0"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 26.0, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(32.0,669.0) result={'ok': True, 'error': '', 'logicalX': 32.0, 'logicalY': 669.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0} panelBottom=651.0 dockY=816.0"
+    },
+    {
+      "name": "1500x900.ui.hint-diagnostics-open.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。'"
+    },
+    {
+      "name": "capture.04c-diagnostics-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/04c-diagnostics-s0-expanded.png', 'bytes': 708124, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.04c-diagnostics-s0-expanded.png.game-view-1500x900",
+      "ok": true,
+      "detail": "gameView=1500x900"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-cup-list-button-selects",
+      "ok": true,
+      "detail": "selected=cup.02 last=select:cup.02 diag=True"
+    },
+    {
+      "name": "1500x900.ui.dock-focus-after-list-select",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 120.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1500.0, 'logicalHeight': 900.0, 'scale': 1.0}"
+    },
+    {
+      "name": "1500x900.restart.after-diagnostics-s0",
+      "ok": true,
+      "detail": "snap=snap.0000 sel= focus=''"
+    },
+    {
+      "name": "1500x900.combo-a.rules-expanded",
+      "ok": true,
+      "detail": "rules=True visible=True"
+    },
+    {
+      "name": "1500x900.combo-a.slot2-added",
       "ok": true,
       "detail": "{'slot': 2, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
     },
     {
-      "name": "combo-a.slot2.Subject-set",
+      "name": "1500x900.combo-a.slot2.Subject-set",
       "ok": true,
       "detail": "value=1 target=1 clicks=1"
     },
     {
-      "name": "combo-a.slot2.Trigger-set",
+      "name": "1500x900.combo-a.slot2.Trigger-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=4"
     },
     {
-      "name": "combo-a.slot2.Cond1-set",
+      "name": "1500x900.combo-a.slot2.Cond1-set",
       "ok": true,
       "detail": "value=1 target=1 clicks=1"
     },
     {
-      "name": "combo-a.slot2.Cond2-set",
+      "name": "1500x900.combo-a.slot2.Cond2-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=0"
     },
     {
-      "name": "combo-a.slot2.Action-set",
+      "name": "1500x900.combo-a.slot2.Action-set",
       "ok": true,
       "detail": "value=1 target=1 clicks=1"
     },
     {
-      "name": "combo-a.slot3-added",
+      "name": "1500x900.combo-a.slot3-added",
       "ok": true,
       "detail": "{'slot': 3, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
     },
     {
-      "name": "combo-a.slot3.Subject-set",
+      "name": "1500x900.combo-a.slot3.Subject-set",
       "ok": true,
       "detail": "value=2 target=2 clicks=2"
     },
     {
-      "name": "combo-a.slot3.Trigger-set",
+      "name": "1500x900.combo-a.slot3.Trigger-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=4"
     },
     {
-      "name": "combo-a.slot3.Cond1-set",
+      "name": "1500x900.combo-a.slot3.Cond1-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=0"
     },
     {
-      "name": "combo-a.slot3.Cond2-set",
+      "name": "1500x900.combo-a.slot3.Cond2-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=0"
     },
     {
-      "name": "combo-a.slot3.Action-set",
+      "name": "1500x900.combo-a.slot3.Action-set",
       "ok": true,
       "detail": "value=2 target=2 clicks=2"
     },
     {
-      "name": "combo-a.slot4-added",
+      "name": "1500x900.combo-a.slot4-added",
       "ok": true,
       "detail": "{'slot': 4, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
     },
     {
-      "name": "combo-a.slot4.Subject-set",
+      "name": "1500x900.combo-a.slot4.Subject-set",
       "ok": true,
       "detail": "value=3 target=3 clicks=3"
     },
     {
-      "name": "combo-a.slot4.Trigger-set",
+      "name": "1500x900.combo-a.slot4.Trigger-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=4"
     },
     {
-      "name": "combo-a.slot4.Cond1-set",
+      "name": "1500x900.combo-a.slot4.Cond1-set",
       "ok": true,
       "detail": "value=3 target=3 clicks=3"
     },
     {
-      "name": "combo-a.slot4.Cond2-set",
+      "name": "1500x900.combo-a.slot4.Cond2-set",
       "ok": true,
       "detail": "value=0 target=0 clicks=0"
     },
     {
-      "name": "combo-a.slot4.Action-set",
+      "name": "1500x900.combo-a.slot4.Action-set",
       "ok": true,
       "detail": "value=3 target=3 clicks=3"
     },
     {
-      "name": "combo-a.four-slots-valid-draft",
+      "name": "1500x900.combo-a.four-slots-valid-draft",
       "ok": true,
       "detail": "draftValid=True labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
     },
     {
-      "name": "combo-a.ui-field-clicks-counted",
+      "name": "1500x900.combo-a.ui-field-clicks-counted",
       "ok": true,
-      "detail": "uiButtonClicks=3 uiFieldClicks=28 last=slot4:Action:+"
+      "detail": "uiButtonClicks=42 uiFieldClicks=28 last=slot4:Action:+"
+    },
+    {
+      "name": "1500x900.combo-a.all-slot-controls-reachable-not-under-dock",
+      "ok": true,
+      "detail": "slotButtons=45 insidePanel=45 underDock=0 panel={'x': 1068.0, 'y': 68.0, 'width': 420.0, 'height': 727.0} dock={'x': 370.0, 'y': 816.0, 'width': 760.0, 'height': 46.0}"
     },
     {
       "name": "capture.05-combo-a-four-slots.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/05-combo-a-four-slots.png', 'bytes': 714101, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/05-combo-a-four-slots.png', 'bytes': 645147, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.05-combo-a-four-slots.png.game-view-1500x900",
@@ -332,24 +697,34 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "combo-a.first-ring-5of6",
+      "name": "1500x900.combo-a.rules-collapsed-for-play",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1500x900.combo-a.first-ring-5of6",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0001', 'parentId': 'snap.0000', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
     },
     {
-      "name": "combo-a.first-ring-rule-facts",
+      "name": "1500x900.combo-a.first-ring-rule-facts",
       "ok": true,
       "detail": "seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'NoRaiseRecord', 'occupant': 'seat.06', 'identities': 'Guest'} cup06={'id': 'cup.06', 'raised': False, 'owner': 'seat.06', 'ownerLabel': 'seat.06', 'seatId': 'seat.06', 'occupant': 'seat.06', 'anomaly': False, 'phase': '已落碟', 'exists': True, 'lift': 0.0, 'localX': 0.0, 'localY': 1.6050000190734863, 'localZ': -2.0199999809265137, 'restY': 1.6050000190734863}"
     },
     {
-      "name": "combo-a.first-ring-visual-settle",
+      "name": "1500x900.combo-a.first-ring-visual-settle",
       "ok": true,
       "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.0] anomaly=False"
     },
     {
+      "name": "1500x900.ui.goal-summary-combo-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
+    },
+    {
       "name": "capture.06-combo-a-first-5of6.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/06-combo-a-first-5of6.png', 'bytes': 729384, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/06-combo-a-first-5of6.png', 'bytes': 656965, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.06-combo-a-first-5of6.png.game-view-1500x900",
@@ -357,29 +732,39 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "combo-a.second-ring-6of6",
+      "name": "1500x900.combo-a.second-ring-6of6",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0002', 'parentId': 'snap.0001', 'round': 2, 'completion': 6, 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06'], 'raiseRecords': 6}"
     },
     {
-      "name": "combo-a.second-ring-seat06-fulfillment",
+      "name": "1500x900.combo-a.second-ring-seat06-fulfillment",
       "ok": true,
       "detail": "{'id': 'seat.06', 'resolved': True, 'via': 'Fulfillment', 'reason': 'Fulfilled', 'occupant': 'seat.06', 'identities': 'Guest'}"
     },
     {
-      "name": "combo-a.second-ring-settled-cup06-raised",
+      "name": "1500x900.combo-a.second-ring-settled-cup06-raised",
       "ok": true,
       "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.385]"
     },
     {
-      "name": "combo-a.result-hash-changed",
+      "name": "1500x900.combo-a.result-hash-changed",
       "ok": true,
       "detail": "first=386fd55ae8e4 second=ebbda346a159"
     },
     {
+      "name": "1500x900.ui.goal-summary-6of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1500x900.ui.hint-6of6.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
       "name": "capture.07-combo-a-second-6of6.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/07-combo-a-second-6of6.png', 'bytes': 739032, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/07-combo-a-second-6of6.png', 'bytes': 659444, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
       "name": "capture.07-combo-a-second-6of6.png.game-view-1500x900",
@@ -387,83 +772,1674 @@
       "detail": "gameView=1500x900"
     },
     {
-      "name": "undo-combo.key-z-back-to-5of6",
+      "name": "1500x900.ui.diagnostics-6of6-chinese-summary",
+      "ok": true,
+      "detail": "expanded=True visible=True goal='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1500x900.ui.hint-6of6-diagnostics.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
+      "name": "capture.08-diagnostics-6of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/08-diagnostics-6of6.png', 'bytes': 719326, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.08-diagnostics-6of6.png.game-view-1500x900",
+      "ok": true,
+      "detail": "gameView=1500x900"
+    },
+    {
+      "name": "1500x900.ui.diagnostics-6of6-collapsed",
+      "ok": true,
+      "detail": "left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1500x900.undo-combo.key-z-back-to-5of6",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'undoCount': 2, 'uiLastAction': 'key:undo'} cup06.lift=0.0"
     },
     {
-      "name": "undo-combo.slots-reloaded-valid",
+      "name": "1500x900.undo-combo.slots-reloaded-valid",
       "ok": true,
       "detail": "labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
     },
     {
-      "name": "capture.08-undo-combo-a-5of6.png.file-written",
+      "name": "1500x900.ui.hint-undo-combo.no-english-debug",
       "ok": true,
-      "detail": "{'file': 'screenshots/08-undo-combo-a-5of6.png', 'bytes': 726287, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "text='提示：已撤销（第 1 轮 · 完成度 5/6）；草稿已载入该快照的生效规则。'"
     },
     {
-      "name": "capture.08-undo-combo-a-5of6.png.game-view-1500x900",
+      "name": "capture.09-undo-combo-a-5of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/09-undo-combo-a-5of6.png', 'bytes': 658914, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+    },
+    {
+      "name": "capture.09-undo-combo-a-5of6.png.game-view-1500x900",
       "ok": true,
       "detail": "gameView=1500x900"
     },
     {
-      "name": "undo-combo.second-z-back-to-s0",
+      "name": "1500x900.undo-combo.second-z-back-to-s0",
       "ok": true,
       "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 3}"
     },
     {
-      "name": "undo-combo.slots-reloaded-empty-at-s0",
+      "name": "1500x900.undo-combo.slots-reloaded-empty-at-s0",
       "ok": true,
       "detail": "[False, False, False, False]"
     },
     {
-      "name": "capture.09-undo-to-s0.png.file-written",
+      "name": "capture.10-undo-to-s0.png.file-written",
       "ok": true,
-      "detail": "{'file': 'screenshots/09-undo-to-s0.png', 'bytes': 758421, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
+      "detail": "{'file': 'screenshots/10-undo-to-s0.png', 'bytes': 659726, 'width': 1500, 'height': 900, 'source': 'screen', 'gameViewWidth': 1500, 'gameViewHeight': 900}"
     },
     {
-      "name": "capture.09-undo-to-s0.png.game-view-1500x900",
+      "name": "capture.10-undo-to-s0.png.game-view-1500x900",
       "ok": true,
       "detail": "gameView=1500x900"
     },
     {
-      "name": "final.restart-baseline-s0",
+      "name": "1500x900.final.restart-baseline-s0",
       "ok": true,
-      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 4}"
+      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 4, 'uiLastAction': 'key:restart'}"
     },
     {
-      "name": "console.no-play-errors",
+      "name": "1500x900.console.no-play-errors",
       "ok": true,
-      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-29T20:40:45.145127Z', 'ageMs': 216, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-30T06:12:42.398995Z', 'ageMs': 126, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
     },
     {
-      "name": "play.stop-returns-stopped",
+      "name": "1500x900.play.stop-returns-stopped",
       "ok": true,
-      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-29T20:40:45.500053Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:12:42.649898Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
-      "name": "mcp-stdio.readonly-editor-status",
+      "name": "1280x800.scene.baseline-opened",
       "ok": true,
-      "detail": "{'ok': True, 'serverInfo': {'name': 'unity-mcp', 'version': '1.4.0'}, 'protocolVersion': '2024-11-05', 'toolCount': 1, 'toolNames': ['editor_status'], 'editorStatus': {'status': 'ready', 'playMode': 'stopped', 'compiling': False, 'autoTick': True, 'projectPath': '<project>'}, 'stderrSample': 'unity mcp: MCP 服务器已启动（stdio）。正在等待客户端连接。 |   可通过 Claude Desktop、Cursor、VS Code 或 MCP Inspector 连接。 |   按 Ctrl-C 停止。'}"
+      "detail": "{'ok': True, 'scenePath': 'Assets/Scenes/SixthSeat.unity', 'sceneName': 'SixthSeat', 'rootCount': 1, 'hasBootstrap': True, 'bootstrapNames': ['MixiangSixthSeat']}"
+    },
+    {
+      "name": "1280x800.view.prepared-1280x800",
+      "ok": true,
+      "detail": "{'ok': True, 'requestedWidth': 1280, 'requestedHeight': 800, 'gameViewWidth': 1280.0, 'gameViewHeight': 800.0, 'windowX': 0.0, 'windowY': 61.0, 'windowWidth': 640.0, 'windowHeight': 421.0}"
+    },
+    {
+      "name": "1280x800.play.start-command-ok",
+      "ok": true,
+      "detail": "rc=0 err="
+    },
+    {
+      "name": "1280x800.play.editor-playing",
+      "ok": true,
+      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:12:43.367809Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+    },
+    {
+      "name": "1280x800.play.runtime-is-playing-sixthseat",
+      "ok": true,
+      "detail": "{'IsPlaying': True, 'IsFocused': True, 'RunInBackground': True, 'LoadedLevelName': 'SixthSeat', 'FrameCount': 4, 'TimeScale': 1.0}"
+    },
+    {
+      "name": "1280x800.s0.real-engine-initial",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'resultHash': 'c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1'}"
+    },
+    {
+      "name": "1280x800.s0.cup06-on-saucer",
+      "ok": true,
+      "detail": "cup06.lift=0.0"
+    },
+    {
+      "name": "1280x800.ui.default-panels-collapsed",
+      "ok": true,
+      "detail": "rules=False diag=False left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0} right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1280x800.ui.logical-metrics",
+      "ok": true,
+      "detail": "logical=1440.0x900.0 scale=0.8888888955116272 expectedW=1440.0"
+    },
+    {
+      "name": "1280x800.ui.top-goal-summary",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1280x800.ui.hint-s0.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：初态 S0：第 0 轮，完成度 0/6。点击玻璃钟敲响第一轮，或先编辑四槽规则。'"
+    },
+    {
+      "name": "1280x800.ui.collapsed-shows-core-entries",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1280x800.ui.dock-visible-and-centered",
+      "ok": true,
+      "detail": "dock={'x': 340.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} bottom={'x': 0.0, 'y': 870.0, 'width': 1440.0, 'height': 30.0} logicalW=1440.0"
+    },
+    {
+      "name": "capture.1280x800-01-s0-initial.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-01-s0-initial.png', 'bytes': 541132, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-01-s0-initial.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.former-left-column",
+      "ok": true,
+      "detail": "logical=(115.2,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 115.19999694824219, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.former-right-column",
+      "ok": true,
+      "detail": "logical=(1324.8,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 1324.800048828125, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.stage-center",
+      "ok": true,
+      "detail": "logical=(720.0,460.0) expected=False got={'ok': True, 'error': '', 'logicalX': 720.0, 'logicalY': 460.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.under-topbar-gap",
+      "ok": true,
+      "detail": "logical=(720.0,62.0) expected=False got={'ok': True, 'error': '', 'logicalX': 720.0, 'logicalY': 62.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.topbar",
+      "ok": true,
+      "detail": "logical=(720.0,20.0) expected=True got={'ok': True, 'error': '', 'logicalX': 720.0, 'logicalY': 20.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.bottombar",
+      "ok": true,
+      "detail": "logical=(720.0,888.0) expected=True got={'ok': True, 'error': '', 'logicalX': 720.0, 'logicalY': 888.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.hit-collapsed.dock-center",
+      "ok": true,
+      "detail": "logical=(720.0,839.0) expected=True got={'ok': True, 'error': '', 'logicalX': 720.0, 'logicalY': 839.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.cups.camera-hero-ui-button",
+      "ok": true,
+      "detail": "active=Hero last=camera:Hero"
+    },
+    {
+      "name": "1280x800.cups.hero.pointer-targets-size",
+      "ok": true,
+      "detail": "targets=1280x800"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.01.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 396, 'y': 365, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.01.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.01 last=focus focusSubmit=1 completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 454, 'y': 435, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=3 completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 635, 'y': 460, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=5 completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 819, 'y': 438, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=7 completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 886, 'y': 368, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=9 completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 647, 'y': 309, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=11 completion=0"
+    },
+    {
+      "name": "capture.1280x800-02-focus-cup06.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-02-focus-cup06.png', 'bytes': 538801, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-02-focus-cup06.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.cups.hero.cup.06.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.camera-survey-ui-button",
+      "ok": true,
+      "detail": "active=Survey last=camera:Survey"
+    },
+    {
+      "name": "1280x800.cups.survey.pointer-targets-size",
+      "ok": true,
+      "detail": "targets=1280x800"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.01.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 449, 'y': 377, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.01.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.01 last=focus focusSubmit=13 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 515, 'y': 543, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=15 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 672, 'y': 583, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=17 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 807, 'y': 495, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=19 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 809, 'y': 316, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=21 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 605, 'y': 225, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=23 completion=0"
+    },
+    {
+      "name": "1280x800.cups.survey.cup.06.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1280x800.restart.prep-camera-hero",
+      "ok": true,
+      "detail": "active=Hero"
+    },
+    {
+      "name": "1280x800.restart.dock-button-s0-baseline",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 1, 'timelineCount': 1, 'uiLastAction': 'restart'}"
+    },
+    {
+      "name": "1280x800.restart.focus-and-selection-cleared",
+      "ok": true,
+      "detail": "focus='' goal='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1280x800.bell-baseline.pointer-click-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
+    },
+    {
+      "name": "1280x800.bell-baseline.settled-animation-and-anomaly",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.297] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
+    },
+    {
+      "name": "1280x800.ui.goal-summary-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
+    },
+    {
+      "name": "capture.1280x800-03-bell-5of6-anomaly.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-03-bell-5of6-anomaly.png', 'bytes': 541916, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-03-bell-5of6-anomaly.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.undo-baseline.dock-button-returns-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 1, 'anomalyOn': False, 'uiLastAction': 'undo'}"
+    },
+    {
+      "name": "1280x800.undo-baseline.slots-reloaded-empty-per-engine",
+      "ok": true,
+      "detail": "[False, False, False, False]"
+    },
+    {
+      "name": "1280x800.ui.hint-after-undo.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已撤销（第 0 轮 · 完成度 0/6）；草稿已载入该快照的生效规则。'"
+    },
+    {
+      "name": "capture.1280x800-04-undo-baseline-s0.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-04-undo-baseline-s0.png', 'bytes': 540331, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-04-undo-baseline-s0.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.restart.baseline-restored",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 2, 'completion': 0}"
+    },
+    {
+      "name": "1280x800.ui.rules-expand-shows-four-slots",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'rules.close', 'slot1.Action.left', 'slot1.Action.right', 'slot1.Cond1.left', 'slot1.Cond1.right', 'slot1.Cond2.left', 'slot1.Cond2.right', 'slot1.Subject.left', 'slot1.Subject.right', 'slot1.Trigger.left', 'slot1.Trigger.right', 'slot1.clear', 'slot2.add', 'slot3.add', 'slot4.add', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1280x800.ui.rules-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 1024.800048828125, 'y': 68.0, 'width': 403.20001220703125, 'height': 352.0} dock={'x': 340.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1440.0"
+    },
+    {
+      "name": "1280x800.ui.rules-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 1038.800048828125, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.rules-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(1044.8,438.0) result={'ok': True, 'error': '', 'logicalX': 1044.800048828125, 'logicalY': 438.0, 'overUi': False, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272} panelBottom=420.0 dockY=816.0"
+    },
+    {
+      "name": "capture.1280x800-04b-rules-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-04b-rules-s0-expanded.png', 'bytes': 546834, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-04b-rules-s0-expanded.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.ui.rules-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1280x800.ui.rules-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 1324.800048828125, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-expand-shows-chinese-tools",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearEvidence', 'clearFocus', 'cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06', 'diagnostics.close', 'focus', 'restart', 'retain', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 12.0, 'y': 68.0, 'width': 304.0, 'height': 583.0} dock={'x': 340.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1440.0"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 26.0, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(32.0,669.0) result={'ok': True, 'error': '', 'logicalX': 32.0, 'logicalY': 669.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272} panelBottom=651.0 dockY=816.0"
+    },
+    {
+      "name": "1280x800.ui.hint-diagnostics-open.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。'"
+    },
+    {
+      "name": "capture.1280x800-04c-diagnostics-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-04c-diagnostics-s0-expanded.png', 'bytes': 575192, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-04c-diagnostics-s0-expanded.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-cup-list-button-selects",
+      "ok": true,
+      "detail": "selected=cup.02 last=select:cup.02 diag=True"
+    },
+    {
+      "name": "1280x800.ui.dock-focus-after-list-select",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 115.19999694824219, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1440.0, 'logicalHeight': 900.0, 'scale': 0.8888888955116272}"
+    },
+    {
+      "name": "1280x800.restart.after-diagnostics-s0",
+      "ok": true,
+      "detail": "snap=snap.0000 sel= focus=''"
+    },
+    {
+      "name": "1280x800.combo-a.rules-expanded",
+      "ok": true,
+      "detail": "rules=True visible=True"
+    },
+    {
+      "name": "1280x800.combo-a.slot2-added",
+      "ok": true,
+      "detail": "{'slot': 2, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1280x800.combo-a.slot2.Subject-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1280x800.combo-a.slot2.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1280x800.combo-a.slot2.Cond1-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1280x800.combo-a.slot2.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1280x800.combo-a.slot2.Action-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1280x800.combo-a.slot3-added",
+      "ok": true,
+      "detail": "{'slot': 3, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1280x800.combo-a.slot3.Subject-set",
+      "ok": true,
+      "detail": "value=2 target=2 clicks=2"
+    },
+    {
+      "name": "1280x800.combo-a.slot3.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1280x800.combo-a.slot3.Cond1-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1280x800.combo-a.slot3.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1280x800.combo-a.slot3.Action-set",
+      "ok": true,
+      "detail": "value=2 target=2 clicks=2"
+    },
+    {
+      "name": "1280x800.combo-a.slot4-added",
+      "ok": true,
+      "detail": "{'slot': 4, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1280x800.combo-a.slot4.Subject-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1280x800.combo-a.slot4.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1280x800.combo-a.slot4.Cond1-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1280x800.combo-a.slot4.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1280x800.combo-a.slot4.Action-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1280x800.combo-a.four-slots-valid-draft",
+      "ok": true,
+      "detail": "draftValid=True labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
+    },
+    {
+      "name": "1280x800.combo-a.ui-field-clicks-counted",
+      "ok": true,
+      "detail": "uiButtonClicks=42 uiFieldClicks=28 last=slot4:Action:+"
+    },
+    {
+      "name": "1280x800.combo-a.all-slot-controls-reachable-not-under-dock",
+      "ok": true,
+      "detail": "slotButtons=45 insidePanel=45 underDock=0 panel={'x': 1024.800048828125, 'y': 68.0, 'width': 403.20001220703125, 'height': 727.0} dock={'x': 340.0, 'y': 816.0, 'width': 760.0, 'height': 46.0}"
+    },
+    {
+      "name": "capture.1280x800-05-combo-a-four-slots.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-05-combo-a-four-slots.png', 'bytes': 525510, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-05-combo-a-four-slots.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.combo-a.rules-collapsed-for-play",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1280x800.combo-a.first-ring-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'parentId': 'snap.0000', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
+    },
+    {
+      "name": "1280x800.combo-a.first-ring-rule-facts",
+      "ok": true,
+      "detail": "seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'NoRaiseRecord', 'occupant': 'seat.06', 'identities': 'Guest'} cup06={'id': 'cup.06', 'raised': False, 'owner': 'seat.06', 'ownerLabel': 'seat.06', 'seatId': 'seat.06', 'occupant': 'seat.06', 'anomaly': False, 'phase': '已落碟', 'exists': True, 'lift': 0.0, 'localX': 0.0, 'localY': 1.6050000190734863, 'localZ': -2.0199999809265137, 'restY': 1.6050000190734863}"
+    },
+    {
+      "name": "1280x800.combo-a.first-ring-visual-settle",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.0] anomaly=False"
+    },
+    {
+      "name": "1280x800.ui.goal-summary-combo-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
+    },
+    {
+      "name": "capture.1280x800-06-combo-a-first-5of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-06-combo-a-first-5of6.png', 'bytes': 537993, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-06-combo-a-first-5of6.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.combo-a.second-ring-6of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0002', 'parentId': 'snap.0001', 'round': 2, 'completion': 6, 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06'], 'raiseRecords': 6}"
+    },
+    {
+      "name": "1280x800.combo-a.second-ring-seat06-fulfillment",
+      "ok": true,
+      "detail": "{'id': 'seat.06', 'resolved': True, 'via': 'Fulfillment', 'reason': 'Fulfilled', 'occupant': 'seat.06', 'identities': 'Guest'}"
+    },
+    {
+      "name": "1280x800.combo-a.second-ring-settled-cup06-raised",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.385]"
+    },
+    {
+      "name": "1280x800.combo-a.result-hash-changed",
+      "ok": true,
+      "detail": "first=386fd55ae8e4 second=ebbda346a159"
+    },
+    {
+      "name": "1280x800.ui.goal-summary-6of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1280x800.ui.hint-6of6.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
+      "name": "capture.1280x800-07-combo-a-second-6of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-07-combo-a-second-6of6.png', 'bytes': 540157, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-07-combo-a-second-6of6.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-6of6-chinese-summary",
+      "ok": true,
+      "detail": "expanded=True visible=True goal='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1280x800.ui.hint-6of6-diagnostics.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
+      "name": "capture.1280x800-08-diagnostics-6of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-08-diagnostics-6of6.png', 'bytes': 582626, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-08-diagnostics-6of6.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.ui.diagnostics-6of6-collapsed",
+      "ok": true,
+      "detail": "left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1280x800.undo-combo.key-z-back-to-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'undoCount': 2, 'uiLastAction': 'key:undo'} cup06.lift=0.0"
+    },
+    {
+      "name": "1280x800.undo-combo.slots-reloaded-valid",
+      "ok": true,
+      "detail": "labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
+    },
+    {
+      "name": "1280x800.ui.hint-undo-combo.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已撤销（第 1 轮 · 完成度 5/6）；草稿已载入该快照的生效规则。'"
+    },
+    {
+      "name": "capture.1280x800-09-undo-combo-a-5of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-09-undo-combo-a-5of6.png', 'bytes': 539473, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-09-undo-combo-a-5of6.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.undo-combo.second-z-back-to-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 3}"
+    },
+    {
+      "name": "1280x800.undo-combo.slots-reloaded-empty-at-s0",
+      "ok": true,
+      "detail": "[False, False, False, False]"
+    },
+    {
+      "name": "capture.1280x800-10-undo-to-s0.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1280x800-10-undo-to-s0.png', 'bytes': 540304, 'width': 1280, 'height': 800, 'source': 'screen', 'gameViewWidth': 1280, 'gameViewHeight': 800}"
+    },
+    {
+      "name": "capture.1280x800-10-undo-to-s0.png.game-view-1280x800",
+      "ok": true,
+      "detail": "gameView=1280x800"
+    },
+    {
+      "name": "1280x800.final.restart-baseline-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 4, 'uiLastAction': 'key:restart'}"
+    },
+    {
+      "name": "1280x800.console.no-play-errors",
+      "ok": true,
+      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-30T06:13:26.210663Z', 'ageMs': 110, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+    },
+    {
+      "name": "1280x800.play.stop-returns-stopped",
+      "ok": true,
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:13:26.440712Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+    },
+    {
+      "name": "1024x768.scene.baseline-opened",
+      "ok": true,
+      "detail": "{'ok': True, 'scenePath': 'Assets/Scenes/SixthSeat.unity', 'sceneName': 'SixthSeat', 'rootCount': 1, 'hasBootstrap': True, 'bootstrapNames': ['MixiangSixthSeat']}"
+    },
+    {
+      "name": "1024x768.view.prepared-1024x768",
+      "ok": true,
+      "detail": "{'ok': True, 'requestedWidth': 1024, 'requestedHeight': 768, 'gameViewWidth': 1024.0, 'gameViewHeight': 768.0, 'windowX': 0.0, 'windowY': 61.0, 'windowWidth': 512.0, 'windowHeight': 405.0}"
+    },
+    {
+      "name": "1024x768.play.start-command-ok",
+      "ok": true,
+      "detail": "rc=0 err="
+    },
+    {
+      "name": "1024x768.play.editor-playing",
+      "ok": true,
+      "detail": "{'status': 'playing', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'playing', 'sceneDirty': False, 'foreground': True, 'playModeGameViewFocused': True, 'frameCount': 1, 'playerLoopTicking': False, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:13:27.161022Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
+    },
+    {
+      "name": "1024x768.play.runtime-is-playing-sixthseat",
+      "ok": true,
+      "detail": "{'IsPlaying': True, 'IsFocused': True, 'RunInBackground': True, 'LoadedLevelName': 'SixthSeat', 'FrameCount': 4, 'TimeScale': 1.0}"
+    },
+    {
+      "name": "1024x768.s0.real-engine-initial",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'resultHash': 'c3477da0a9302feafdbd912aef5bc15d7e72c9ce2b82f770f24ba3ee0a0456c1'}"
+    },
+    {
+      "name": "1024x768.s0.cup06-on-saucer",
+      "ok": true,
+      "detail": "cup06.lift=0.0"
+    },
+    {
+      "name": "1024x768.ui.default-panels-collapsed",
+      "ok": true,
+      "detail": "rules=False diag=False left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0} right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1024x768.ui.logical-metrics",
+      "ok": true,
+      "detail": "logical=1200.0x900.0 scale=0.8533333539962769 expectedW=1200.0"
+    },
+    {
+      "name": "1024x768.ui.top-goal-summary",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1024x768.ui.hint-s0.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：初态 S0：第 0 轮，完成度 0/6。点击玻璃钟敲响第一轮，或先编辑四槽规则。'"
+    },
+    {
+      "name": "1024x768.ui.collapsed-shows-core-entries",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1024x768.ui.dock-visible-and-centered",
+      "ok": true,
+      "detail": "dock={'x': 220.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} bottom={'x': 0.0, 'y': 870.0, 'width': 1200.0, 'height': 30.0} logicalW=1200.0"
+    },
+    {
+      "name": "capture.1024x768-01-s0-initial.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-01-s0-initial.png', 'bytes': 502912, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-01-s0-initial.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.former-left-column",
+      "ok": true,
+      "detail": "logical=(96.0,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 96.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.former-right-column",
+      "ok": true,
+      "detail": "logical=(1104.0,380.0) expected=False got={'ok': True, 'error': '', 'logicalX': 1104.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.stage-center",
+      "ok": true,
+      "detail": "logical=(600.0,460.0) expected=False got={'ok': True, 'error': '', 'logicalX': 600.0, 'logicalY': 460.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.under-topbar-gap",
+      "ok": true,
+      "detail": "logical=(600.0,62.0) expected=False got={'ok': True, 'error': '', 'logicalX': 600.0, 'logicalY': 62.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.topbar",
+      "ok": true,
+      "detail": "logical=(600.0,20.0) expected=True got={'ok': True, 'error': '', 'logicalX': 600.0, 'logicalY': 20.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.bottombar",
+      "ok": true,
+      "detail": "logical=(600.0,888.0) expected=True got={'ok': True, 'error': '', 'logicalX': 600.0, 'logicalY': 888.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.hit-collapsed.dock-center",
+      "ok": true,
+      "detail": "logical=(600.0,839.0) expected=True got={'ok': True, 'error': '', 'logicalX': 600.0, 'logicalY': 839.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.cups.camera-hero-ui-button",
+      "ok": true,
+      "detail": "active=Hero last=camera:Hero"
+    },
+    {
+      "name": "1024x768.cups.hero.pointer-targets-size",
+      "ok": true,
+      "detail": "targets=1024x768"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.01.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 278, 'y': 350, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.01.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.01 last=focus focusSubmit=1 completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 334, 'y': 418, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=3 completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 507, 'y': 441, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=5 completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 683, 'y': 420, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=7 completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 749, 'y': 353, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=9 completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 518, 'y': 296, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=11 completion=0"
+    },
+    {
+      "name": "capture.1024x768-02-focus-cup06.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-02-focus-cup06.png', 'bytes': 500561, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-02-focus-cup06.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.cups.hero.cup.06.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.camera-survey-ui-button",
+      "ok": true,
+      "detail": "active=Survey last=camera:Survey"
+    },
+    {
+      "name": "1024x768.cups.survey.pointer-targets-size",
+      "ok": true,
+      "detail": "targets=1024x768"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.01.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 329, 'y': 362, 'action': 'click'} state={selected=cup.01 last=canvas:cup.01 pick=pick target=cup.01}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.01.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.01 last=focus focusSubmit=13 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.01.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.02.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 392, 'y': 521, 'action': 'click'} state={selected=cup.02 last=canvas:cup.02 pick=pick target=cup.02}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.02.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus focusSubmit=15 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.02.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.03.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 543, 'y': 560, 'action': 'click'} state={selected=cup.03 last=canvas:cup.03 pick=pick target=cup.03}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.03.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.03 last=focus focusSubmit=17 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.03.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.04.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 672, 'y': 476, 'action': 'click'} state={selected=cup.04 last=canvas:cup.04 pick=pick target=cup.04}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.04.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.04 last=focus focusSubmit=19 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.04.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.05.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 674, 'y': 304, 'action': 'click'} state={selected=cup.05 last=canvas:cup.05 pick=pick target=cup.05}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.05.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.05 last=focus focusSubmit=21 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.05.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.06.canvas-click-select",
+      "ok": true,
+      "detail": "click={'x': 478, 'y': 216, 'action': 'click'} state={selected=cup.06 last=canvas:cup.06 pick=pick target=cup.06}"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.06.focus-button",
+      "ok": true,
+      "detail": "focusId=cup.06 last=focus focusSubmit=23 completion=0"
+    },
+    {
+      "name": "1024x768.cups.survey.cup.06.clear-focus-button",
+      "ok": true,
+      "detail": "focusId='' last=clearFocus completion=0"
+    },
+    {
+      "name": "1024x768.restart.prep-camera-hero",
+      "ok": true,
+      "detail": "active=Hero"
+    },
+    {
+      "name": "1024x768.restart.dock-button-s0-baseline",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'selectedId': '', 'restartCount': 1, 'timelineCount': 1, 'uiLastAction': 'restart'}"
+    },
+    {
+      "name": "1024x768.restart.focus-and-selection-cleared",
+      "ok": true,
+      "detail": "focus='' goal='目标：让六席全部举杯 · 进度 0/6'"
+    },
+    {
+      "name": "1024x768.bell-baseline.pointer-click-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
+    },
+    {
+      "name": "1024x768.bell-baseline.settled-animation-and-anomaly",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.292] anomaly=True seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'EmptySeatNoLegalLeave', 'occupant': '', 'identities': ''}"
+    },
+    {
+      "name": "1024x768.ui.goal-summary-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
+    },
+    {
+      "name": "capture.1024x768-03-bell-5of6-anomaly.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-03-bell-5of6-anomaly.png', 'bytes': 502930, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-03-bell-5of6-anomaly.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.undo-baseline.dock-button-returns-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 1, 'anomalyOn': False, 'uiLastAction': 'undo'}"
+    },
+    {
+      "name": "1024x768.undo-baseline.slots-reloaded-empty-per-engine",
+      "ok": true,
+      "detail": "[False, False, False, False]"
+    },
+    {
+      "name": "1024x768.ui.hint-after-undo.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已撤销（第 0 轮 · 完成度 0/6）；草稿已载入该快照的生效规则。'"
+    },
+    {
+      "name": "capture.1024x768-04-undo-baseline-s0.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-04-undo-baseline-s0.png', 'bytes': 501973, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-04-undo-baseline-s0.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.restart.baseline-restored",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'restartCount': 2, 'completion': 0}"
+    },
+    {
+      "name": "1024x768.ui.rules-expand-shows-four-slots",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'rules.close', 'slot1.Action.left', 'slot1.Action.right', 'slot1.Cond1.left', 'slot1.Cond1.right', 'slot1.Cond2.left', 'slot1.Cond2.right', 'slot1.Subject.left', 'slot1.Subject.right', 'slot1.Trigger.left', 'slot1.Trigger.right', 'slot1.clear', 'slot2.add', 'slot3.add', 'slot4.add', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1024x768.ui.rules-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 828.0, 'y': 68.0, 'width': 360.0, 'height': 352.0} dock={'x': 220.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1200.0"
+    },
+    {
+      "name": "1024x768.ui.rules-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 842.0, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.rules-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(848.0,438.0) result={'ok': True, 'error': '', 'logicalX': 848.0, 'logicalY': 438.0, 'overUi': False, 'rulesExpanded': True, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769} panelBottom=420.0 dockY=816.0"
+    },
+    {
+      "name": "capture.1024x768-04b-rules-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-04b-rules-s0-expanded.png', 'bytes': 496779, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-04b-rules-s0-expanded.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.ui.rules-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] right={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1024x768.ui.rules-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 1104.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-expand-shows-chinese-tools",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearEvidence', 'clearFocus', 'cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06', 'diagnostics.close', 'focus', 'restart', 'retain', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-panel-in-bounds-and-above-dock",
+      "ok": true,
+      "detail": "panel={'x': 12.0, 'y': 68.0, 'width': 288.0, 'height': 583.0} dock={'x': 220.0, 'y': 816.0, 'width': 760.0, 'height': 46.0} logicalW=1200.0"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-expanded-hit-inside",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 26.0, 'logicalY': 82.0, 'overUi': True, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-expanded-transparent-below-passes",
+      "ok": true,
+      "detail": "below=(32.0,669.0) result={'ok': True, 'error': '', 'logicalX': 32.0, 'logicalY': 669.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': True, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769} panelBottom=651.0 dockY=816.0"
+    },
+    {
+      "name": "1024x768.ui.hint-diagnostics-open.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已重开：回到 S0 初态（第 0 轮，完成度 0/6），时间线与保留槽已清空。'"
+    },
+    {
+      "name": "capture.1024x768-04c-diagnostics-s0-expanded.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-04c-diagnostics-s0-expanded.png', 'bytes': 501900, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-04c-diagnostics-s0-expanded.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-cup-list-button-selects",
+      "ok": true,
+      "detail": "selected=cup.02 last=select:cup.02 diag=True"
+    },
+    {
+      "name": "1024x768.ui.dock-focus-after-list-select",
+      "ok": true,
+      "detail": "focusId=cup.02 last=focus"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-close-restores-collapsed",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo'] left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-closed-former-column-passes",
+      "ok": true,
+      "detail": "{'ok': True, 'error': '', 'logicalX': 96.0, 'logicalY': 380.0, 'overUi': False, 'rulesExpanded': False, 'diagnosticsExpanded': False, 'logicalWidth': 1200.0, 'logicalHeight': 900.0, 'scale': 0.8533333539962769}"
+    },
+    {
+      "name": "1024x768.restart.after-diagnostics-s0",
+      "ok": true,
+      "detail": "snap=snap.0000 sel= focus=''"
+    },
+    {
+      "name": "1024x768.combo-a.rules-expanded",
+      "ok": true,
+      "detail": "rules=True visible=True"
+    },
+    {
+      "name": "1024x768.combo-a.slot2-added",
+      "ok": true,
+      "detail": "{'slot': 2, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1024x768.combo-a.slot2.Subject-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1024x768.combo-a.slot2.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1024x768.combo-a.slot2.Cond1-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1024x768.combo-a.slot2.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1024x768.combo-a.slot2.Action-set",
+      "ok": true,
+      "detail": "value=1 target=1 clicks=1"
+    },
+    {
+      "name": "1024x768.combo-a.slot3-added",
+      "ok": true,
+      "detail": "{'slot': 3, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1024x768.combo-a.slot3.Subject-set",
+      "ok": true,
+      "detail": "value=2 target=2 clicks=2"
+    },
+    {
+      "name": "1024x768.combo-a.slot3.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1024x768.combo-a.slot3.Cond1-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1024x768.combo-a.slot3.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1024x768.combo-a.slot3.Action-set",
+      "ok": true,
+      "detail": "value=2 target=2 clicks=2"
+    },
+    {
+      "name": "1024x768.combo-a.slot4-added",
+      "ok": true,
+      "detail": "{'slot': 4, 'present': True, 'label': '每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', 'dirty': True, 'subject': 0, 'trigger': 1, 'cond1': 0, 'cond2': 0, 'action': 0}"
+    },
+    {
+      "name": "1024x768.combo-a.slot4.Subject-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1024x768.combo-a.slot4.Trigger-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=4"
+    },
+    {
+      "name": "1024x768.combo-a.slot4.Cond1-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1024x768.combo-a.slot4.Cond2-set",
+      "ok": true,
+      "detail": "value=0 target=0 clicks=0"
+    },
+    {
+      "name": "1024x768.combo-a.slot4.Action-set",
+      "ok": true,
+      "detail": "value=3 target=3 clicks=3"
+    },
+    {
+      "name": "1024x768.combo-a.four-slots-valid-draft",
+      "ok": true,
+      "detail": "draftValid=True labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
+    },
+    {
+      "name": "1024x768.combo-a.ui-field-clicks-counted",
+      "ok": true,
+      "detail": "uiButtonClicks=42 uiFieldClicks=28 last=slot4:Action:+"
+    },
+    {
+      "name": "1024x768.combo-a.all-slot-controls-reachable-not-under-dock",
+      "ok": true,
+      "detail": "slotButtons=45 insidePanel=45 underDock=0 panel={'x': 828.0, 'y': 68.0, 'width': 360.0, 'height': 727.0} dock={'x': 220.0, 'y': 816.0, 'width': 760.0, 'height': 46.0}"
+    },
+    {
+      "name": "capture.1024x768-05-combo-a-four-slots.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-05-combo-a-four-slots.png', 'bytes': 456933, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-05-combo-a-four-slots.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.combo-a.rules-collapsed-for-play",
+      "ok": true,
+      "detail": "visible=['camera.Hero', 'camera.Survey', 'clearFocus', 'focus', 'restart', 'toggle.diagnostics', 'toggle.rules', 'undo']"
+    },
+    {
+      "name": "1024x768.combo-a.first-ring-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'parentId': 'snap.0000', 'round': 1, 'completion': 5, 'uiLastAction': 'canvas:bell.01', 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05'], 'raiseRecords': 5}"
+    },
+    {
+      "name": "1024x768.combo-a.first-ring-rule-facts",
+      "ok": true,
+      "detail": "seat06={'id': 'seat.06', 'resolved': False, 'via': '', 'reason': 'NoRaiseRecord', 'occupant': 'seat.06', 'identities': 'Guest'} cup06={'id': 'cup.06', 'raised': False, 'owner': 'seat.06', 'ownerLabel': 'seat.06', 'seatId': 'seat.06', 'occupant': 'seat.06', 'anomaly': False, 'phase': '已落碟', 'exists': True, 'lift': 0.0, 'localX': 0.0, 'localY': 1.6050000190734863, 'localZ': -2.0199999809265137, 'restY': 1.6050000190734863}"
+    },
+    {
+      "name": "1024x768.combo-a.first-ring-visual-settle",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.0] anomaly=False"
+    },
+    {
+      "name": "1024x768.ui.goal-summary-combo-5of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 5/6'"
+    },
+    {
+      "name": "capture.1024x768-06-combo-a-first-5of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-06-combo-a-first-5of6.png', 'bytes': 499394, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-06-combo-a-first-5of6.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.combo-a.second-ring-6of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0002', 'parentId': 'snap.0001', 'round': 2, 'completion': 6, 'raiseEvents': ['cup.01', 'cup.02', 'cup.03', 'cup.04', 'cup.05', 'cup.06'], 'raiseRecords': 6}"
+    },
+    {
+      "name": "1024x768.combo-a.second-ring-seat06-fulfillment",
+      "ok": true,
+      "detail": "{'id': 'seat.06', 'resolved': True, 'via': 'Fulfillment', 'reason': 'Fulfilled', 'occupant': 'seat.06', 'identities': 'Guest'}"
+    },
+    {
+      "name": "1024x768.combo-a.second-ring-settled-cup06-raised",
+      "ok": true,
+      "detail": "lifts=[0.385, 0.385, 0.385, 0.385, 0.385, 0.385]"
+    },
+    {
+      "name": "1024x768.combo-a.result-hash-changed",
+      "ok": true,
+      "detail": "first=386fd55ae8e4 second=ebbda346a159"
+    },
+    {
+      "name": "1024x768.ui.goal-summary-6of6",
+      "ok": true,
+      "detail": "summary='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1024x768.ui.hint-6of6.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
+      "name": "capture.1024x768-07-combo-a-second-6of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-07-combo-a-second-6of6.png', 'bytes': 501172, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-07-combo-a-second-6of6.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-6of6-chinese-summary",
+      "ok": true,
+      "detail": "expanded=True visible=True goal='目标：让六席全部举杯 · 进度 6/6'"
+    },
+    {
+      "name": "1024x768.ui.hint-6of6-diagnostics.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：钟响 → 第 2 轮 · 完成度 6/6 · 举杯 6 只 · 钟响事件 1 次'"
+    },
+    {
+      "name": "capture.1024x768-08-diagnostics-6of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-08-diagnostics-6of6.png', 'bytes': 504061, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-08-diagnostics-6of6.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.ui.diagnostics-6of6-collapsed",
+      "ok": true,
+      "detail": "left={'x': 0.0, 'y': 0.0, 'width': 0.0, 'height': 0.0}"
+    },
+    {
+      "name": "1024x768.undo-combo.key-z-back-to-5of6",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0001', 'round': 1, 'completion': 5, 'undoCount': 2, 'uiLastAction': 'key:undo'} cup06.lift=0.0"
+    },
+    {
+      "name": "1024x768.undo-combo.slots-reloaded-valid",
+      "ok": true,
+      "detail": "labels=['每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。', '若该席位没有入席者：任一席位 → 成为 宾客。', '具有宾客身份且未入席的席位 → 入席 自己。', '若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。']"
+    },
+    {
+      "name": "1024x768.ui.hint-undo-combo.no-english-debug",
+      "ok": true,
+      "detail": "text='提示：已撤销（第 1 轮 · 完成度 5/6）；草稿已载入该快照的生效规则。'"
+    },
+    {
+      "name": "capture.1024x768-09-undo-combo-a-5of6.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-09-undo-combo-a-5of6.png', 'bytes': 500751, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-09-undo-combo-a-5of6.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.undo-combo.second-z-back-to-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'round': 0, 'completion': 0, 'undoCount': 3}"
+    },
+    {
+      "name": "1024x768.undo-combo.slots-reloaded-empty-at-s0",
+      "ok": true,
+      "detail": "[False, False, False, False]"
+    },
+    {
+      "name": "capture.1024x768-10-undo-to-s0.png.file-written",
+      "ok": true,
+      "detail": "{'file': 'screenshots/1024x768-10-undo-to-s0.png', 'bytes': 501996, 'width': 1024, 'height': 768, 'source': 'screen', 'gameViewWidth': 1024, 'gameViewHeight': 768}"
+    },
+    {
+      "name": "capture.1024x768-10-undo-to-s0.png.game-view-1024x768",
+      "ok": true,
+      "detail": "gameView=1024x768"
+    },
+    {
+      "name": "1024x768.final.restart-baseline-s0",
+      "ok": true,
+      "detail": "{'snapshotId': 'snap.0000', 'completion': 0, 'restartCount': 4, 'uiLastAction': 'key:restart'}"
+    },
+    {
+      "name": "1024x768.console.no-play-errors",
+      "ok": true,
+      "detail": "counts={'error': 0, 'warn': 5, 'log': 0} gt={'sampledUtc': '2026-12-30T06:14:10.46548Z', 'ageMs': 60, 'compilationFailed': False, 'compiling': False, 'consoleErrors': 0, 'consoleWarnings': 0, 'consoleLogs': 0, 'seeded': True}"
+    },
+    {
+      "name": "1024x768.play.stop-returns-stopped",
+      "ok": true,
+      "detail": "{'status': 'ready', 'compiling': False, 'domainReloadInProgress': False, 'codeLoadCount': 2, 'autoRefresh': 'enabled', 'playMode': 'stopped', 'sceneDirty': False, 'foreground': True, 'runInBackground': True, 'autoTick': True, 'autoTickIntervalMs': 16, 'lastHeartbeat': '2026-12-30T06:14:10.654318Z', 'projectPath': '<project>', 'unityVersion': '6000.7.1f1', 'role': 'main', 'instanceName': 'Main Editor'}"
     },
     {
       "name": "cleanup.editor-closed-and-instance-gone",
       "ok": true,
-      "detail": "pid=72183 alive=False instances=0"
+      "detail": "pid=3487 alive=False instances=0"
     }
   ],
   "failed": [],
   "screenshots": [
     "screenshots/01-s0-initial.png",
-    "screenshots/02-select-cup06.png",
-    "screenshots/02b-select-cup05.png",
+    "screenshots/02-focus-cup06.png",
     "screenshots/03-bell-5of6-anomaly.png",
     "screenshots/04-undo-baseline-s0.png",
+    "screenshots/04b-rules-s0-expanded.png",
+    "screenshots/04c-diagnostics-s0-expanded.png",
     "screenshots/05-combo-a-four-slots.png",
     "screenshots/06-combo-a-first-5of6.png",
     "screenshots/07-combo-a-second-6of6.png",
-    "screenshots/08-undo-combo-a-5of6.png",
-    "screenshots/09-undo-to-s0.png"
+    "screenshots/08-diagnostics-6of6.png",
+    "screenshots/09-undo-combo-a-5of6.png",
+    "screenshots/10-undo-to-s0.png",
+    "screenshots/1280x800-01-s0-initial.png",
+    "screenshots/1280x800-02-focus-cup06.png",
+    "screenshots/1280x800-03-bell-5of6-anomaly.png",
+    "screenshots/1280x800-04-undo-baseline-s0.png",
+    "screenshots/1280x800-04b-rules-s0-expanded.png",
+    "screenshots/1280x800-04c-diagnostics-s0-expanded.png",
+    "screenshots/1280x800-05-combo-a-four-slots.png",
+    "screenshots/1280x800-06-combo-a-first-5of6.png",
+    "screenshots/1280x800-07-combo-a-second-6of6.png",
+    "screenshots/1280x800-08-diagnostics-6of6.png",
+    "screenshots/1280x800-09-undo-combo-a-5of6.png",
+    "screenshots/1280x800-10-undo-to-s0.png",
+    "screenshots/1024x768-01-s0-initial.png",
+    "screenshots/1024x768-02-focus-cup06.png",
+    "screenshots/1024x768-03-bell-5of6-anomaly.png",
+    "screenshots/1024x768-04-undo-baseline-s0.png",
+    "screenshots/1024x768-04b-rules-s0-expanded.png",
+    "screenshots/1024x768-04c-diagnostics-s0-expanded.png",
+    "screenshots/1024x768-05-combo-a-four-slots.png",
+    "screenshots/1024x768-06-combo-a-first-5of6.png",
+    "screenshots/1024x768-07-combo-a-second-6of6.png",
+    "screenshots/1024x768-08-diagnostics-6of6.png",
+    "screenshots/1024x768-09-undo-combo-a-5of6.png",
+    "screenshots/1024x768-10-undo-to-s0.png"
   ],
   "evidenceFiles": [
     "00-packages-and-settings.json",
@@ -474,51 +2450,122 @@
     "12-play-blocked-by-compile-error.json",
     "13-compile-recovered.json",
     "14-console-after-recovery.json",
-    "20-open-baseline-scene.json",
-    "21-prepare-game-view.json",
-    "22-play-start.json",
+    "21-prepare-game-view-1500x900.json",
+    "22-play-start-1500x900.json",
+    "23-state-s0-1500x900.json",
+    "24-targets-s0-1500x900.json",
     "capture-01-s0-initial.png.json",
-    "23-state-s0.json",
-    "24-targets-s0.json",
-    "25-select-cup06-input.json",
-    "25-state-select-cup06.json",
-    "capture-02-select-cup06.png.json",
-    "26-restart-after-select.json",
-    "25b-select-cup05-input.json",
-    "25b-state-select-cup05.json",
-    "capture-02b-select-cup05.png.json",
-    "26b-restart-after-cup05.json",
-    "27-bell-5of6-input.json",
-    "27-state-bell-5of6.json",
+    "20b-hit-collapsed-1500x900.json",
+    "capture-02-focus-cup06.png.json",
+    "25-cups-hero-1500x900.json",
+    "25-cups-survey-1500x900.json",
+    "27-bell-5of6-input-1500x900.json",
+    "27-state-bell-5of6-1500x900.json",
     "capture-03-bell-5of6-anomaly.png.json",
-    "28-undo-s0-input.json",
-    "28-state-undo-s0.json",
+    "28-state-undo-s0-1500x900.json",
     "capture-04-undo-baseline-s0.png.json",
-    "29-restart-ready-combo.json",
-    "30-combo-a-ui-clicks.json",
-    "31-state-combo-a-ready.json",
+    "29-restart-ready-combo-1500x900.json",
+    "50-rules-expanded-s0-1500x900.json",
+    "capture-04b-rules-s0-expanded.png.json",
+    "51-diagnostics-expanded-s0-1500x900.json",
+    "capture-04c-diagnostics-s0-expanded.png.json",
+    "30-combo-a-ui-clicks-1500x900.json",
+    "31-state-combo-a-ready-1500x900.json",
     "capture-05-combo-a-four-slots.png.json",
-    "32-combo-a-first-input.json",
-    "32-state-combo-a-5of6.json",
+    "32-combo-a-first-input-1500x900.json",
+    "32-state-combo-a-5of6-1500x900.json",
     "capture-06-combo-a-first-5of6.png.json",
-    "33-combo-a-second-input.json",
-    "33-state-combo-a-6of6.json",
+    "33-combo-a-second-input-1500x900.json",
+    "33-state-combo-a-6of6-1500x900.json",
     "capture-07-combo-a-second-6of6.png.json",
-    "34-undo-combo-a-input.json",
-    "34-state-undo-combo-a-5of6.json",
-    "capture-08-undo-combo-a-5of6.png.json",
-    "35-undo-to-s0-input.json",
-    "35-state-undo-to-s0.json",
-    "capture-09-undo-to-s0.png.json",
-    "36-final-restart.json",
-    "40-console-during-play.json",
-    "41-play-stop.json",
-    "42-mcp-probe.json",
+    "51-diagnostics-expanded-6of6-1500x900.json",
+    "capture-08-diagnostics-6of6.png.json",
+    "34-state-undo-combo-a-5of6-1500x900.json",
+    "capture-09-undo-combo-a-5of6.png.json",
+    "35-state-undo-to-s0-1500x900.json",
+    "capture-10-undo-to-s0.png.json",
+    "36-final-restart-1500x900.json",
+    "40-console-during-play-1500x900.json",
+    "41-play-stop-1500x900.json",
+    "21-prepare-game-view-1280x800.json",
+    "22-play-start-1280x800.json",
+    "23-state-s0-1280x800.json",
+    "24-targets-s0-1280x800.json",
+    "capture-1280x800-01-s0-initial.png.json",
+    "20b-hit-collapsed-1280x800.json",
+    "capture-1280x800-02-focus-cup06.png.json",
+    "25-cups-hero-1280x800.json",
+    "25-cups-survey-1280x800.json",
+    "27-bell-5of6-input-1280x800.json",
+    "27-state-bell-5of6-1280x800.json",
+    "capture-1280x800-03-bell-5of6-anomaly.png.json",
+    "28-state-undo-s0-1280x800.json",
+    "capture-1280x800-04-undo-baseline-s0.png.json",
+    "29-restart-ready-combo-1280x800.json",
+    "50-rules-expanded-s0-1280x800.json",
+    "capture-1280x800-04b-rules-s0-expanded.png.json",
+    "51-diagnostics-expanded-s0-1280x800.json",
+    "capture-1280x800-04c-diagnostics-s0-expanded.png.json",
+    "30-combo-a-ui-clicks-1280x800.json",
+    "31-state-combo-a-ready-1280x800.json",
+    "capture-1280x800-05-combo-a-four-slots.png.json",
+    "32-combo-a-first-input-1280x800.json",
+    "32-state-combo-a-5of6-1280x800.json",
+    "capture-1280x800-06-combo-a-first-5of6.png.json",
+    "33-combo-a-second-input-1280x800.json",
+    "33-state-combo-a-6of6-1280x800.json",
+    "capture-1280x800-07-combo-a-second-6of6.png.json",
+    "51-diagnostics-expanded-6of6-1280x800.json",
+    "capture-1280x800-08-diagnostics-6of6.png.json",
+    "34-state-undo-combo-a-5of6-1280x800.json",
+    "capture-1280x800-09-undo-combo-a-5of6.png.json",
+    "35-state-undo-to-s0-1280x800.json",
+    "capture-1280x800-10-undo-to-s0.png.json",
+    "36-final-restart-1280x800.json",
+    "40-console-during-play-1280x800.json",
+    "41-play-stop-1280x800.json",
+    "21-prepare-game-view-1024x768.json",
+    "22-play-start-1024x768.json",
+    "23-state-s0-1024x768.json",
+    "24-targets-s0-1024x768.json",
+    "capture-1024x768-01-s0-initial.png.json",
+    "20b-hit-collapsed-1024x768.json",
+    "capture-1024x768-02-focus-cup06.png.json",
+    "25-cups-hero-1024x768.json",
+    "25-cups-survey-1024x768.json",
+    "27-bell-5of6-input-1024x768.json",
+    "27-state-bell-5of6-1024x768.json",
+    "capture-1024x768-03-bell-5of6-anomaly.png.json",
+    "28-state-undo-s0-1024x768.json",
+    "capture-1024x768-04-undo-baseline-s0.png.json",
+    "29-restart-ready-combo-1024x768.json",
+    "50-rules-expanded-s0-1024x768.json",
+    "capture-1024x768-04b-rules-s0-expanded.png.json",
+    "51-diagnostics-expanded-s0-1024x768.json",
+    "capture-1024x768-04c-diagnostics-s0-expanded.png.json",
+    "30-combo-a-ui-clicks-1024x768.json",
+    "31-state-combo-a-ready-1024x768.json",
+    "capture-1024x768-05-combo-a-four-slots.png.json",
+    "32-combo-a-first-input-1024x768.json",
+    "32-state-combo-a-5of6-1024x768.json",
+    "capture-1024x768-06-combo-a-first-5of6.png.json",
+    "33-combo-a-second-input-1024x768.json",
+    "33-state-combo-a-6of6-1024x768.json",
+    "capture-1024x768-07-combo-a-second-6of6.png.json",
+    "51-diagnostics-expanded-6of6-1024x768.json",
+    "capture-1024x768-08-diagnostics-6of6.png.json",
+    "34-state-undo-combo-a-5of6-1024x768.json",
+    "capture-1024x768-09-undo-combo-a-5of6.png.json",
+    "35-state-undo-to-s0-1024x768.json",
+    "capture-1024x768-10-undo-to-s0.png.json",
+    "36-final-restart-1024x768.json",
+    "40-console-during-play-1024x768.json",
+    "41-play-stop-1024x768.json",
     "50-cleanup.json"
   ],
   "cleanup": {
-    "editorPid": 72183,
-    "startedAt": "2026-12-29T20:40:46Z",
+    "editorPid": 3487,
+    "startedAt": "2026-12-30T06:14:10Z",
     "steps": [
       "editor.quit --discard rc=0"
     ],
@@ -531,6 +2578,6 @@
     "pidAliveAfter": false,
     "instancesAfter": [],
     "cleanupVerified": true,
-    "finishedAt": "2026-12-29T20:40:51Z"
+    "finishedAt": "2026-12-30T06:14:15Z"
   }
 }

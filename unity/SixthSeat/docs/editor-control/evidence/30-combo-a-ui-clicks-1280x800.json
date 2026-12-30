@@ -1,0 +1,439 @@
+{
+  "clickCount": 31,
+  "clicks": [
+    {
+      "button": "slot2.add",
+      "request": {
+        "x": 1216,
+        "y": 524,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1216,524) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1216,524) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 501,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,501) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,501) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 479,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,479) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,479) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 479,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,479) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,479) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 479,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,479) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,479) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 479,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,479) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,479) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Cond1.right",
+      "request": {
+        "x": 1240,
+        "y": 457,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,457) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,457) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot2.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 412,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,412) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,412) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.add",
+      "request": {
+        "x": 1216,
+        "y": 377,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1216,377) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1216,377) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 355,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,355) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,355) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 355,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,355) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,355) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 332,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,332) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,332) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 332,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,332) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,332) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 332,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,332) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,332) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 332,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,332) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,332) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 266,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,266) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,266) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot3.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 266,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,266) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,266) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.add",
+      "request": {
+        "x": 1216,
+        "y": 231,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1216,231) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1216,231) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 208,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,208) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,208) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 208,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,208) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,208) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Subject.right",
+      "request": {
+        "x": 1240,
+        "y": 208,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,208) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,208) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 186,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,186) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,186) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 186,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,186) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,186) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 186,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,186) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,186) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Trigger.right",
+      "request": {
+        "x": 1240,
+        "y": 186,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,186) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,186) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Cond1.right",
+      "request": {
+        "x": 1240,
+        "y": 164,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,164) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,164) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Cond1.right",
+      "request": {
+        "x": 1240,
+        "y": 164,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,164) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,164) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Cond1.right",
+      "request": {
+        "x": 1240,
+        "y": 164,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,164) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,164) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 119,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,119) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,119) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 119,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,119) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,119) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    },
+    {
+      "button": "slot4.Action.right",
+      "request": {
+        "x": 1240,
+        "y": 119,
+        "action": "click"
+      },
+      "response": {
+        "Command": "runtime simulate_pointer",
+        "Detail": "pos=(1240,119) action=click button=left",
+        "Hits": []
+      },
+      "stderr": "warning: Nothing at (1240,119) receives the click; only the Input System's mouse got it. Positions are screen pixels from the bottom-left of a 1280x800 screen."
+    }
+  ]
+}
