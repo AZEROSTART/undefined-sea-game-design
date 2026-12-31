@@ -1,0 +1,184 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using static MixiangUnity.RuleCatalog;
+using Film = MixiangUnity.StoryCinematics.Sequence;
+
+namespace MixiangUnity
+{
+    /// <summary>Opt-in player run. Drive the controller; never manufacture cues or chapter flags.</summary>
+    internal static class CinematicAcceptance
+    {
+        private static void Rule(GameController c, int slot, int subject, int condition, int action, int second = CondNone)
+        {
+            c.ClearSlot(slot);
+            c.AddBaselineSlot(slot);
+            c.EnsureSlotField(slot, SlotField.Subject, subject);
+            c.EnsureSlotField(slot, SlotField.Trigger, TrigContinuous);
+            c.EnsureSlotField(slot, SlotField.Cond1, condition);
+            c.EnsureSlotField(slot, SlotField.Cond2, second);
+            c.EnsureSlotField(slot, SlotField.Action, action);
+        }
+
+        internal static IEnumerator Run(Bootstrap boot, string output, int fps)
+        {
+            Directory.CreateDirectory(output);
+            Time.captureFramerate = fps;
+            var end = new WaitForEndOfFrame();
+            var report = new CheckReport();
+            var film = boot.GetComponent<StoryCinematics>();
+            var c = boot.Controller;
+            var view = boot.View;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var badge = view.Glb.ObjectsByEngineId["badge.06"].transform;
+            var initial = badge.localRotation;
+
+            void Check(string name, bool ok) => report.Check(name, ok,
+                $"{c.Current.SnapshotId} {c.Current.Goal.Completion}/6 {c.Chapter.StageId} film={film.Playing} hash={c.Current.ResultHash.Substring(0,12)}");
+            void Ring() => Check("commit", c.SubmitRing());
+            bool Restored() => boot.Ui.enabled && film.Playing == Film.None && view.ActiveCamera.enabled &&
+                !view.Keepers.ExternalAttentionActive && badge.localRotation == initial && Camera.allCamerasCount == 1;
+            IEnumerator Keypress(Key key)
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+
+            void SaveFrame(string path)
+            {
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                if (!tex)
+                {
+                    Debug.LogError("Cinematic capture requires a windowed Player.");
+                    Application.Quit(2);
+                    return;
+                }
+                File.WriteAllBytes(path, tex.EncodeToJPG(97));
+                UnityEngine.Object.Destroy(tex);
+            }
+
+            IEnumerator Record(Film expected)
+            {
+                var snapshot = c.Current;
+                var camera = view.ActiveCamera;
+                int count = 0;
+                string folder = Path.Combine(output, expected.ToString());
+                Directory.CreateDirectory(folder);
+                yield return end;
+                Check("start-" + expected, film.Playing == expected && !boot.Ui.enabled && !camera.enabled);
+                float seconds = film.Duration;
+                while (film.Playing == expected && count < fps * 8)
+                {
+                    SaveFrame(Path.Combine(folder, $"{count:D4}.jpg"));
+                    count++;
+                    yield return end;
+                }
+                report.Info($"{expected} {count} frames at {fps} fps");
+                Check("restore-" + expected, count > 0 && Mathf.Abs(count - seconds*fps) <= 1 &&
+                    Restored() && camera == view.ActiveCamera && snapshot.SnapshotId == c.Current.SnapshotId &&
+                    snapshot.ResultHash == c.Current.ResultHash);
+                yield return end;
+                SaveFrame(Path.Combine(output, expected + "-restored.jpg"));
+                yield return null;
+            }
+
+            report.Info($"Unity {Application.unityVersion} {Application.platform} {SystemInfo.graphicsDeviceType} {Screen.width}x{Screen.height}");
+            yield return Record(Film.Opening);
+            view.SetCamera("Survey");
+            Ring();
+            c.RetainCupEvidence("cup.06", false);
+            Rule(c,1,SubjAnyCup,CondNone,ActBelongNearestGuest);
+            Ring();
+            Rule(c,1,SubjAnyCup,CondOwnerless,ActBelongCorrespondingSeat);
+            Rule(c,2,SubjAnyCup,CondNone,ActFollowSeatOccupant);
+            Rule(c,3,SubjAnyCup,CondSelfSeatEmpty,ActFollowInputSource);
+            Ring();
+            Rule(c,1,SubjAnyReflection,CondSelfCorrespondsCup,ActDisplayBoundCupFollow,CondBoundCupSeatEmpty);
+            c.ClearSlot(2);
+            c.ClearSlot(3);
+            Ring();
+            Rule(c,1,SubjAnyCup,CondRetainedOwnerless,ActBelongReflected);
+            Ring();
+            c.ClearSlot(1);
+            Ring();
+            Rule(c,1,SubjOperator,CondSelfGuest,ActSeatAtOwnedCupSeat);
+            Ring();
+            var seated = c.Current;
+            var preview = c.Preview();
+            yield return null;
+            Check("seated-preview-only", preview.WouldBeDangerous && c.Current.Goal.Completion == 5 && Restored());
+            c.SetSelected("cup.06");
+            yield return new WaitForSeconds(6);
+            Ring();
+            Check("danger", c.Chapter.DangerousCompletion && !c.Chapter.StoryEnding);
+            yield return Record(Film.Danger);
+            var danger = c.Current;
+            Rule(c,1,SubjSeatedGuest,CondIsRetainedCupOwner,ActBecomeNonexistent);
+            c.SetNonexistentUnlock(true);
+            c.SetGrayLN(true);
+            preview = c.Preview();
+            yield return null;
+            Check("escape-preview-only", preview.WouldBeEnding && !c.Chapter.StoryEnding && Restored());
+            Ring();
+            Check("legal-leave", c.Chapter.StoryEnding && c.Chapter.LegalSafeLeave && !c.Chapter.OperatorSeated);
+            yield return Record(Film.Escape);
+            var safe = c.Current;
+            boot.Ui.PerformContinueExploring();
+            Check("explore", c.Chapter.EndingAchieved && c.Current == safe && boot.Ui.RulesExpanded && Restored());
+            Ring();
+            yield return null;
+            Check("free", c.Chapter.EndingAchieved && !c.Chapter.StoryEnding && Restored());
+            c.JumpToSnapshot(seated.SnapshotId);
+            Ring();
+            yield return null;
+            Check("reenter-danger", film.Playing == Film.Danger);
+            yield return Keypress(Key.Escape);
+            Check("escape-key", Restored() && c.Chapter.DangerousCompletion && view.ActiveCameraName == "Survey");
+            c.JumpToSnapshot(seated.SnapshotId);
+            Ring();
+            yield return null;
+            yield return Keypress(Key.Z);
+            Check("undo-mid-shot", c.Current.SnapshotId == seated.SnapshotId && Restored());
+            c.JumpToSnapshot(danger.SnapshotId);
+            yield return null;
+            Check("jump-no-replay", Restored());
+            Rule(c,1,SubjSeatedGuest,CondIsRetainedCupOwner,ActBecomeNonexistent);
+            c.SetNonexistentUnlock(true);
+            c.SetGrayLN(true);
+            Ring();
+            yield return null;
+            Check("reenter-escape", film.Playing == Film.Escape);
+            boot.Ui.PerformContinueExploring();
+            Check("continue-mid-shot", c.Chapter.EndingAchieved && Restored());
+            c.JumpToSnapshot(seated.SnapshotId);
+            Ring();
+            yield return null;
+            yield return Keypress(Key.Space);
+            Check("space-no-extra-ring", Restored() && c.Current.Round == 8);
+            c.JumpToSnapshot(seated.SnapshotId);
+            Ring();
+            yield return null;
+            yield return Keypress(Key.Backspace);
+            Check("restart-mid-shot", c.Current.Round == 0 && Restored());
+            Rule(c,1,SubjAnySeat,CondSeatEmpty,ActBecomeGuest);
+            Rule(c,2,SubjGuestUnseatedSeat,CondNone,ActSeatAtSelf);
+            Rule(c,3,SubjAnyCup,CondCupCorrespondsSeat,ActBelongSeatedGuest);
+            Ring();
+            Ring();
+            yield return null;
+            Check("sandbox-six", c.Chapter.SandboxComplete && !c.Chapter.StoryEnding && !c.Chapter.DangerousCompletion &&
+                c.Cues.Has(CueKinds.SandboxCompleted) && Restored());
+            yield return end;
+            SaveFrame(Path.Combine(output, "Sandbox.jpg"));
+            InputSystem.RemoveDevice(keyboard);
+            report.Info($"CINEMATICS passed={report.Passed} failed={report.Failed}");
+            File.WriteAllLines(Path.Combine(output, "checks.txt"), report.Lines);
+            Application.Quit(report.Failed == 0 ? 0 : 1);
+        }
+    }
+}
