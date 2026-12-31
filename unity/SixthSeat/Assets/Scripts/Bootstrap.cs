@@ -25,6 +25,8 @@ namespace MixiangUnity
             var autoplay = !audioAcceptance && !storyAcceptance && !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
             var reportPath = AutopilotRunner.ArgValue(args, "-mixiang-report");
             var audioOutDir = AutopilotRunner.ArgValue(args, "-mixiang-audio-out");
+            var audioRecordPath = AutopilotRunner.ArgValue(args, "-mixiang-audio-record");
+            var audioRecordGo = AutopilotRunner.ArgValue(args, "-mixiang-audio-record-go");
             var shotsDir = AutopilotRunner.ArgValue(args, "-mixiang-shots");
             var shotPrefix = AutopilotRunner.ArgValue(args, "-mixiang-shot-prefix", "");
             var framesDir = AutopilotRunner.ArgValue(args, "-mixiang-frames");
@@ -45,6 +47,12 @@ namespace MixiangUnity
                 {
                     Audio = gameObject.AddComponent<MixiangAudioDirector>();
                     Audio.Bind(Controller);
+                    // 仅测试/录屏显式传参时把最终混合输出连续写成 WAV；不传时零行为变化。
+                    if (!string.IsNullOrEmpty(audioRecordPath) && Audio.Tap != null)
+                    {
+                        if (!string.IsNullOrEmpty(audioRecordGo)) Audio.Tap.RequestStreamOnSignal(audioRecordPath, audioRecordGo);
+                        else Audio.Tap.StartStream(audioRecordPath);
+                    }
                 }
 
                 if (audioAcceptance)

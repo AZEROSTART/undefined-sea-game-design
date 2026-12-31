@@ -1,9 +1,11 @@
-# 《谜向》第六席 · 音频模块短试听（`feat/story-audio`）
+# 《谜向》第六席 · 音频短试听与带声音实机录屏（`feat/sixth-seat-demo` 整合 `feat/story-audio`）
 
-本目录文件全部由真实 Player 的最终混合输出采集而来（`AudioListener.OnAudioFilterRead`，48kHz 立体声，默认音量 0.8）：
+本目录音频均取自真实 Player 的最终混合输出（`AudioListener.OnAudioFilterRead` 只读抽头，48kHz 立体声，默认音量 0.8）：
 
 | 文件 | 说明 |
 | --- | --- |
+| `mixiang-demo-real-input.mp4` | **带声音实机录屏**（67.6s，H.264 1724×1188 + AAC 160k 48kHz 立体声，约 9.5 MB）：Swift `CGEvent` 真实鼠标/键盘在重建 macOS Player 上走完主线（S0 → 敲钟 5/6 → 保留异常 → 预演静默 → 实验一/二/三/证认 → 危险 6/6 → 安全结局 6/6 → 继续探索 → 重开/撤销），并包含 `[`/`]` 音量与 `M` 静音真实按键。画面为窗口实拍（`screencapture -v -l`），声音为同一局 Player 最终混合输出连续写出（`-mixiang-audio-record`），由 ffmpeg 以同一起点信号对齐合成。真实输入 60/0；详见 `docs/reports/demo-recording-summary.txt`、`demo-recording-ffmpeg-analysis.txt`、`real-input-story-evidence.json` |
+| `mixiang-demo-real-input-poster.png` | 上述录屏 5s 处的封面帧（5/6 已保留异常、诊断页与四槽规则同屏） |
 | `mixiang-audio-preview.m4a` | 25.16s 短试听，AAC 160k / 48kHz 立体声（推荐直接播放） |
 | `mixiang-audio-preview.wav` | 同一内容的无损 PCM s16le 母本，约 4.8 MB |
 | `mixiang-audio-preview-waveform.png` | ffmpeg `showwavespic` 生成的 1400×360 双声道波形图 |
@@ -22,3 +24,5 @@
 | 23.36–25.16s | 重开回 S0 | 低闷响 + 下行两音，2s 内尾部收干净，只剩环境声 |
 
 完整校验数据见 `docs/reports/player-audio-acceptance.txt` 与 `docs/reports/audio-ffmpeg-analysis.txt`；复现：`sh unity/SixthSeat/tools/verify_audio.sh`。
+
+带声音实机录屏复现：`sh unity/SixthSeat/tools/record_real_demo.sh`（重建/复用本工作树 Player → `tools/real_input_story.sh` 真实系统级输入主线 → 窗口录屏 `screencapture -v -l` + Player 最终混合输出连续 WAV 抽头 → ffmpeg 合成 `mixiang-demo-real-input.mp4` 并更新真实输入证据、10 张 `real-story-*.png` 与 ffmpeg 分析）。录屏声音是 Player 真实最终混合 PCM（引擎送往音频设备前），不是麦克风对扬声器的声学录音；`M`/`[`/`]` 无屏上提示，声音变化可在录屏音轨中听出，状态由只读探针记录在 `real-input-story-evidence.json`。

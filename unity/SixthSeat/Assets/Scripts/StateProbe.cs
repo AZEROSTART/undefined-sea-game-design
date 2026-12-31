@@ -114,6 +114,39 @@ namespace MixiangUnity
             sb.Append(",\"bellAccepted\":").Append(ui.RingClickAccepted).Append(",\"bellRejected\":").Append(ui.RingClickRejected);
             sb.Append(",\"lastHintText\":\"").Append(Esc(ui.LastHintText)).Append("\"");
             sb.Append(",\"timelineCount\":").Append(c.Engine.Timeline.Count).Append(",\"branch\":\"").Append(Esc(c.BranchSummary())).Append("\"");
+            sb.Append(",\"audio\":");
+            var audio = _boot.Audio;
+            if (audio == null)
+            {
+                sb.Append("null");
+            }
+            else
+            {
+                var tap = audio.Tap;
+                sb.Append("{\"bound\":").Append(audio.IsBound ? "true" : "false")
+                    .Append(",\"muted\":").Append(audio.Muted ? "true" : "false")
+                    .Append(",\"volume\":").Append(audio.Volume.ToString("0.###", CultureInfo.InvariantCulture))
+                    .Append(",\"effectiveGain\":").Append(audio.EffectiveGain.ToString("0.###", CultureInfo.InvariantCulture))
+                    .Append(",\"accepted\":").Append(audio.AcceptedVoiceCount)
+                    .Append(",\"ignoredPreview\":").Append(audio.IgnoredPreviewCueCount)
+                    .Append(",\"bellAccepted\":").Append(audio.BellAcceptedCount)
+                    .Append(",\"raiseAccepted\":").Append(audio.RaiseAcceptedCount)
+                    .Append(",\"toastAccepted\":").Append(audio.ToastAcceptedCount)
+                    .Append(",\"endingAccepted\":").Append(audio.EndingAcceptedCount)
+                    .Append(",\"ending\":\"").Append(Esc(audio.EndingActive ?? "")).Append("\"")
+                    .Append(",\"anomaly\":").Append(audio.AnomalyActive ? "true" : "false")
+                    .Append(",\"anomalyGain\":").Append(audio.AnomalyLayerGain.ToString("0.##", CultureInfo.InvariantCulture))
+                    .Append(",\"stoppedUndo\":").Append(audio.StoppedVoicesByUndoCount)
+                    .Append(",\"stoppedJump\":").Append(audio.StoppedVoicesByJumpCount)
+                    .Append(",\"stoppedRestart\":").Append(audio.StoppedVoicesByRestartCount)
+                    .Append(",\"errors\":").Append(audio.AudioErrorCount)
+                    .Append(",\"unknown\":").Append(audio.UnknownCueCount)
+                    .Append(",\"callbacks\":").Append(tap != null ? tap.CallbackCount : 0)
+                    .Append(",\"frames\":").Append(tap != null ? tap.TotalFramesSeen : 0)
+                    .Append(",\"streaming\":").Append(tap != null && tap.StreamActive ? "true" : "false")
+                    .Append(",\"streamFrames\":").Append(tap != null ? tap.StreamFrames : 0)
+                    .Append(",\"lastControl\":\"").Append(Esc(audio.LastControlMessage)).Append("\"}");
+            }
             sb.Append(",\"hintLocked\":[");
             var locked = new List<string>();
             foreach (var id in Mixiang.Rules.Discoveries.RouteIds) if (ui.HintLockNoted(id)) locked.Add("\"" + id + "\"");
