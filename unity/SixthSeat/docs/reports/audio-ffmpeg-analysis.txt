@@ -1,0 +1,97 @@
+=== MIXIANG_AUDIO_FFMPEG_ANALYSIS_BEGIN ===
+capture=Unity Player AudioListener.OnAudioFilterRead post-mix passthrough (48kHz stereo pcm_s16le)
+tool=ffmpeg/ffprobe (independent decoder/loudness check on Player-written WAV)
+--- probe: mixiang-audio-preview.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=25.160000
+--- probe: 01-ambient.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=2.624000
+--- probe: 10-bell-5of6.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=3.498667
+--- probe: 11-anomaly-loop.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=2.410667
+--- probe: 14-danger-ending.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=5.610667
+--- probe: 18-safe-ending.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=5.994667
+--- probe: 18b-jump-to-registration.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=1.493333
+--- probe: 12-undo-to-s0.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=1.493333
+--- probe: 20-restart.wav
+codec_name=pcm_s16le
+sample_rate=48000
+channels=2
+duration=2.005333
+--- ebur128 + true peak: mixiang-audio-preview.wav
+  Integrated loudness:
+    I:         -24.7 LUFS
+    Threshold: -34.7 LUFS
+  Loudness range:
+    LRA:         9.8 LU
+    Threshold: -44.4 LUFS
+  True peak:
+    Peak:       -7.9 dBFS
+    Peak:       -7.9 dBFS
+--- astats: mixiang-audio-preview.wav
+[Parsed_astats_0 @ 0x998c08fc0] DC offset: 0.003982
+[Parsed_astats_0 @ 0x998c08fc0] Peak level dB: -8.016514
+[Parsed_astats_0 @ 0x998c08fc0] RMS level dB: -26.313284
+[Parsed_astats_0 @ 0x998c08fc0] Flat factor: 0.000000
+[Parsed_astats_0 @ 0x998c08fc0] Peak count: 2
+[Parsed_astats_0 @ 0x998c08fc0] Abs Peak count: 1
+[Parsed_astats_0 @ 0x998c08fc0] DC offset: 0.004011
+[Parsed_astats_0 @ 0x998c08fc0] Peak level dB: -7.960656
+[Parsed_astats_0 @ 0x998c08fc0] RMS level dB: -26.243485
+[Parsed_astats_0 @ 0x998c08fc0] Flat factor: 0.000000
+[Parsed_astats_0 @ 0x998c08fc0] Peak count: 2
+[Parsed_astats_0 @ 0x998c08fc0] Abs Peak count: 1
+[Parsed_astats_0 @ 0x998c08fc0] DC offset: 0.004011
+[Parsed_astats_0 @ 0x998c08fc0] Peak level dB: -7.960656
+[Parsed_astats_0 @ 0x998c08fc0] RMS level dB: -26.278244
+[Parsed_astats_0 @ 0x998c08fc0] Flat factor: 0.000000
+--- silencedetect (noise/silence floor -60dB): mixiang-audio-preview.wav
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 2.598042
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 2.880542 | silence_duration: 0.2825
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 6.279521
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 6.560104 | silence_duration: 0.280583
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 8.859
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 9.140333 | silence_duration: 0.281333
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 10.438708
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 10.720146 | silence_duration: 0.281438
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 12.117687
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 12.400604 | silence_duration: 0.282917
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_start: 17.297625
+[Parsed_silencedetect_0 @ 0xb48c08fc0] silence_end: 17.580771 | silence_duration: 0.283146
+=== MIXIANG_AUDIO_FFMPEG_ANALYSIS_END ===
+
+--- packaging: docs/audio
+preview.m4a=docs/audio/mixiang-audio-preview.m4a (AAC 160k, from mixiang-audio-preview.wav)
+preview.wav=docs/audio/mixiang-audio-preview.wav (Player post-mix capture concatenation, PCM s16le 48kHz stereo)
+waveform=docs/audio/mixiang-audio-preview-waveform.png (ffmpeg showwavespic 1400x360 split channels)
+preview.integratedLufs=-24.7
+preview.truePeakDbfs=-7.9
+--- report-relative-paths: docs/reports/player-audio-acceptance.txt docs/reports/audio-ffmpeg-analysis.txt docs/audio/*
