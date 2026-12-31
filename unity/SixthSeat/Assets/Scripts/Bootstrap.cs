@@ -18,8 +18,9 @@ namespace MixiangUnity
         private void Start()
         {
             var args = Environment.GetCommandLineArgs();
-            var keeperAcceptance = AutopilotRunner.HasFlag(args, "-mixiang-keeper-acceptance");
-            var autoplay = !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
+            var storyAcceptance = AutopilotRunner.HasFlag(args, "-mixiang-story-acceptance");
+            var keeperAcceptance = !storyAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-keeper-acceptance");
+            var autoplay = !storyAcceptance && !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
             var reportPath = AutopilotRunner.ArgValue(args, "-mixiang-report");
             var shotsDir = AutopilotRunner.ArgValue(args, "-mixiang-shots");
             var shotPrefix = AutopilotRunner.ArgValue(args, "-mixiang-shot-prefix", "");
@@ -37,7 +38,14 @@ namespace MixiangUnity
                 Ui.Bind(Controller, View);
                 View.HandleRestart(Controller.Current);
 
-                if (keeperAcceptance)
+                if (storyAcceptance)
+                {
+                    Ui.InputEnabled = false;
+                    Application.targetFrameRate = 60;
+                    QualitySettings.vSyncCount = 1;
+                    StartCoroutine(StoryAcceptanceRunner.Run(this, assets, args, reportPath, shotsDir, shotPrefix));
+                }
+                else if (keeperAcceptance)
                 {
                     Ui.InputEnabled = false;
                     Application.targetFrameRate = 60;
@@ -56,6 +64,12 @@ namespace MixiangUnity
                 {
                     Application.targetFrameRate = 60;
                     QualitySettings.vSyncCount = 1;
+                    var probePath = AutopilotRunner.ArgValue(args, "-mixiang-state-probe");
+                    if (!string.IsNullOrEmpty(probePath))
+                    {
+                        var probe = gameObject.AddComponent<StateProbe>();
+                        probe.Init(this, probePath);
+                    }
                 }
             }
             catch (Exception ex)
@@ -65,7 +79,7 @@ namespace MixiangUnity
                 {
                     try
                     {
-                        var tag = keeperAcceptance ? "KEEPER_ACCEPTANCE" : "AUTOPLAY";
+                        var tag = storyAcceptance ? "STORY_ACCEPTANCE" : keeperAcceptance ? "KEEPER_ACCEPTANCE" : "AUTOPLAY";
                         var text = "=== MIXIANG_UNITY_" + tag + "_BEGIN ===\nFAIL  bootstrap  [" + ex.GetType().Name + ": " + ex.Message + "]\n"
                             + "MIXIANG_UNITY_" + tag + "_RESULT FAIL passed=0 failed=1\n=== MIXIANG_UNITY_" + tag + "_END ===\n";
                         File.WriteAllText(reportPath, text);

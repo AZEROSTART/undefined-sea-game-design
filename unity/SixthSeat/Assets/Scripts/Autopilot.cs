@@ -389,6 +389,11 @@ namespace MixiangUnity
                 + " cups=" + string.Join(" ", positions));
 
             // 可见面板命中区与控件拦截：默认收起时原面板列放行；按需展开后仅实际面板区域拦截、面板下方透明区域放行；顶栏/底栏/操作坞拦截。
+            // 注：故事 HUD 在手记出现新线索解锁时会自动展开左侧手记；这里先收起左右面板再验证“默认收起”命中区语义。
+            ui.PerformSetRulesExpanded(false);
+            ui.PerformCloseLeftPanel();
+            yield return null;
+            yield return null;
             var scale = Mathf.Max(0.5f, Screen.height / 900f);
             var logicalW = Screen.width / scale;
             var logicalH = Screen.height / scale;
