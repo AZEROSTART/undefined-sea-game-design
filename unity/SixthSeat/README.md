@@ -58,6 +58,7 @@ open -na "$BUILD_APP"                                          # 默认 1500×90
 - **六杯选取注视（两机位）**：CPU 射线-三角形拾取（`WorldView.HitStackFromScreen`）与 `three3d-core.js` 同语义的多命中解析：碟子忽略、桌面/人物/坐席/工牌实体遮挡、透明玻璃钟后杯子保留为次候选并支持切换；选中后 `Focus` 走真实引擎快照并产生 `ObserveStarted`。Hero 与 Survey 两机位各六杯逐一点击→注视→移开已在播放器自动巡检与真实系统输入中覆盖。
 - **点击玻璃钟（两机位）**：命中 `bell.01` 即用当前四槽提交 `Engine.Ring`；有 0.45s 双击节流门（`BellTriggerGate`）；撤销/重开/复位会清空门。Hero 与 Survey 均可真实点击玻璃钟并触发真实举杯。
 - **真实事件驱动举杯**：`PoseMath.cs` 对齐 `three3d-core.js`：杯基准姿态取 `nodes.json` 的 `rest + rotationXYZW`，举起 `y+0.385`；`cup.06` 未举起时清倾斜；按真实 `StepTrace` 的 `RaiseSucceeded` 顺序错峰 0.09s、时长 0.62s/0.46s 举杯/落杯；`BellRung` 按事件 `serial` 去重驱动钟摆脉冲。
+- **人物动作输入规则接入（`feat/keeper-motion-input`）**：`WorldView` 只保留一条驱动路径（`HandleTransition → Keepers.Transition`、`Reset`、每帧 `Tick` 读取 `SelectedId/FocusId`）；新增 `GameController.SubmitRuleDefs(RuleDef[], reason)` 外部规则桥（同一 `Engine.Ring`/`OnTransition`）与 `KeeperMotion.GetState(index)` 只读诊断。播放器 `-mixiang-keeper-acceptance` 实测见 `docs/reports/keeper-acceptance-report.txt`（45/0），对照动图 `docs/keeper-motion/KeeperChoice.gif`（7.39 MB）；说明见 `docs/keeper-motion/README.md`「输入与规则接入」。未改美术、灯光、场景、规则目录或界面流程。
 - **初始第六杯落碟与异常反馈**：S0 时 `cup.06` 落在 `RT_Saucer_06`（`y=1.605`、单位四元数，覆盖 GLB 默认悬浮的 `y=1.99` 倾斜姿态）；首响后无主且未举时按 `round>0 && !owner && !raised` 逻辑悬空（`+0.34` 起伏/轻摆），并显示既有配色的异常环、光柱与「第六杯 · 悬空异常（无主）」标签。
 - **四槽结构化组合**：`RuleCatalog.cs` 白名单词条拼装真实 `RuleDef` JSON，交由核心 `DraftValidator` 校验；非法草稿（如未解锁「成为不存在者」、超过条件上限）整次原子拒绝、不写时间线。槽位编辑、清空、添加、撤销后回载、重开重置全部可用；卡片不随文案换行跳动，四槽填满在各支持尺寸都不溢出。
 - **撤销 / 重开**：`Undo` 只移动引擎当前快照指针并复位表现（丢弃旧动画）；若目标快照是 S0，按引擎语义四槽草稿载回 S0 生效规则（全空），可点「添加规则」重新填基线；`Restart` 新建引擎回 S0 并恢复「槽 1 基线 + 其余空」、清空保留槽与时间线。（注视本身会生成快照，先注视再敲钟后撤销一次会回到注视快照并显示四槽全空，再撤销或重开即可回 S0。）
@@ -85,10 +86,12 @@ unity/SixthSeat/
 │   │   ├── PoseMath.cs                 # 杯位姿、事件顺序提取、CupViewAnimator
 │   │   ├── PickLogic.cs                # 多命中解析、玻璃钟节流门
 │   │   ├── WorldView.cs                # 相机、模型、指示环、CPU 射线拾取、每帧表现（灯光交由 NocturneLighting）
+│   │   ├── KeeperMotion.cs / KeeperRig.cs # 五席待机/选杯/回望/不安与按举杯记录握杯的运行时表现及只读诊断
 │   │   ├── NocturneLighting.cs         # 黑雾布光：材质/发光/暖光/方向光/Bloom/全屏深度雾（f94c2e9）
 │   │   ├── HudUI.cs                    # IMGUI 功能界面、可见面板命中区、键鼠输入、Perform* 动作入口
-│   │   ├── Bootstrap.cs                # 场景入口与自动巡检参数（窗口尺寸由启动参数决定）
+│   │   ├── Bootstrap.cs                # 场景入口与自动巡检/人物验收参数（窗口尺寸由启动参数决定）
 │   │   ├── Autopilot.cs                # 自动巡检（真实输入路径、双机位/多尺寸/组合 A/撤销重开/截图/报告）
+│   │   ├── KeeperAcceptance.cs         # 人物动作输入规则接入的播放器独立验收（45 项 + 可选双轨对照帧）
 │   │   └── SelfTest.cs                 # 无画面集成自检（核心回放 + 加载 + 目录 + 控制器 + 动画 + 拾取）
 │   ├── Settings/                       # URP 管线/渲染器/全局设置
 │   └── StreamingAssets/Mixiang/        # nocturne sixth.glb、nodes.json（源 art/first-level/nocturne/runtime）、冻结夹具 replay-suite.json（哈希校验）
@@ -110,8 +113,9 @@ unity/SixthSeat/
 | --- | --- | --- | --- |
 | 编辑器进程内自检（nocturne 默认） | `RunSelfTest`（`-batchmode`） | **PASS 62 / 0**（含 `glb-materials-42`、`glb-triangles-284352`、`glb-smoked-quartz-transparent`） | `docs/reports/editor-selftest-report.txt` |
 | 编辑器 URP 离屏出图（nocturne 默认） | `RunEditorRenderVerify`（`-batchmode`，`SubmitRenderRequest`） | **PASS 13 / 0**，5 张 1500×900 | `docs/reports/editor-render-report.txt`、`docs/screenshots/editor-*.png` |
-| 本机独立播放器自动巡检（1500×900，集成分支新 HUD + 黑雾） | 重建 `Builds/SixthSeat.app` 后 `-mixiang-autoplay` | 构建 Succeeded（0 error / 0 warning，91,202,634 B）；**PASS 60 / 0**（含 11 张新界面+黑雾截图） | `docs/reports/player-autoplay-report.txt`、`docs/screenshots/player-*.png` |
+| 本机独立播放器自动巡检（1500×900，集成分支新 HUD + 黑雾） | 重建 `Builds/SixthSeat.app` 后 `-mixiang-autoplay` | 构建 Succeeded（0 error / 0 warning，92,225,571 B）；**PASS 60 / 0**（含 11 张新界面+黑雾截图） | `docs/reports/player-autoplay-report.txt`、`docs/screenshots/player-*.png` |
 | 多尺寸自动巡检（集成分支新 HUD + 黑雾） | 1280×800、1024×768 | 各 **PASS 49 / 0** | `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt` |
+| 人物动作规则接入独立验收（`feat/keeper-motion-input`） | 重建播放器后 `-mixiang-keeper-acceptance`（1500×900） | **PASS 45 / 0**（选杯/注视/移开/空席/切机位/单人拒绝/连响/举杯中撤销/重开/第六杯隔离） | `docs/reports/keeper-acceptance-report.txt`、`docs/keeper-motion/KeeperChoice.gif`、`docs/screenshots/keeper-*.png` |
 | Editor 控制实测（集成分支新 HUD + 黑雾，Input System 真实输入） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘；Glass Box 编译恢复，1500×900 / 1280×800 / 1024×768 三尺寸 × 双机位六杯+钟、规则 A 两响 5/6→6/6、撤销/重开、展开折叠、透明区不吞点击、截图） | **479 / 0**，36 张真实尺寸截图（3 尺寸 × 12 张），Editor 清理退出 | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
 | 图形 Editor Play（507ca37 发布基线历史证据，旧版人物） | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
 | 真实系统级输入回归（507ca37 发布基线历史证据，旧版人物） | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动发布构建 | 1500×900 全流程与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
@@ -121,7 +125,7 @@ unity/SixthSeat/
 
 1. 进程内先跑全部 62 项 `SELFTEST`（含核心 24,774 项回放 0 差异、夹具原始哈希、GLB 加载、坐标手性、词表往返、控制器、事件动画、拾取规则）。
 2. 把对象包围盒中心投影到当前相机屏幕坐标 → `HudUI.ProcessCanvasPointer`（可见面板命中区检查）→ `WorldView.PickAtScreen` → `HudUI.HandlePick`；**Hero 与 Survey 两机位各自逐杯**完成选中→`PerformFocusSelected`，验证 `FocusId`、`ObserveStarted`、`Observes=operator.player`、父快照与完成度；并验证默认收起时原左右面板列/舞台放行、展开后右面板内点被拦截、面板正下方透明区放行、顶栏与操作坞拦截。
-3. Survey 机位点击玻璃钟首响 5/6；重开切回 Hero，点击玻璃钟验证 5 个 `RaiseSucceeded` 事件、0.30s 时错峰举杯（cup.01 已动、cup.05 未动）、稳定后 `cup.01..05` 举高 0.385、`cup.06` 悬空 0.34±起伏、异常指示开启并投影标签。
+3. Survey 机位点击玻璃钟首响 5/6；重开切回 Hero，点击玻璃钟验证 5 个 `RaiseSucceeded` 事件、0.65s 时错峰举杯（cup.01 已动、cup.05 未动）、稳定后 `cup.01..05` 举高 0.385、`cup.06` 悬空 0.34±起伏、异常指示开启并投影标签。
 4. 保留/清空异常；撤销回 S0 验证杯 06 回碟、未倾、无异常；空槽 1 添加基线后再次点钟生成分叉快照 5/6，再撤销。
 5. 重开后展开「规则编辑」面板，经 `PerformAddBaselineSlot` / `PerformCycleSlotField` 拼出组合 A；独立第二次控制器运行作为哈希对照。点钟首响：5/6、`seat.06` 身份 `Guest` 且自坐、`cup.06` 归 `seat.06`、举杯记录 5 条、杯 06 落碟不悬空；再点钟：6/6、6 条举杯含 `cup.06`、六杯全举、`seat.06` 以 `Fulfillment` 解决（真实系统输入实测哈希 `386fd55a…` → `ebbda346a159…`）。
 6. 切 `Survey` 机位截图；撤销一步回 5/6 并验证 `cup.06` 落回碟、四槽回载；重开回 S0；经真实画布入口连续两次点玻璃钟验证第二次被双击门合并（时间线仍 2 个快照）。
@@ -238,6 +242,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - `docs/reports/editor-render-report.txt`：13 项编辑器 URP 离屏出图验证（S0 / 5/6 异常 / 组合 A 5/6 / 6/6 / Survey）。
 - `docs/reports/player-autoplay-report.txt`：1500×900 播放器自动巡检 60 项（含进程内 62 项 SELFTEST、双机位六杯+钟真实路径、展开/收起命中区、组合 A 两响 6/6、撤销/重开/保留异常/双击门、11 张新 HUD+黑雾截图）。
 - `docs/reports/player-autoplay-1280x800.txt`、`player-autoplay-1024x768.txt`：多尺寸播放器自动巡检各 49 项。
+- `docs/reports/keeper-acceptance-report.txt`：重建播放器上的人物动作输入规则接入独立验收 45 项（含真实 `GetState` 数值、杯与工牌 transform 采样）；对照动图 `docs/keeper-motion/KeeperChoice.gif`（7.39 MB < 8 MB），截图 `docs/screenshots/keeper-01..08-*.png`。
 - `docs/reports/editor-play-report.txt`：图形 Unity Editor Play 自动巡检 60 项（含 11 张 Game 视图截图）。
 - `docs/reports/real-input-regression.md`：507ca37 发布基线真实系统级 CGEvent 输入回归记录、条款证据与修复验证（旧版人物历史证据），截图见 `docs/screenshots/real-*.png`。
 - `docs/reports/nocturne-unity-integration-report.md`：本次暗黑版 nocturne（5b0f53b）接入 Unity 默认的改动、哈希、双机位/杯钟/四槽/撤销复测、独立 Player 构建与 Editor 控制实测汇总。

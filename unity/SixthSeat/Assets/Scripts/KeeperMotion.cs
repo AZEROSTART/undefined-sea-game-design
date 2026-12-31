@@ -5,6 +5,20 @@ using UnityEngine;
 
 namespace MixiangUnity
 {
+    /// <summary>只读诊断快照：读取 KeeperMotion 实际驱动的姿势值，不写入、不触发任何动作。</summary>
+    public struct KeeperPoseState
+    {
+        public string CupId;
+        public bool Recorded;
+        public bool Raising;
+        public float Selection;
+        public float Gaze;
+        public float Unease;
+        public float Reach;
+        public float Lift;
+        public float CupLift;
+    }
+
     /// <summary>Five seated performers. Owns only the visual pose, never the rule state or input.</summary>
     public sealed class KeeperMotion
     {
@@ -34,6 +48,16 @@ namespace MixiangUnity
         }
 
         public void FollowController() => _externalAttention = false;
+
+        /// <summary>只读核对入口：固定五席，不含 cup.06 / badge.06。</summary>
+        public int PerformerCount => _cast.Length;
+        public bool ExternalAttentionActive => _externalAttention;
+
+        public KeeperPoseState GetState(int index)
+        {
+            if (index < 0 || index >= _cast.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            return _cast[index].GetState();
+        }
 
         /// <summary>Land and release the cups currently held. Does not play an input or change Raised.</summary>
         public void ReleaseCups(double now)
@@ -84,7 +108,7 @@ namespace MixiangUnity
             private float _selection, _gaze, _unease, _reach, _lift;
             private double _watch, _start, _land;
             private float _fromReach, _fromLift;
-            private bool _raising;
+            private bool _raising, _hasRecord;
 
             public Performer(int i, GlbLoadResult glb, ManifestData manifest, BinaryReader data)
             {
@@ -110,11 +134,25 @@ namespace MixiangUnity
                 return false;
             }
 
+            public KeeperPoseState GetState() => new KeeperPoseState
+            {
+                CupId = Cup,
+                Recorded = _hasRecord,
+                Raising = _raising,
+                Selection = _selection,
+                Gaze = _gaze,
+                Unease = _unease,
+                Reach = _reach,
+                Lift = _lift,
+                CupLift = (float)PoseMath.RaiseLift * _lift,
+            };
+
             public void Reset(Snapshot snapshot, double now, float hold)
             {
                 _selection = _gaze = _unease = 0;
                 _watch = now;
-                _raising = Recorded(snapshot);
+                _hasRecord = Recorded(snapshot);
+                _raising = _hasRecord;
                 _reach = _lift = _fromReach = _fromLift = _raising ? 1 : 0;
                 _start = now;
                 _land = now + hold;
@@ -123,7 +161,8 @@ namespace MixiangUnity
             public void Transition(Snapshot snapshot, double now, int order, float hold)
             {
                 // Focus-only snapshots can retain existing records. Never restart on those.
-                if (!Recorded(snapshot)) { Land(now); return; }
+                _hasRecord = Recorded(snapshot);
+                if (!_hasRecord) { Land(now); return; }
                 if (order < 0) return;
                 Evaluate(now);
                 _fromReach = _reach;

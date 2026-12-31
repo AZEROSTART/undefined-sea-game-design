@@ -18,10 +18,12 @@ namespace MixiangUnity
         private void Start()
         {
             var args = Environment.GetCommandLineArgs();
-            var autoplay = AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
+            var keeperAcceptance = AutopilotRunner.HasFlag(args, "-mixiang-keeper-acceptance");
+            var autoplay = !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
             var reportPath = AutopilotRunner.ArgValue(args, "-mixiang-report");
             var shotsDir = AutopilotRunner.ArgValue(args, "-mixiang-shots");
             var shotPrefix = AutopilotRunner.ArgValue(args, "-mixiang-shot-prefix", "");
+            var framesDir = AutopilotRunner.ArgValue(args, "-mixiang-frames");
             try
             {
                 var dir = Path.Combine(Application.streamingAssetsPath, "Mixiang");
@@ -35,7 +37,14 @@ namespace MixiangUnity
                 Ui.Bind(Controller, View);
                 View.HandleRestart(Controller.Current);
 
-                if (autoplay)
+                if (keeperAcceptance)
+                {
+                    Ui.InputEnabled = false;
+                    Application.targetFrameRate = 60;
+                    QualitySettings.vSyncCount = 1;
+                    StartCoroutine(KeeperAcceptanceRunner.Run(this, assets, args, reportPath, shotsDir, framesDir));
+                }
+                else if (autoplay)
                 {
                     // 窗口尺寸由启动参数 -screen-width/-screen-height 决定（不再在脚本内固定 1500x900），便于多尺寸巡检。
                     Ui.InputEnabled = false;
@@ -56,8 +65,9 @@ namespace MixiangUnity
                 {
                     try
                     {
-                        var text = "=== MIXIANG_UNITY_AUTOPLAY_BEGIN ===\nFAIL  bootstrap  [" + ex.GetType().Name + ": " + ex.Message + "]\n"
-                            + "MIXIANG_UNITY_AUTOPLAY_RESULT FAIL passed=0 failed=1\n=== MIXIANG_UNITY_AUTOPLAY_END ===\n";
+                        var tag = keeperAcceptance ? "KEEPER_ACCEPTANCE" : "AUTOPLAY";
+                        var text = "=== MIXIANG_UNITY_" + tag + "_BEGIN ===\nFAIL  bootstrap  [" + ex.GetType().Name + ": " + ex.Message + "]\n"
+                            + "MIXIANG_UNITY_" + tag + "_RESULT FAIL passed=0 failed=1\n=== MIXIANG_UNITY_" + tag + "_END ===\n";
                         File.WriteAllText(reportPath, text);
                     }
                     catch (Exception)

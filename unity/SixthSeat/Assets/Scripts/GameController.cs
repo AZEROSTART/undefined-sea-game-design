@@ -176,7 +176,6 @@ namespace MixiangUnity
 
         public bool SubmitRing()
         {
-            var prev = Current;
             RuleDef[] rules;
             try
             {
@@ -187,11 +186,27 @@ namespace MixiangUnity
                 SetError("规则草稿构造失败：" + ex.Message);
                 return false;
             }
+            return SubmitRuleDefs(rules, "ring");
+        }
+
+        /// <summary>
+        /// 外部规则输入桥：把同一批 RuleDef 交给同一个 Engine.Ring，经同一个 AfterNewSnapshot/OnTransition 广播。
+        /// 供规则目录之外的真实规则（如“任一宾客只能举起自己席位的杯子”→单人举杯、其余被拒）接入表现层；
+        /// 不修改四槽草稿，不另设事件或驱动，界面与玩法仍只走 SubmitRing。
+        /// </summary>
+        public bool SubmitRuleDefs(RuleDef[] rules, string reason = "external")
+        {
+            if (rules == null)
+            {
+                SetError("规则输入为空。");
+                return false;
+            }
+            var prev = Current;
             try
             {
                 var next = Engine.Ring(rules);
                 RingCount += 1;
-                return AfterNewSnapshot(prev, next, "ring");
+                return AfterNewSnapshot(prev, next, reason);
             }
             catch (RuleValidationException ex)
             {
@@ -322,7 +337,7 @@ namespace MixiangUnity
             var raiseOrder = PoseMath.RaiseEventCupOrder(next.Trace);
             var bellPulses = PoseMath.BellEventTimes(next.Trace, 0);
             var completion = next.Goal.Completion;
-            var prefix = reason == "focus" ? "注视" : "钟响";
+            var prefix = reason == "focus" ? "注视" : reason == "external" ? "规则" : "钟响";
             LastError = "";
             LastIssues.Clear();
             LastMessage = $"{prefix} → 第 {next.Round} 轮 · 完成度 {completion}/6 · 举杯事件 {raiseOrder.Count} 只（{string.Join("、", raiseOrder)}）· 钟响事件 {bellPulses.Count} 次 · 快照 {next.SnapshotId} · 哈希 {next.ResultHash.Substring(0, Math.Min(8, next.ResultHash.Length))}";
