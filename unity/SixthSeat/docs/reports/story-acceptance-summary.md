@@ -1,15 +1,15 @@
-# 《谜向》第六席 · Unity 完整剧情逻辑流程验收报告（feat/unity-sixth-seat-story）
+# 《谜向》第六席 · Unity 完整剧情逻辑流程验收报告（feat/unity-sixth-seat-story → feat/story-hint-fixes 界面与提示修订）
 
-- 工作树：独立 worktree（仓库外独立目录；独立分支 `feat/unity-sixth-seat-story`，基线 `origin/feat/keeper-motion-input` `2d783df`；未改动其他工作树与 bot 目录）
+- 工作树：独立 worktree `sea-story-68`（分支 `feat/story-hint-fixes`，由 `feat/unity-sixth-seat-story` `4f485e5` 新建；未改动其他工作树、其他工程与 bot 目录）
 - 构建：Unity `6000.7.1f1` + URP `17.7.0`，macOS arm64 本机 Player（Mono2x，Metal），`MIXIANG_BUILD_RESULT result=Succeeded totalErrors=0 totalWarnings=0`
 - 环境：macOS 26.6.2 arm64（Apple M5），屏幕主尺寸 1512×982 pt @2x，辅助功能注入权限 `AXIsProcessTrusted=true`
-- 证据边界：本轮只改/新增逻辑、C# 核心投影、结构化词条、HUD 与验收工具；**未改美术、灯光、材质、GLB/节点资产、浏览器核心 `rule-engine/src/**`、冻结夹具与 `art/**`**。
+- 证据边界：`feat/story-hint-fixes` 只改界面、提示文案与校验错误文案（`HudUI.cs`、`StoryContent.cs`、`GameController.cs` 的初态/空槽提示、`chapter.ts`、`rules.ts`、`DraftValidator.cs` 及重建 DLL），并补充验收回归；**未改玩法判定、输入映射、美术、灯光、材质、GLB/节点资产、冻结夹具与 `art/**`**。
 
 ## 1. 本轮完成内容
 
 | 模块 | 实现 |
 | --- | --- |
-| 核心（C#，`rule-engine/csharp/src/Mixiang.Rules`） | `Discoveries.cs` 逐行移植 `discoveries.ts` 十条路线（A–D、H1–H3、X1–X2、W）、三层渐进线索、`discovered/activeInCurrent/currentSix/safeEscapeCurrent/safeEscapeAchieved` 三口径分离；`Engine.Preview` 无副作用预演（与提交共用校验/模拟器，不写时间线/证据槽/分支）；`StepTrace.Diff` 与 `EventLogEntry.SubjectId/TargetId` 因果证据补齐；`Snapshot.InputCommand/InputTargetId` 支持 B 路线“同一次 focus 输入”判定；重建 `Assets/Plugins/Mixiang/Mixiang.Rules.dll`（SHA-256 `c1ff5facfa0a165ffbd16006ebca1d1ee41f33a8009ecb094c0c31c250fdb3c6`）。既有 `Chapter.Derive` 阶段/里程碑/相位由 Unity `StoryContent.cs` 配上与 `chapter.ts` 对齐的叙事、目标与三层提示文本。 |
+| 核心（C#，`rule-engine/csharp/src/Mixiang.Rules`） | `Discoveries.cs` 逐行移植 `discoveries.ts` 十条路线（A–D、H1–H3、X1–X2、W）、三层渐进线索、`discovered/activeInCurrent/currentSix/safeEscapeCurrent/safeEscapeAchieved` 三口径分离；`Engine.Preview` 无副作用预演（与提交共用校验/模拟器，不写时间线/证据槽/分支）；`StepTrace.Diff` 与 `EventLogEntry.SubjectId/TargetId` 因果证据补齐；`Snapshot.InputCommand/InputTargetId` 支持 B 路线“同一次 focus 输入”判定；重建 `Assets/Plugins/Mixiang/Mixiang.Rules.dll`（本分支提示/校验错误文案修订后 SHA-256 `b2c450b4c8c8cce922dea4e620515276c2bd4e8230b22b52efe004699c4b094c`）。既有 `Chapter.Derive` 阶段/里程碑/相位由 Unity `StoryContent.cs` 配上与 `chapter.ts` 对齐的叙事、目标与三层提示文本。 |
 | 结构化规则目录（`RuleCatalog.cs`） | 保留既有下标语义，扩展为 **16 主体 / 6 触发 / 22 条件（含 2 个“且”槽）/ 21 动作 / 3 例外**，覆盖章节主线与十条路线所需全部积木（绑定 `seat`/`cup`/`owner`、最近宾客、跟随席主/输入源、倒影显示跟随目标、保留证据类型、灰规主人、绑定席位对应杯等）；只拼装 `RuleDef` 交给真实 `DraftValidator`/`RuleEngine`，不写死任何路线的对象 ID、槽位顺序或结果。 |
 | 控制器（`GameController.cs`） | 章节/手记/预演/音效事件状态；灰规 L/N 与“不存在者”解锁开关（按快照生效与回溯回载、激活后不可关闭）；异常证据可保留/替换/清空并跨回溯保留；撤销/重开/任意快照回溯（`JumpToSnapshot`，旧分支保留，从已有子节点的快照继续运行自动生成 `branch:` 分叉）；继续探索；预演字段级差异；新发现/新线索解锁自动展开手记；`PresentationCueLog` 音效演出事件（见 §5）。 |
 | 沉浸 HUD（`HudUI.cs`） | 顶栏：标题/章节步进标题/六段进度/`x/6`/“进行中·沙盒 6/6·危险 6/6·安全脱身”徽标/机位；底部操作坞常驻选中/注视状态 + 注视/移开/撤销/重开/故事/手记/预演/时间线/规则编辑/诊断；左侧五页签只读面板（故事、手记、预演、时间线、诊断），右侧四槽结构化编辑器（含“例外”行与“静默开轮”）；默认折叠，保留五人动作、黑雾布光与场景可见性；手记 10 条未发现只显示轻提示/未解锁时显示“线索还没到”；右侧四槽四张填满在 1500×900 / 1280×800 / 1024×768 均不溢出且不被操作坞遮挡。 |
@@ -36,7 +36,7 @@
 - 确定性回放：新 `GameController` 从 S0 用相同规则目录/开关重放主线 10 个快照，逐项比对 `snapshotId|round|completion|ResultHash|stage|discoveredCount|evidence` **10/10 完全一致**（见 `player-story-acceptance-1500x900.txt` 的 `deterministic-replay-*` 与 `mainline.snapshotHashes`）。
 - 回溯/分叉：`snap.0006` 回溯后章节回退、结局记录消失；从已有子节点的快照继续运行生成 `branch:snap.0011`，旧分支（含 `snap.0009` 安全结局）仍在时间线可重放；再回溯旧分支生成 `branch:snap.0012`。
 
-## 3. 十条路线可达与反例（1500×900 播放器 `scope=all`，108/0）
+## 3. 十条路线可达与反例（1500×900 播放器 `scope=all`，130/0）
 
 | 路线 | 真实操作轮次 | 实测结果 |
 | --- | --- | --- |
@@ -63,9 +63,9 @@
 
 | 验证 | 入口 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| 1500×900 完整剧情 + 十条路线 + 反例 + 回放 | `-mixiang-story-acceptance -mixiang-story-scope all`（播放器） | **PASS 108 / 0** | `player-story-acceptance-1500x900.txt`；`docs/screenshots/story-*.png`（1500×900 12 张，另两尺寸各 9 张） |
-| 1280×800 主线 + 四槽/五页签布局 | `-mixiang-story-acceptance -mixiang-story-scope mainline`（播放器） | **PASS 47 / 0** | `player-story-acceptance-1280x800.txt`；`story-1280x800-*.png`（9 张） |
-| 1024×768 主线 + 四槽/五页签布局 | 同上 | **PASS 47 / 0** | `player-story-acceptance-1024x768.txt`；`story-1024x768-*.png`（9 张） |
+| 1500×900 完整剧情 + 十条路线 + 反例 + 回放 + 提示/界面回归 | `-mixiang-story-acceptance -mixiang-story-scope all`（播放器） | **PASS 130 / 0** | `player-story-acceptance-1500x900.txt`；`docs/screenshots/story-*.png`（1500×900 13 张，另两尺寸各 9 张） |
+| 1280×800 主线 + 四槽/五页签布局 | `-mixiang-story-acceptance -mixiang-story-scope mainline`（播放器） | **PASS 49 / 0** | `player-story-acceptance-1280x800.txt`；`story-1280x800-*.png`（9 张） |
+| 1024×768 主线 + 四槽/五页签布局 | 同上 | **PASS 49 / 0** | `player-story-acceptance-1024x768.txt`；`story-1024x768-*.png`（9 张） |
 | 真实系统级 CGEvent 主线（1500×900） | `sh tools/real_input_story.sh`（Swift `.cghidEventTap` 真实鼠标/键盘 + `screencapture` + 只读探针） | **PASS 47 / 0** | `real-input-story-evidence.json`、`real-input-story.log`、`real-story-01..10-*.png` |
 | 既有自动巡检回归（最终构建） | `-mixiang-autoplay` 1500×900 / 1280×800 / 1024×768 | **60/0、49/0、49/0** | `player-autoplay-*-story-rerun.txt` |
 | 既有五人动作验收（最终构建） | `-mixiang-keeper-acceptance`（含双轨对照帧） | **45 / 0** | `keeper-acceptance-story-rerun.txt` |
@@ -73,10 +73,18 @@
 
 真实系统级输入覆盖：3D 玻璃钟真实鼠标点击（画布射线拾取）、底坞“诊断/规则/预演/手记/故事”真实点击、左侧滚动面板内“保留第六杯异常/灰规 L/N/不存在者解锁/预演敲钟/继续探索/再看一点”真实点击、右侧 4 槽全部词块 ◀▶ 真实点击拼出主线各阶段规则（含 52 个槽位控件的布局校验）、真实键盘 `Backspace` 重开 / `Space` 敲钟 / `Z` 撤销；10 张窗口截图由系统 `screencapture -l` 采集。
 
-布局探针结果（四槽填满 + 例外行）：
-- 1500×900：右侧面板 `(1070,66,420x732)`，52 个 slot 控件全部在面板内且底边 ≤ 操作坞上方，`overflow=false`；
-- 1280×800：面板 `(1027,66,403x732)`，`overflow=false`；
-- 1024×768：面板 `(830,66,360x732)`，`overflow=false`；左侧文字按面板宽度换行（无横向滚动条/右缘裁切），左右面板底边停在操作坞上方。
+布局探针结果（四槽填满 + 例外行，含固定 56px 错误提示区）：
+- 1500×900：右侧面板 `(1070,66,420x665)`，52 个 slot 控件全部在面板内且底边 ≤ 操作坞上方，`overflow=false`；
+- 1280×800：面板 `(1027,66,403x665)`，`overflow=false`；
+- 1024×768：面板 `(830,66,360x665)`，`overflow=false`；左侧文字按面板宽度换行（无横向滚动条/右缘裁切），左右面板底边停在操作坞上方。
+
+### 4.1 `feat/story-hint-fixes` 新增回归断言（1500×900 `scope=all`）
+
+- **实验三触发占条件额度**：`hint-reflection-trigger-quota-error-explains-extra-one-condition` 校验 `CONDITION_LIMIT` 文案含“事件触发时最多可再加 1 个条件（当前 2 个条件）”与“持续生效（无事件）”；`hint-reflection-continuous-trigger-two-conditions-valid` 校验改为持续生效后两条件草稿通过；主线 `mainline-14b` 校验故事实验三提示二/三明确“持续生效（无事件）”与条件额度。
+- **安全裁定不存在者解锁**：主线 `mainline-23b` 校验危险已入席裁定提示二/三同时出现“裁定开放：灰规 L/N”和“诊断页…实验解锁：不存在者”；`PERMISSION_DENIED` 文案追加解锁入口提示（TS/C# 同步，TS 新增单测覆盖）。
+- **撤销/回溯回初态不误开空轮，同时保留主动空规则实验**：`undo-to-s0-restores-baseline-slot1-and-clears-extra-slots` 校验撤销回 S0 恢复槽 1 基线；`undo-to-s0-space-ring-is-baseline-5of6-not-empty-0of6` 校验此时敲钟得到 5/6 基线首响；`active-empty-rules-cleared-hints-empty-round-still-allowed` 与 `active-empty-rule-experiment-still-opens-0of6-round` 校验玩家主动清空四槽后仍可开 0/6 空规则快照且提示明确。
+- **过滚与报错位移**：`rules-validation-error-reserves-fixed-height-no-slot-shift` 校验报错出现前后 `slot1.Subject.left` 与 `slot1.Action.right` 纵坐标不变且 `overflow=false`；`left-panel-overscroll-clamped-{story,notebook,preview,timeline,diagnostics}` 与负向滚动断言校验五页签按实测内容高度滚动、拖到远超底部会被夹回 `LeftMaxScrollY`（截图 `story-ui-error-fixed-height.png`）。
+- 三尺寸与真实 CGEvent 主线：`verify_story.sh` 全量复跑 130/0、49/0、49/0、真实输入 47/0、编辑器自检 62/0；TS `npm test` 116/116（新增提示/文案单测）与 `replay:verify` 24,774 项 0 差异。
 
 ## 5. 音效演出事件接口（`PresentationEvents.cs`）
 

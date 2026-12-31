@@ -36,7 +36,7 @@ PASS  first-ring-raise-events-5-cups  [raise=cup.01,cup.02,cup.03,cup.04,cup.05]
 PASS  sixth-cup-anomaly-after-first-ring  [anomaly=True owner=null seat06Reason=EmptySeatNoLegalLeave]
 PASS  retain-sixth-cup-evidence  [code=ok]
 PASS  clear-evidence
-PASS  undo-returns-to-s0  [now=snap.0000 completion=0 slots=空,空,空,空]
+PASS  undo-returns-to-s0  [now=snap.0000 completion=0 slots=规则,空,空,空]
 PASS  re-ring-after-undo-branches  [snapshot=snap.0002 branch=branch:snap.0002 completion=5]
 PASS  restart-resets-s0-and-baseline-draft  [timeline=1]
 PASS  invalid-nonexistent-draft-rejected-atomically  [codes=PERMISSION_DENIED]

@@ -109,6 +109,7 @@ namespace MixiangUnity
             sb.Append(",\"rulesExpanded\":").Append(ui.RulesExpanded ? "true" : "false").Append(",\"leftPanelExpanded\":").Append(ui.LeftPanelExpanded ? "true" : "false");
             sb.Append(",\"leftTab\":\"").Append(Esc(ui.LeftTab)).Append("\",\"notebookExpanded\":").Append(ui.NotebookExpanded ? "true" : "false").Append(",\"storyExpanded\":").Append(ui.StoryExpanded ? "true" : "false");
             sb.Append(",\"rightOverflow\":").Append(ui.RightPanelOverflowed ? "true" : "false");
+            sb.Append(",\"leftContentHeight\":").Append(Num(ui.LeftContentHeight)).Append(",\"leftScrollY\":").Append(Num(ui.LeftScrollY)).Append(",\"leftMaxScrollY\":").Append(Num(ui.LeftMaxScrollY));
             sb.Append(",\"lastUiAction\":\"").Append(Esc(ui.LastUiAction)).Append("\",\"lastError\":\"").Append(Esc(c.LastError)).Append("\",\"lastMessage\":\"").Append(Esc(HudUI.CleanDisplayText(c.LastMessage))).Append("\"");
             sb.Append(",\"bellAccepted\":").Append(ui.RingClickAccepted).Append(",\"bellRejected\":").Append(ui.RingClickRejected);
             sb.Append(",\"lastHintText\":\"").Append(Esc(ui.LastHintText)).Append("\"");

@@ -1,4 +1,4 @@
-launched pid=2865
+launched pid=13718
 [UnityMemory] Configuration Parameters - Can be set up in boot.config
     "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
     "memorysetup-temp-allocator-size-cloud-worker=32768"
@@ -33,12 +33,12 @@ launched pid=2865
     "memorysetup-job-temp-allocator-block-size=2097152"
     "memorysetup-job-temp-allocator-block-size-background=1048576"
     "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
-window id=40641 bounds=(762.0,438.0,750.0x482.0)
-PASS  window-found-and-raised  [bounds=(762.0,438.0,750.0x482.0) id=40641 axTrusted=true]
+window id=40957 bounds=(762.0,438.0,750.0x482.0)
+PASS  window-found-and-raised  [bounds=(762.0,438.0,750.0x482.0) id=40957 axTrusted=true]
 PASS  real-s0-initial  [snap=snap.0000 stage=prologue comp=0]
-PASS  screenshot:real-story-01-s0.png  [1191814 bytes]
+PASS  screenshot:real-story-01-s0.png  [1414631 bytes]
 PASS  real-click-3d-bell-first-ring-5of6-retain  [snap=snap.0001 comp=5 stage=retain]
-PASS  screenshot:real-story-02-retain-5of6.png  [1536665 bytes]
+PASS  screenshot:real-story-02-retain-5of6.png  [1416393 bytes]
 PASS  real-click-dock-diagnostics  [leftTab=diagnostics]
 PASS  real-click-retain-evidence  [evidence=cup.06 stage=nearest]
 PASS  real-click-dock-rules-expanded  [rulesExpanded=1]
@@ -55,11 +55,11 @@ PASS  real-click-preview-ring-no-side-effect  [preview={
     wouldBeEnding = 0;
     wouldBeSix = 0;
 } snap=snap.0001]
-PASS  screenshot:real-story-03-preview-nearest.png  [1305969 bytes]
+PASS  screenshot:real-story-03-preview-nearest.png  [1419502 bytes]
 PASS  real-click-bell-nearest-5of6-seatMaster  [snap=snap.0002 stage=seatMaster]
 PASS  real-clicks-build-seat-master-three-slots  [labels=若主体没有主人（无主）：任一杯子 → 属于 对应的席位。 | 任一杯子 → 跟随 对应席位的席主。 | 若主体对应席位为空：任一杯子 → 跟随 输入源。]
 PASS  real-input-rules-panel-four-slots-fits  [controls=52 overflow=false]
-PASS  screenshot:real-story-04-four-slots-seat-master.png  [1163533 bytes]
+PASS  screenshot:real-story-04-four-slots-seat-master.png  [1424469 bytes]
 PASS  real-click-bell-seat-master-5of6-reflection  [snap=snap.0003 stage=reflection]
 PASS  real-clicks-build-reflection-slot2  [label=若主体与某杯对应（绑定 cup）且所绑定杯的对应席为空：任一倒影 → 显示 所绑定杯的跟随目标。]
 PASS  real-click-bell-reflection-5of6-proof-stage  [snap=snap.0004 stage=proof]
@@ -74,9 +74,9 @@ PASS  real-click-bell-registration-5of6-danger-stage  [snap=snap.0006 stage=dang
 PASS  real-clicks-build-danger-slot2  [label=若主体身份含宾客：操作者 → 入席 自己杯子对应的席位。]
 PASS  real-click-bell-danger-5of6-seated  [snap=snap.0007 stage=dangerSeated]
 PASS  real-click-bell-danger-6of6-distinct-from-safe-ending  [snap=snap.0008 dangerous=1 ending=0 discovered=0]
-PASS  screenshot:real-story-05-danger-6of6.png  [1262565 bytes]
+PASS  screenshot:real-story-05-danger-6of6.png  [1423571 bytes]
 PASS  real-click-dock-notebook-danger  [fresh hints= discovered=]
-PASS  screenshot:real-story-06-danger-notebook-zero-routes.png  [1376430 bytes]
+PASS  screenshot:real-story-06-danger-notebook-zero-routes.png  [1422899 bytes]
 PASS  real-click-dock-diagnostics-again  [leftTab=diagnostics]
 PASS  real-click-unlock-nonexistent  [unlock=1]
 PASS  real-click-toggle-grayLN  [grayLN=1]
@@ -93,12 +93,12 @@ PASS  real-click-preview-ruling-would-end-safe-current-unchanged  [preview={
     wouldBeEnding = 1;
     wouldBeSix = 1;
 } snap=snap.0008]
-PASS  screenshot:real-story-07-preview-safe-ruling.png  [1330543 bytes]
+PASS  screenshot:real-story-07-preview-safe-ruling.png  [1425372 bytes]
 PASS  real-click-bell-safe-ending-6of6  [snap=snap.0009 comp=6 stage=ending ending=1]
-PASS  screenshot:real-story-08-safe-ending.png  [1329081 bytes]
+PASS  screenshot:real-story-08-safe-ending.png  [1423879 bytes]
 PASS  real-click-continue-exploring  [action=continue]
 PASS  real-click-continue-open-round-free-stage-keeps-ending-record  [snap=snap.0010 comp=5 stage=free endingAchieved=1 safeCurrent=0]
-PASS  screenshot:real-story-09-free-continue.png  [1326137 bytes]
+PASS  screenshot:real-story-09-free-continue.png  [1422711 bytes]
 PASS  real-key-backspace-restart-to-s0  [snap=snap.0000 comp=0 stage=prologue]
 PASS  real-key-space-rings-baseline-5of6  [snap=snap.0001 comp=5 stage=retain]
 PASS  real-key-z-undo-back-to-s0  [snap=snap.0000 comp=0]
@@ -115,5 +115,5 @@ PASS  real-click-locked-hint-shows-no-spoiler-note  [hintLocked=["A"] hints={
     X1 = 1;
     X2 = 1;
 }]
-PASS  screenshot:real-story-10-notebook-no-spoilers.png  [1396765 bytes]
+PASS  screenshot:real-story-10-notebook-no-spoilers.png  [1420179 bytes]
 REAL_INPUT_STORY_RESULT passed=47 failed=0

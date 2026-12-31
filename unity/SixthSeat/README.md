@@ -81,7 +81,7 @@ sh unity/SixthSeat/tools/verify_story.sh
 
 ## 2. 已实现范围
 
-- **完整剧情逻辑流程（本分支 `feat/unity-sixth-seat-story`）**：`GameController` + `StoryContent` + `Discoveries`（C# 核心）+ `HudUI` 组成完整可玩流程；`StoryAcceptance.cs` 在重建的 macOS Player 中验证 1500×900 全量 **108/0**（主线 10 快照、十条路线、12 项反例、预演/回溯/分叉/继续探索/确定性回放、音效事件）、1280×800 与 1024×768 主线各 **47/0**；Swift CGEvent 真实系统级输入主线 **47/0**（10 张窗口截图）。详见 `docs/reports/story-acceptance-summary.md`。
+- **完整剧情逻辑流程（本分支 `feat/unity-sixth-seat-story`）**：`GameController` + `StoryContent` + `Discoveries`（C# 核心）+ `HudUI` 组成完整可玩流程；`StoryAcceptance.cs` 在重建的 macOS Player 中验证 1500×900 全量 **130/0**（主线 10 快照、十条路线、12 项反例、预演/回溯/分叉/继续探索/确定性回放、音效事件，以及提示/报错/撤销/空规则/过滚 13 项修订回归）、1280×800 与 1024×768 主线各 **49/0**；Swift CGEvent 真实系统级输入主线 **47/0**（10 张窗口截图）。详见 `docs/reports/story-acceptance-summary.md`。
 - **音效演出事件接口**：`PresentationEvents.cs` 定义 `PresentationCue`、`CueKinds`（`bell.rung`/`cup.raised`/`all.seated.raised`/`observe.started`/`seat.legal.leave`/`evidence.retained`/`preview.run`/`chapter.stage.changed`/`discovery.unlocked`/`hint.unlocked`/`ending.safe`/`completion.dangerous`/`completion.sandbox`/`timeline.*` 等）与 `PresentationCueLog`；`GameController.Cues.OnCue` 广播真实事件顺序，不依赖音频资源，供外部表现层接入。
 - **黑雾布光（f94c2e9 美术增量，未改动）**：`WorldView.BuildCameras` 后安装 `NocturneLighting`，为 Hero/Survey 双机位开启深度纹理、TAA 与后处理；`Resources/NocturneCrystal.mat`、`NocturneEmission.mat` 与 `NocturneMist.shader` 提供瓷杯暖光、发光/玻璃材质与分层冷雾；场景含三盏方向光、随杯移动的暖色点光、Bloom Volume 和全屏 `Sea mist` 深度雾三角。模型、材质、Shader、灯光参数均保持 `f94c2e9` 原样，未为 UI 集成调整美术。
 - **暗黑版资产接入**：运行时最小 GLB 2.0 解析器（`GlbRuntimeLoader.cs`，无第三方 glTF 包），读取 `sixth.glb` 的 31 个网格节点、**284,352 个三角面**（151,753 顶点、141 个子网格/绘制批次）、**42 个材质**与 `Hero`/`Survey` 两台透视相机；glTF 右手坐标镜像到 Unity 左手坐标（`x,y,-z`、四元数 `-x,-y,z,w`、镜像后保持原三角形绕序）。31 个节点名、26 个引擎 ID、杯子/钟/相机位置与旋转均与旧版节点契约一致。
@@ -93,11 +93,12 @@ sh unity/SixthSeat/tools/verify_story.sh
 - **人物动作输入规则接入（`feat/keeper-motion-input`）**：`WorldView` 只保留一条驱动路径（`HandleTransition → Keepers.Transition`、`Reset`、每帧 `Tick` 读取 `SelectedId/FocusId`）；新增 `GameController.SubmitRuleDefs(RuleDef[], reason)` 外部规则桥（同一 `Engine.Ring`/`OnTransition`）与 `KeeperMotion.GetState(index)` 只读诊断。播放器 `-mixiang-keeper-acceptance` 实测见 `docs/reports/keeper-acceptance-report.txt`（45/0），对照动图 `docs/keeper-motion/KeeperChoice.gif`（7.39 MB）；说明见 `docs/keeper-motion/README.md`「输入与规则接入」。未改美术、灯光、场景、规则目录或界面流程。
 - **初始第六杯落碟与异常反馈**：S0 时 `cup.06` 落在 `RT_Saucer_06`（`y=1.605`、单位四元数，覆盖 GLB 默认悬浮的 `y=1.99` 倾斜姿态）；首响后无主且未举时按 `round>0 && !owner && !raised` 逻辑悬空（`+0.34` 起伏/轻摆），并显示既有配色的异常环、光柱与「第六杯 · 悬空异常（无主）」标签。
 - **四槽结构化组合**：`RuleCatalog.cs` 白名单词条拼装真实 `RuleDef` JSON，交由核心 `DraftValidator` 校验；非法草稿（如未解锁「成为不存在者」、超过条件上限）整次原子拒绝、不写时间线。槽位编辑、清空、添加、撤销后回载、重开重置全部可用；卡片不随文案换行跳动，四槽填满在各支持尺寸都不溢出。
-- **撤销 / 重开**：`Undo` 只移动引擎当前快照指针并复位表现（丢弃旧动画）；若目标快照是 S0，按引擎语义四槽草稿载回 S0 生效规则（全空），可点「添加规则」重新填基线；`Restart` 新建引擎回 S0 并恢复「槽 1 基线 + 其余空」、清空保留槽与时间线。（注视本身会生成快照，先注视再敲钟后撤销一次会回到注视快照并显示四槽全空，再撤销或重开即可回 S0。）
+- **撤销 / 重开**：`Undo` 只移动引擎当前快照指针并复位表现（丢弃旧动画）；**撤销/回溯到最初状态 S0 时四槽恢复与“重开”一致的「槽 1 基线举杯句 + 其余空」**，可直接敲钟得到 5/6 基线首响，不再出现故事提示说“槽 1 已放好”却四槽全空、按空格误开 0/6 轮的情况；玩家仍可手动清空全部槽位后敲钟做**主动空规则实验**（生成 0/6 快照，清空/开轮提示会明确说明四槽全空）。`Restart` 新建引擎回 S0 并恢复「槽 1 基线 + 其余空」、清空保留槽与时间线。（注视本身会生成快照，先注视再敲钟后撤销一次会回到注视快照并显示四槽全空，再撤销或重开即可回 S0。）
 - **计分**：`完成度 x/6`、六席状态原因（如 `EmptySeatNoLegalLeave`、`NoRaiseRecord`、`Fulfillment`）全部来自引擎 `Goal`；界面只把它们显示为中文进度条与中文原因，不改判定。
 - **默认收起与按需展开（本轮 UI 操作逻辑）**：`HudUI.RulesExpanded` / `DiagnosticsExpanded` 默认 `false`，左「观察与诊断」、右「规则四槽」两个开发面板默认不绘制，人物与桌面完整可见；顶栏给出中文目标进度与机位按钮，底部操作坞常驻选中/注视状态、「注视选中 (F)」「移开视线 (C)」「撤销 (Z)」「重开 (退格)」「规则编辑」「诊断」。点「规则编辑」展开四槽面板（原有 `slotN:*` 控件 ID 与行为不变），点「诊断」展开六杯中文列表、保留异常、六席中文进度与清洗后的最近动态；面板内「收起 ▴」或再次点操作坞按钮折叠。只改了 `HudUI` 布局/文字清洗与 `Autopilot` 巡检假设，未改美术、灯光、材质、场景资产或规则/数值。
 - **隐藏英文调试信息**：顶栏不再显示 `snap.0000`、分支、结果哈希、`URP` 等字段；诊断面板把 `cup.06`/`seat.06`/`guest.06`/`bell.01` 显示为「第 6 杯 / 第 6 席 / 宾客 1 / 玻璃钟」，把 `EmptySeatNoLegalLeave`/`NoRaiseRecord`/`Fulfillment` 显示为「尚无入席者 / 尚未举杯 / 已举杯归位」，把快照/哈希/校验码从提示与动态中清洗掉（`HudUI.CleanDisplayText`）。`StateJson()`/`PointerTargetsJson()` 等只读探针的原始字段保持完整，供测试交叉核对。
 - **防透明区域吞点击**：`HudUI.LeftPanelHitRect` / `RightPanelHitRect` 在 Repaint 只记录实际展开面板的矩形，收起时宽高为 0；`IsPointerOverUi` 只拦截顶栏、底栏、操作坞与当前实际展开面板，`ControlRects` 每帧裁剪隐藏控件。收起状态原左右面板列与舞台中央全部放行给 `WorldView.PickAtScreen`；展开状态面板下方透明区域、面板外舞台放行；四槽填满时槽位按钮全部位于展开面板内且不被操作坞/底栏遮挡（1500×900、1280×800、1024×768 实测）。
+- **提示与界面修订（`feat/story-hint-fixes`）**：实验三提示明确“任一倒影 + 触发改为持续生效（无事件）+ 绑定 cup + 所绑定杯对应席为空”，并说明默认“每当钟响起”会占 1 个条件额度；`DraftValidator`（TS/C# 同步）的 `CONDITION_LIMIT` 改为说明“事件触发时最多可再加 1 个条件（当前 N 个条件），可把触发改为持续生效”；安全裁定/危险已入席提示补上“实验解锁：不存在者”与“裁定开放：灰规 L/N”两个开关，`PERMISSION_DENIED` 文案也提示解锁入口；保留/实验一/实验三提示词块名称对齐实际 UI（任一杯子、属于 最近的宾客、诊断页保留第六杯异常）。右侧校验错误区固定 56px 高度并略收紧四槽行高，报错出现/消失不再让按钮位移且四槽填满在三尺寸仍不溢出；左侧五页签滚动内容区按实测高度设置并每帧夹回有效范围，拖过头不再滚出视区发白。只改界面与提示文案（含核心校验文案），未改规则玩法、输入映射、美术或资产。
 - **缺字修复（历史）**：错误提示前缀由字体缺失的 `⚠` 改为 ASCII `"[!] "`，非法草稿红字在右栏与底栏均正常显示。
 - **真实输入路径**：3D 点击统一经 `HudUI.ProcessCanvasPointer`（先 `IsPointerOverUi` / `IsLogicalPointOverUi` 命中判断，再 `WorldView.PickAtScreen` → `HandlePick`）；注视/清空/保留/撤销/重开/槽位循环/机位切换/展开折叠走按钮、键盘与巡检共用的 `HudUI.Perform*` 入口。快捷键 `1/2/F/C/Z/Backspace/Space/R/Delete` 全部保留。
 
@@ -156,11 +157,11 @@ unity/SixthSeat/
 | Editor 控制实测（集成分支新 HUD + 黑雾，Input System 真实输入） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘；Glass Box 编译恢复，1500×900 / 1280×800 / 1024×768 三尺寸 × 双机位六杯+钟、规则 A 两响 5/6→6/6、撤销/重开、展开折叠、透明区不吞点击、截图） | **479 / 0**，36 张真实尺寸截图（3 尺寸 × 12 张），Editor 清理退出 | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
 | 图形 Editor Play（507ca37 发布基线历史证据，旧版人物） | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
 | 真实系统级输入回归（507ca37 发布基线历史证据，旧版人物） | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动发布构建 | 1500×900 全流程与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
-| **剧情全量验收（本分支）** | `tools/verify_story.sh` → 播放器 `-mixiang-story-acceptance -mixiang-story-scope all`（1500×900） | **PASS 108 / 0**（主线 10 快照、A–D/H1–H3/X1–X2/W、反例、预演、回溯分叉、确定性回放；12 张 1500×900 `story-*.png`，另两尺寸各 9 张） | `docs/reports/player-story-acceptance-1500x900.txt`、`docs/reports/story-acceptance-summary.md` |
-| **三尺寸主线验收（本分支）** | 播放器 `-mixiang-story-acceptance -mixiang-story-scope mainline`（1280×800 / 1024×768） | 各 **PASS 47 / 0**；四槽填满+例外行 `overflow=false`、52 个控件全在面板内 | `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`、`docs/screenshots/story-1280x800-*.png` / `story-1024x768-*.png` |
-| **真实系统级输入主线（本分支）** | `tools/real_input_story.sh`（Swift CGEvent `.cghidEventTap` + `screencapture` + 只读探针） | **PASS 47 / 0**（真实鼠标点 3D 钟、底坞、滚动面板按钮、四槽 52 控件；真实键盘 `Backspace/Space/Z`） | `docs/reports/real-input-story-evidence.json`、`real-input-story.log`、`docs/screenshots/real-story-01..10-*.png` |
+| **剧情全量验收（本分支，含提示/界面修订）** | `tools/verify_story.sh` → 播放器 `-mixiang-story-acceptance -mixiang-story-scope all`（1500×900） | **PASS 130 / 0**（主线 10 快照、A–D/H1–H3/X1–X2/W、反例、预演、回溯分叉、确定性回放、提示/报错/撤销/空规则/过滚回归；13 张 1500×900 `story-*.png`，另两尺寸各 9 张） | `docs/reports/player-story-acceptance-1500x900.txt`、`docs/reports/story-acceptance-summary.md` |
+| **三尺寸主线验收（本分支，含提示/界面修订）** | 播放器 `-mixiang-story-acceptance -mixiang-story-scope mainline`（1280×800 / 1024×768） | 各 **PASS 49 / 0**；四槽填满+例外行 `overflow=false`、52 个控件全在面板内、固定错误区下无位移 | `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`、`docs/screenshots/story-1280x800-*.png` / `story-1024x768-*.png` |
+| **真实系统级输入主线（本分支，含提示/界面修订后重跑）** | `tools/real_input_story.sh`（Swift CGEvent `.cghidEventTap` + `screencapture` + 只读探针） | **PASS 47 / 0**（真实鼠标点 3D 钟、底坞、滚动面板按钮、四槽 52 控件；真实键盘 `Backspace/Space/Z`） | `docs/reports/real-input-story-evidence.json`、`real-input-story.log`、`docs/screenshots/real-story-01..10-*.png` |
 | 既有播放器回归复跑（最终构建） | `-mixiang-autoplay` 1500×900 / 1280×800 / 1024×768；`-mixiang-keeper-acceptance`（含双轨帧） | **60/0、49/0、49/0；45/0** | `docs/reports/player-autoplay-*-story-rerun.txt`、`keeper-acceptance-story-rerun.txt` |
-| 规则核心 DLL 可重复构建 | `tools/build_core_dll.sh` | 不同目录两次构建 SHA-256 完全一致，产物无本机绝对路径（本分支重建 `c1ff5fac…`） | 见 §5 |
+| 规则核心 DLL 可重复构建 | `tools/build_core_dll.sh` | 不同目录两次构建 SHA-256 完全一致，产物无本机绝对路径（提示修订后重建 `b2c450b4…`） | 见 §5 |
 
 关键自动巡检断言（1500×900）：
 
@@ -259,15 +260,15 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 | ![](docs/screenshots/story-replay-01-timeline-fork.png) 时间线回溯与分叉 `branch:snap.0011`，旧分支保留 | ![](docs/screenshots/real-story-09-free-continue.png) 继续探索：新轮 5/6 的 `free` 阶段保留结局记录 |
 | ![](docs/screenshots/story-1024x768-mainline-06-safe-ending.png) 1024×768 安全结局（左侧文字正常换行、四槽不溢出） | ![](docs/screenshots/real-story-10-notebook-no-spoilers.png) S0 手记不剧透（标题/观察/含义/二层线索均未显示） |
 
-1500×900 共 12 张（`story-s0-*`、`story-mainline-*`、`story-replay-*`、`story-route-*`）；`story-1280x800-*.png` / `story-1024x768-*.png` 各 9 张；合计 30 张 `story-*.png` 见 `docs/screenshots/`。索引与逐项说明见 `docs/reports/story-acceptance-summary.md`。
+1500×900 共 13 张（`story-s0-*`、`story-mainline-*`、`story-replay-*`、`story-route-*`、`story-ui-error-fixed-height.png`）；`story-1280x800-*.png` / `story-1024x768-*.png` 各 9 张；合计 31 张 `story-*.png` 见 `docs/screenshots/`。索引与逐项说明见 `docs/reports/story-acceptance-summary.md`。
 
 ## 6. 局限与未验证项（如实说明）
 
 - **平台与后端**：只构建并实测 macOS arm64、Mono2x 本机播放器（Metal）；Windows/Linux、IL2CPP/AOT、WebGL、移动端与手柄均未验证。
 - **图形 Editor Play**：在同意同一份 Unity Editor Software Terms（Last updated: November 17, 2026；与验收证据截图的 SHA-256 逐字节一致 `bbc1097b…`）后已在本机通过 `RunEditorPlaythrough` 跑通自动巡检 **60/0** 并正常退出；该次默认 Game 视图为 691×344（逻辑布局 scale=0.382），编辑器窗口与 Game 视图尺寸依赖 Editor 布局；未在图形 Editor 中做真实 CGEvent 鼠标点按（真实输入在独立 Player 中验证）。Unity 自身 QuickSearch 启动索引有一次与游戏代码无关的 `ArgumentOutOfRangeException` 日志。
-- **真实输入口径（本分支更新）**：真实系统级鼠标/键盘由 Swift `CGEvent` `.cghidEventTap` 注入并配合 `screencapture`，非人手操作；本分支在重建 Player 上以 1500×900 真实点击/按键跑通完整主线（3D 玻璃钟、底坞、滚动面板按钮、四槽全部词块 ◀▶、静默/预演/解锁/灰规/继续探索、`Backspace/Space/Z`）**47/0**；十条路线与反例由播放器验收入口（`HudUI.Perform*`/`ProcessCanvasPointer`，与按钮共用同一入口）在 1500×900 覆盖 108/0，1280×800 / 1024×768 主线入口覆盖各 47/0，未用 CGEvent 逐尺寸逐路线重跑。未覆盖物理鼠标右键/滚轮自动化、输入法文本、长按连发、多显示器 DPI 变化、触控与手柄。
+- **真实输入口径（本分支更新）**：真实系统级鼠标/键盘由 Swift `CGEvent` `.cghidEventTap` 注入并配合 `screencapture`，非人手操作；`feat/story-hint-fixes` 在重建 Player 上以 1500×900 真实点击/按键重跑完整主线（3D 玻璃钟、底坞、滚动面板按钮、四槽全部词块 ◀▶、静默/预演/解锁/灰规/继续探索、`Backspace/Space/Z`）**47/0**；十条路线与反例由播放器验收入口（`HudUI.Perform*`/`ProcessCanvasPointer`，与按钮共用同一入口）在 1500×900 覆盖 130/0，1280×800 / 1024×768 主线入口覆盖各 49/0，未用 CGEvent 逐尺寸逐路线重跑。未覆盖物理鼠标右键/滚轮自动化、输入法文本、长按连发、多显示器 DPI 变化、触控与手柄。
 - **多尺寸边界（本轮 UI）**：默认两个开发面板收起后，1500×900、1280×800、1024×768 三尺寸在 Hero/Survey 双机位下六杯与玻璃钟中心均可直接点击（实测选中/敲钟成功），透明区域不再吞点击。展开规则四槽或诊断面板属于按需覆盖，会遮挡其实际矩形下方的场景（例如 1024×768 展开四槽时盖住部分右侧人物），收起即恢复；三尺寸下面板与操作坞/底栏无重叠、槽位按钮均可达。其他尺寸（手机竖屏、超宽屏）或 GUI Editor 窗口自由缩放未验证。
-- **本轮复跑范围（本分支）**：已重跑 `RunSelfTest`（62/0）、重建本机 Player、`verify_story.sh`（剧情 1500×900 108/0、1280×800/1024×768 各 47/0、真实 CGEvent 主线 47/0）以及既有 `-mixiang-autoplay` 三尺寸（60/0、49/0、49/0）与 `-mixiang-keeper-acceptance`（45/0，含双轨帧）。**未重跑**：`tools/verify_editor_control.py`（旧 Editor Play + Pipeline Input System 控制脚本未适配新五页签/例外行/手记自动展开）、图形 Editor Play `RunEditorPlaythrough`、`RunEditorRenderVerify`；`docs/editor-control/`、`editor-*.png`、`editor-play-*.png`、旧 `real-*.png` 与 `editor-play-report.txt` 保留为历史证据。鼠标滚轮滚动长手记至底部未做自动化；新页面的真实输入由独立 Player 的 CGEvent 主线与播放器验收入口覆盖。
+- **本轮复跑范围（`feat/story-hint-fixes`）**：已重跑 `RunSelfTest`（62/0）、重建本机 Player（0 error / 0 warning）、`verify_story.sh`（剧情 1500×900 130/0、1280×800/1024×768 各 49/0、真实 CGEvent 主线 47/0）；前序分支还跑过既有 `-mixiang-autoplay` 三尺寸（60/0、49/0、49/0）与 `-mixiang-keeper-acceptance`（45/0，含双轨帧），本轮未重跑。**未重跑**：`tools/verify_editor_control.py`（旧 Editor Play + Pipeline Input System 控制脚本未适配新五页签/例外行/手记自动展开）、图形 Editor Play `RunEditorPlaythrough`、`RunEditorRenderVerify`；`docs/editor-control/`、`editor-*.png`、`editor-play-*.png`、旧 `real-*.png` 与 `editor-play-report.txt` 保留为历史证据。鼠标滚轮事件本身未自动化；五页签内容高度与过滚夹回已由 `PerformScrollLeftTo` 回归覆盖，新页面真实输入由独立 Player 的 CGEvent 主线与播放器验收入口覆盖。
 - **GLB 解析边界**：`GlbRuntimeLoader` 只支持 `sixth.glb` 使用的子集（POSITION/NORMAL/uint16 索引、PBR 因子材质、透视相机；不支持贴图、蒙皮、动画、morph、扩展、KHR 材质）。
 - **视觉/音频（本分支更新）**：`f94c2e9` 黑雾布光（深度雾、瓷杯暖光、发光/玻璃、Bloom）保持原样；本分支补齐了 9 步章节叙事/分层提示、10 条路线手记、异常证据与证明链展示、灰规/解锁开关、静默开轮、预演、时间线回溯/分叉、继续探索与音效演出事件接口。尚未实现云上/黑雾双相 `Phase` 连续混合（只展示 `Chapter.Derive` 相位百分比与原因）、云海天空、局部雾卡、第六椅双版本、真实音频资源/音量分层/空间音效、开场与结局导演动画、手动离席按钮（引擎与核心支持，UI 未暴露）。
 - **四槽词条（本分支更新）**：`RuleCatalog` 为受限白名单（16 主体、6 触发、22 条件、21 动作、3 例外），覆盖第一关主线、A–D、H1–H3、X1–X2、W 及其等价写法所需的积木；不等价于浏览器版全部自由组合/任意布尔条件组合；目录外的规则无法在 Unity UI 拼出，目录内非法草稿仍由真实 `DraftValidator` 原子拒绝并显示校验信息。
@@ -292,11 +293,11 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 ## 8. 验证报告索引
 
 - `docs/reports/story-acceptance-summary.md`：本分支完整剧情流程验收报告（改动边界、主线 10 快照哈希、十条路线与反例、三尺寸与真实系统级输入结果、音效事件接口、试玩入口、未覆盖项）。
-- `docs/reports/player-story-acceptance-1500x900.txt`：播放器剧情/十条路线/反例/预演/回溯分叉/回放全量 **108/0**。
-- `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`：三尺寸主线验收各 **47/0**。
+- `docs/reports/player-story-acceptance-1500x900.txt`：播放器剧情/十条路线/反例/预演/回溯分叉/回放及提示/界面修订回归全量 **130/0**。
+- `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`：三尺寸主线验收各 **49/0**。
 - `docs/reports/real-input-story-evidence.json`、`real-input-story.log`：Swift CGEvent 真实系统级输入主线 **47/0** 的结构化证据与完整日志（截图 `docs/screenshots/real-story-01..10-*.png`）。
 - `docs/reports/player-autoplay-*-story-rerun.txt`、`keeper-acceptance-story-rerun.txt`：既有自动巡检（60/0、49/0、49/0）与五人动作验收（45/0）在最终构建上的回归复跑。
-- `docs/screenshots/story-*.png`：播放器剧情验收截图（1500×900 12 张、1280×800 9 张、1024×768 9 张，共 30 张）。
+- `docs/screenshots/story-*.png`：播放器剧情验收截图（1500×900 13 张、1280×800 9 张、1024×768 9 张，共 31 张；含 `story-ui-error-fixed-height.png` 固定错误区截图）。
 - `docs/reports/ui-fog-integration-report.md`：本次集成分支（`f94c2e9` + `adf8549` UI 增量）的改动边界、Editor 三尺寸 479/0、Player 构建与自动巡检结果、新界面+黑雾截图索引与播放器位置。
 - `docs/reports/editor-selftest-report.txt`：62 项无画面集成自检（含 `replay-verifier-ok diffs=0 checked=24774`、`fixture-bell-5of6-result-hash`、`fixture-combo-a-result-hashes`）。
 - `docs/reports/editor-render-report.txt`：13 项编辑器 URP 离屏出图验证（S0 / 5/6 异常 / 组合 A 5/6 / 6/6 / Survey）。

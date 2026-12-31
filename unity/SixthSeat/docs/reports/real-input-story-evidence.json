@@ -5,7 +5,7 @@
   "passed": 47,
   "steps": [
     {
-      "detail": "bounds=(762.0,438.0,750.0x482.0) id=40641 axTrusted=true",
+      "detail": "bounds=(762.0,438.0,750.0x482.0) id=40957 axTrusted=true",
       "name": "window-found-and-raised",
       "ok": true
     },
@@ -15,7 +15,7 @@
       "ok": true
     },
     {
-      "detail": "1191814 bytes",
+      "detail": "1414631 bytes",
       "name": "screenshot:real-story-01-s0.png",
       "ok": true
     },
@@ -25,7 +25,7 @@
       "ok": true
     },
     {
-      "detail": "1536665 bytes",
+      "detail": "1416393 bytes",
       "name": "screenshot:real-story-02-retain-5of6.png",
       "ok": true
     },
@@ -60,7 +60,7 @@
       "ok": true
     },
     {
-      "detail": "1305969 bytes",
+      "detail": "1419502 bytes",
       "name": "screenshot:real-story-03-preview-nearest.png",
       "ok": true
     },
@@ -80,7 +80,7 @@
       "ok": true
     },
     {
-      "detail": "1163533 bytes",
+      "detail": "1424469 bytes",
       "name": "screenshot:real-story-04-four-slots-seat-master.png",
       "ok": true
     },
@@ -135,7 +135,7 @@
       "ok": true
     },
     {
-      "detail": "1262565 bytes",
+      "detail": "1423571 bytes",
       "name": "screenshot:real-story-05-danger-6of6.png",
       "ok": true
     },
@@ -145,7 +145,7 @@
       "ok": true
     },
     {
-      "detail": "1376430 bytes",
+      "detail": "1422899 bytes",
       "name": "screenshot:real-story-06-danger-notebook-zero-routes.png",
       "ok": true
     },
@@ -180,7 +180,7 @@
       "ok": true
     },
     {
-      "detail": "1330543 bytes",
+      "detail": "1425372 bytes",
       "name": "screenshot:real-story-07-preview-safe-ruling.png",
       "ok": true
     },
@@ -190,7 +190,7 @@
       "ok": true
     },
     {
-      "detail": "1329081 bytes",
+      "detail": "1423879 bytes",
       "name": "screenshot:real-story-08-safe-ending.png",
       "ok": true
     },
@@ -205,7 +205,7 @@
       "ok": true
     },
     {
-      "detail": "1326137 bytes",
+      "detail": "1422711 bytes",
       "name": "screenshot:real-story-09-free-continue.png",
       "ok": true
     },
@@ -235,16 +235,16 @@
       "ok": true
     },
     {
-      "detail": "1396765 bytes",
+      "detail": "1420179 bytes",
       "name": "screenshot:real-story-10-notebook-no-spoilers.png",
       "ok": true
     }
   ],
-  "time": "2026-12-31T11:58:24Z",
+  "time": "2026-12-31T12:43:18Z",
   "tool": "CGEvent(.cghidEventTap) real mouse/keyboard on rebuilt macOS Player + read-only -mixiang-state-probe",
   "window": {
     "h": 482,
-    "id": 40641,
+    "id": 40957,
     "w": 750,
     "x": 762,
     "y": 438

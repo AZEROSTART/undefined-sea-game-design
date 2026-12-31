@@ -540,7 +540,9 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
     if ((trigger ? 1 : 0) + conditions.length > maxConditions) {
       issues.push(withRule({
         code: 'CONDITION_LIMIT',
-        message: `首关每条规则最多 ${maxConditions} 个“且”条件；不支持或/条件组嵌套`,
+        message: trigger
+          ? `首关每条规则最多 ${maxConditions} 个“且”条件；事件触发时最多可再加 ${Math.max(0, maxConditions - 1)} 个条件（当前 ${conditions.length} 个条件），可把触发改为“持续生效（无事件）”；不支持或/条件组嵌套`
+          : `首关每条规则最多 ${maxConditions} 个“且”条件（当前 ${conditions.length} 个条件）；不支持或/条件组嵌套`,
         path: 'conditions',
       }));
     }
@@ -683,7 +685,7 @@ export function validateRule(rule: unknown, ctx: ValidationContext): ValidationI
         issues.push(withRule({ code: 'PROTECTED_IDENTITY', message: '出生身份与编辑权限不可改（失踪守界员/操作者身份受保护）', path: 'action.identity' }));
       }
       if (act.identity === 'Nonexistent' && rule.ownerKind === 'player' && !ctx.unlocks.includes('become:Nonexistent')) {
-        issues.push(withRule({ code: 'PERMISSION_DENIED', message: '“不存在者”身份令牌尚未在剧情中开放', path: 'action.identity' }));
+        issues.push(withRule({ code: 'PERMISSION_DENIED', message: '“不存在者”身份令牌尚未在剧情中开放（请在“诊断”页勾选“实验解锁：不存在者”）', path: 'action.identity' }));
       }
       if (subjType === 'Banquet') {
         issues.push(withRule({ code: 'TARGET_PROTECTED', message: '不能直接改写宴会/完成度', path: 'action' }));

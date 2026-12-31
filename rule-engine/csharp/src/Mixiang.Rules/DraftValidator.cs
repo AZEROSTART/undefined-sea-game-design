@@ -313,7 +313,10 @@ public static class DraftValidator
         {
             if ((trigger is not null ? 1 : 0) + conditions.Count > maxConditions)
             {
-                Add("CONDITION_LIMIT", $"首关每条规则最多 {maxConditions} 个“且”条件；不支持或/条件组嵌套", "conditions");
+                var limitMessage = trigger is not null
+                    ? $"首关每条规则最多 {maxConditions} 个“且”条件；事件触发时最多可再加 {Math.Max(0, maxConditions - 1)} 个条件（当前 {conditions.Count} 个条件），可把触发改为“持续生效（无事件）”；不支持或/条件组嵌套"
+                    : $"首关每条规则最多 {maxConditions} 个“且”条件（当前 {conditions.Count} 个条件）；不支持或/条件组嵌套";
+                Add("CONDITION_LIMIT", limitMessage, "conditions");
             }
             for (var idx = 0; idx < conditions.Count; idx++)
             {
@@ -487,7 +490,7 @@ public static class DraftValidator
                 }
                 if (identity == "Nonexistent" && ownerKind == "player" && !unlocks.Contains("become:Nonexistent"))
                 {
-                    Add("PERMISSION_DENIED", "“不存在者”身份令牌尚未在剧情中开放", "action.identity");
+                    Add("PERMISSION_DENIED", "“不存在者”身份令牌尚未在剧情中开放（请在“诊断”页勾选“实验解锁：不存在者”）", "action.identity");
                 }
                 if (subjType == "Banquet")
                 {

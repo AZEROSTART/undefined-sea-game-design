@@ -100,6 +100,7 @@ namespace MixiangUnity
                 yield return RunReplayAndFork(env);
                 yield return RunRoutes(env);
                 yield return RunNegatives(env);
+                yield return RunUiHintRegressions(env);
             }
             yield return Wait(0.2);
             yield return WriteReport(env, reportPath, "STORY_ACCEPTANCE");
@@ -206,6 +207,9 @@ namespace MixiangUnity
                 && c.Chapter.Tie && c.Chapter.Follow && !c.Chapter.Reflection && FollowOf(snap3, "cup.06") == "operator.player",
                 $"snap={snap3.SnapshotId} stage={c.Chapter.StageId} tie={c.Chapter.Tie} follow={c.Chapter.Follow} follow06={FollowOf(snap3, "cup.06")}");
             RecordReplay(env, "seatMaster");
+            Check(env, "mainline-14b-reflection-hint-mentions-continuous-trigger-and-quota",
+                c.Chapter.Hints[1].Contains("持续生效（无事件）") && c.Chapter.Hints[2].Contains("持续生效") && c.Chapter.Hints[2].Contains("条件额度") && c.Chapter.Hints[2].Contains("最多可再加 1 个条件"),
+                "hint2=" + c.Chapter.Hints[1] + " | hint3=" + c.Chapter.Hints[2]);
 
             // 5. 实验三 · 倒影的预演（槽 2 倒影显示所绑定杯的跟随目标；条件：主体与某杯对应 + 所绑定杯的对应席为空）
             ConfigureSlot(env, 1, RuleCatalog.SubjAnyReflection, RuleCatalog.TrigContinuous, RuleCatalog.CondSelfCorrespondsCup, RuleCatalog.CondBoundCupSeatEmpty, RuleCatalog.ExcNone, RuleCatalog.ActDisplayBoundCupFollow);
@@ -272,6 +276,9 @@ namespace MixiangUnity
                 $"snap={snap8.SnapshotId} completion={snap8.Goal.Completion} stage={c.Chapter.StageId} title={c.Chapter.Title} dangerous={c.Chapter.DangerousCompletion} ending={c.Chapter.StoryEnding} discoveries={c.Discoveries.DiscoveredCount}");
             Check(env, "mainline-23-danger-cue-and-warning-text", env.Cues.Any(q => q.Kind == CueKinds.DangerousCompleted) && c.Chapter.Warnings.Any(w => w.Contains("危险完成")) && !env.Cues.Any(q => q.Kind == CueKinds.SafeEndingAchieved),
                 "warnings=" + string.Join(" | ", c.Chapter.Warnings));
+            Check(env, "mainline-23b-ruling-hint-mentions-nonexistent-unlock",
+                c.Chapter.Hints[1].Contains("诊断页") && c.Chapter.Hints[1].Contains("实验解锁：不存在者") && c.Chapter.Hints[2].Contains("裁定开放：灰规 L/N") && c.Chapter.Hints[2].Contains("实验解锁：不存在者"),
+                "hint2=" + c.Chapter.Hints[1] + " | hint3=" + c.Chapter.Hints[2]);
             RecordReplay(env, "danger-6of6");
             yield return Wait(1.1);
             ui.PerformToggleLeftTab("notebook");
@@ -792,6 +799,120 @@ namespace MixiangUnity
             // 重新回到干净 S0，供后续回放/分叉测试
             yield return Fresh(env);
             env.Report.Info("negatives.pass-complete");
+        }
+
+        /* ================================ UI 与提示修订回归 ================================ */
+
+        private static IEnumerator RunUiHintRegressions(Env env)
+        {
+            var c = env.C;
+            var ui = env.Ui;
+            env.Report.Info("ui-hints.begin");
+
+            // 1. 实验三：事件触发占用条件额度时，错误文案说明“最多可再加 1 个条件（当前 2 个条件）”，并提示改持续生效。
+            yield return Fresh(env);
+            ConfigureSlot(env, 1, RuleCatalog.SubjAnyReflection, RuleCatalog.TrigBellRung, RuleCatalog.CondSelfCorrespondsCup, RuleCatalog.CondBoundCupSeatEmpty, RuleCatalog.ExcNone, RuleCatalog.ActDisplayBoundCupFollow);
+            var limitIssues = c.ValidateDraftNow();
+            var limit = limitIssues.FirstOrDefault(i => i.Code == "CONDITION_LIMIT");
+            Check(env, "hint-reflection-trigger-quota-error-explains-extra-one-condition",
+                limit != null && limit.Message.Contains("事件触发时最多可再加 1 个条件") && limit.Message.Contains("当前 2 个条件") && limit.Message.Contains("持续生效（无事件）"),
+                "issues=" + string.Join(" | ", limitIssues.Select(i => i.Code + ":" + i.Message)));
+            // 改成持续生效后同一组条件合法可用（与提示三一致）。
+            ConfigureSlot(env, 1, RuleCatalog.SubjAnyReflection, RuleCatalog.TrigContinuous, RuleCatalog.CondSelfCorrespondsCup, RuleCatalog.CondBoundCupSeatEmpty, RuleCatalog.ExcNone, RuleCatalog.ActDisplayBoundCupFollow);
+            Check(env, "hint-reflection-continuous-trigger-two-conditions-valid", c.ValidateDraftNow().Count == 0, "issues=" + c.ValidateDraftNow().Count);
+
+            // 2. 校验错误区固定高度：错误出现前后四槽按钮位置不变，不因报错行跳动。
+            yield return Fresh(env);
+            ConfigureSlot(env, 1, RuleCatalog.SubjAnyReflection, RuleCatalog.TrigBellRung, RuleCatalog.CondSelfCorrespondsCup, RuleCatalog.CondBoundCupSeatEmpty, RuleCatalog.ExcNone, RuleCatalog.ActDisplayBoundCupFollow);
+            yield return null;
+            yield return null;
+            yield return null;
+            ui.ControlRects.TryGetValue("slot1.Subject.left", out var slot1Before);
+            ui.ControlRects.TryGetValue("slot1.Action.right", out var slot4Before);
+            var overflowBefore = ui.RightPanelOverflowed;
+            yield return Ring(env);
+            yield return null;
+            yield return null;
+            yield return null;
+            ui.ControlRects.TryGetValue("slot1.Subject.left", out var slot1After);
+            ui.ControlRects.TryGetValue("slot1.Action.right", out var slot4After);
+            var errorShown = !string.IsNullOrEmpty(c.LastError) && c.LastError.Contains("事件触发时最多可再加 1 个条件");
+            Check(env, "rules-validation-error-shows-new-quota-wording-atomically",
+                errorShown && c.Current.SnapshotId == "snap.0000" && c.Engine.Timeline.Count == 1 && c.Discoveries.DiscoveredCount == 0,
+                "error=" + c.LastError + " snap=" + c.Current.SnapshotId + " timeline=" + c.Engine.Timeline.Count);
+            Check(env, "rules-validation-error-reserves-fixed-height-no-slot-shift",
+                errorShown && slot1Before.width > 0f && slot4Before.width > 0f && Mathf.Abs(slot1Before.y - slot1After.y) < 0.6f && Mathf.Abs(slot4Before.y - slot4After.y) < 0.6f && !ui.RightPanelOverflowed && !overflowBefore,
+                $"before=({slot1Before.y:F1},{slot4Before.y:F1}) after=({slot1After.y:F1},{slot4After.y:F1}) overflow={overflowBefore}/{ui.RightPanelOverflowed}");
+            yield return Wait(0.25);
+            yield return Capture(env, "ui-error-fixed-height.png");
+
+            // 3. 撤销/回溯到初态 S0：四槽恢复“槽 1 基线 + 其余空”，此时按空格/敲钟得到 5/6 基线首响而不是 0/6 空规则快照。
+            yield return Fresh(env);
+            yield return Ring(env);
+            Check(env, "undo-s0-precondition-baseline-first-ring-5of6", c.Current.SnapshotId == "snap.0001" && c.Current.Round == 1 && c.Current.Goal.Completion == 5,
+                $"snap={c.Current.SnapshotId} round={c.Current.Round} completion={c.Current.Goal.Completion}");
+            ui.PerformUndo();
+            yield return null;
+            yield return null;
+            Check(env, "undo-to-s0-restores-baseline-slot1-and-clears-extra-slots",
+                c.Current.SnapshotId == "snap.0000" && c.Current.Round == 0 && c.Slots[0] != null && c.Slots[1] == null && c.Slots[2] == null && c.Slots[3] == null
+                && c.Slots[0].Subject == 0 && c.Slots[0].Trigger == 1 && c.Slots[0].Cond1 == 0 && c.Slots[0].Cond2 == 0 && c.Slots[0].Action == 0 && c.Slots[0].Exception == 0
+                && c.LastMessage.Contains("已恢复槽 1 基线举杯句"),
+                $"snap={c.Current.SnapshotId} slots=[{string.Join(",", c.Slots.Select(x => x == null ? "-" : RuleCatalog.BuildLabel(x)))}] msg={c.LastMessage}");
+            yield return Ring(env);
+            Check(env, "undo-to-s0-space-ring-is-baseline-5of6-not-empty-0of6",
+                c.Current.ParentId == "snap.0000" && c.Current.Round == 1 && c.Current.Goal.Completion == 5 && string.IsNullOrEmpty(c.LastError),
+                $"snap={c.Current.SnapshotId} parent={c.Current.ParentId} round={c.Current.Round} completion={c.Current.Goal.Completion} error={c.LastError}");
+
+            // 4. 保留“主动空规则实验”：玩家手动清空全部槽位后敲钟仍可开一轮 0/6 的真实快照（不拒绝、不改引擎语义）。
+            yield return Fresh(env);
+            ui.PerformClearSlot(0);
+            ui.PerformClearSlot(1);
+            ui.PerformClearSlot(2);
+            ui.PerformClearSlot(3);
+            yield return null;
+            var allEmpty = c.Slots.All(x => x == null);
+            Check(env, "active-empty-rules-cleared-hints-empty-round-still-allowed",
+                allEmpty && c.LastMessage.Contains("四槽现在全空") && c.LastMessage.Contains("空规则开一轮"),
+                $"empty={allEmpty} msg={c.LastMessage}");
+            yield return Ring(env);
+            Check(env, "active-empty-rule-experiment-still-opens-0of6-round",
+                c.Current.SnapshotId == "snap.0001" && c.Current.Round == 1 && c.Current.Goal.Completion == 0 && string.IsNullOrEmpty(c.LastError) && c.Slots.All(x => x == null)
+                && c.LastMessage.Contains("四槽为空"),
+                $"snap={c.Current.SnapshotId} round={c.Current.Round} completion={c.Current.Goal.Completion} error={c.LastError} msg={c.LastMessage}");
+
+            // 5. 左侧五个页签按实际内容高度滚动：拖到远超底部会被夹回有效范围，不再固定 2200f 过滚发白。
+            yield return Fresh(env);
+            ui.PerformSetRulesExpanded(false);
+            yield return null;
+            yield return null;
+            foreach (var tab in new[] { "story", "notebook", "preview", "timeline", "diagnostics" })
+            {
+                ui.PerformSetLeftTab(tab);
+                yield return null;
+                yield return null;
+                yield return null;
+                var contentHeight = ui.LeftContentHeight;
+                var maxScroll = ui.LeftMaxScrollY;
+                ui.PerformScrollLeftTo(9999f);
+                yield return null;
+                yield return null;
+                yield return null;
+                var clampedY = ui.LeftScrollY;
+                Check(env, "left-panel-overscroll-clamped-" + tab,
+                    contentHeight > 0f && contentHeight < 2199f && maxScroll >= 0f && clampedY >= 0f && clampedY <= ui.LeftMaxScrollY + 0.6f && Mathf.Abs(clampedY - ui.LeftMaxScrollY) <= 0.6f,
+                    $"tab={tab} contentH={contentHeight:F0} maxScroll={maxScroll:F0} afterOverdragY={clampedY:F0} nowMax={ui.LeftMaxScrollY:F0} viewport={ui.LeftPanelHitRect.height:F0}");
+                ui.PerformScrollLeftTo(-500f);
+                yield return null;
+                yield return null;
+                Check(env, "left-panel-negative-scroll-clamped-" + tab, ui.LeftScrollY >= -0.01f && ui.LeftScrollY <= ui.LeftMaxScrollY + 0.6f,
+                    $"tab={tab} y={ui.LeftScrollY:F0} max={ui.LeftMaxScrollY:F0}");
+            }
+            ui.PerformCloseLeftPanel();
+            ui.PerformRestart();
+            yield return null;
+            yield return null;
+            env.Report.Info("ui-hints.pass-complete");
         }
 
         /* ================================ 辅助：UI 动作与布局 ================================ */

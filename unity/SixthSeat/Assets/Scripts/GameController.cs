@@ -222,7 +222,9 @@ namespace MixiangUnity
             LastPreview = null;
             LastError = "";
             LastIssues.Clear();
-            LastMessage = $"槽 {slotIndex + 1} 已清空（敲钟后生效）";
+            LastMessage = Slots.All(s => s == null)
+                ? $"槽 {slotIndex + 1} 已清空（敲钟后生效）；四槽现在全空：再敲钟会按空规则开一轮（主动空规则实验仍可用，重开可恢复槽 1 基线）。"
+                : $"槽 {slotIndex + 1} 已清空（敲钟后生效）";
         }
 
         public void CycleSlotField(int slotIndex, SlotField field, int delta)
@@ -306,11 +308,20 @@ namespace MixiangUnity
 
         private void LoadSlotsFromSnapshot(Snapshot snap)
         {
-            for (var i = 0; i < Slots.Length; i++)
+            if (snap.ParentId == null)
             {
-                var rule = snap.ActivePlayerRules[i];
-                if (rule?.Raw is JsonObject raw && RuleCatalog.TryFromRule(raw, out var draft)) Slots[i] = draft;
-                else Slots[i] = null;
+                // 撤销/回溯到最初状态 S0：恢复与“重开”一致的槽 1 基线教程举杯句，避免看起来已放好却四槽全空，
+                // 让玩家按空格时误开一轮 0/6 的空规则快照。玩家主动清空全部槽位后敲钟的空规则实验仍然保留。
+                ResetDraftsToBaseline();
+            }
+            else
+            {
+                for (var i = 0; i < Slots.Length; i++)
+                {
+                    var rule = snap.ActivePlayerRules[i];
+                    if (rule?.Raw is JsonObject raw && RuleCatalog.TryFromRule(raw, out var draft)) Slots[i] = draft;
+                    else Slots[i] = null;
+                }
             }
             SyncTogglesFromSnapshot(snap);
         }
@@ -388,7 +399,7 @@ namespace MixiangUnity
             }
             catch (RuleValidationException ex)
             {
-                SetError("规则草稿未通过校验（规则不进入槽位，不触发世界变化）：" + string.Join("；", ex.Issues.Select(i => i.Code + " " + i.Message)), ex.Issues);
+                SetError("规则未通过校验（未提交，不写快照）：" + string.Join("；", ex.Issues.Select(i => i.Code + " " + i.Message)), ex.Issues);
                 Cues.Emit(CueKinds.ValidationRejected, ex.Issues.FirstOrDefault()?.Code, null, prev.Round, prev.Goal.Completion);
                 return false;
             }
@@ -495,7 +506,9 @@ namespace MixiangUnity
             LoadSlotsFromSnapshot(next);
             LastError = "";
             LastIssues.Clear();
-            LastMessage = $"已回溯到 {next.SnapshotId}（第 {next.Round} 轮 · 完成度 {next.Goal.Completion}/6）；草稿已载入该快照的生效规则。旧分支仍保留，可继续回溯或从此分叉。";
+            LastMessage = next.ParentId == null
+                ? "已回溯到最初状态 S0（第 0 轮 · 完成度 0/6）；已恢复槽 1 基线举杯句，可直接敲钟。旧分支仍保留，可继续回溯或从此分叉。"
+                : $"已回溯到 {next.SnapshotId}（第 {next.Round} 轮 · 完成度 {next.Goal.Completion}/6）；草稿已载入该快照的生效规则。旧分支仍保留，可继续回溯或从此分叉。";
             AddLog(LastMessage);
             Cues.Emit(reason == "undo" ? CueKinds.Undo : CueKinds.Jump, next.SnapshotId, null, next.Round, next.Goal.Completion);
             OnTransition?.Invoke(new TransitionInfo { Prev = cur, Next = next, Trace = null, Animate = false, Reason = reason });
@@ -545,9 +558,10 @@ namespace MixiangUnity
             var bellPulses = PoseMath.BellEventTimes(next.Trace, 0);
             var completion = next.Goal.Completion;
             var prefix = reason == "focus" ? "注视" : reason == "silentOpen" ? "静默开轮" : reason == "external" ? "规则" : "钟响";
+            var emptyRuleNote = (reason == "ring" || reason == "silentOpen") && Slots.All(s => s == null) ? " · 四槽为空：本次按空规则开轮" : "";
             LastError = "";
             LastIssues.Clear();
-            LastMessage = $"{prefix} → 第 {next.Round} 轮 · 完成度 {completion}/6 · 举杯事件 {raiseOrder.Count} 只（{string.Join("、", raiseOrder)}）· 钟响事件 {bellPulses.Count} 次 · 快照 {next.SnapshotId} · 哈希 {next.ResultHash.Substring(0, Math.Min(8, next.ResultHash.Length))}";
+            LastMessage = $"{prefix} → 第 {next.Round} 轮 · 完成度 {completion}/6 · 举杯事件 {raiseOrder.Count} 只（{string.Join("、", raiseOrder)}）· 钟响事件 {bellPulses.Count} 次 · 快照 {next.SnapshotId} · 哈希 {next.ResultHash.Substring(0, Math.Min(8, next.ResultHash.Length))}{emptyRuleNote}";
             AddLog(LastMessage);
             // 演出/音效事件：按真实 trace 里被消费的事件逐个广播，外部表现层可据此播放，不参与逻辑判定。
             foreach (var step in next.Trace)

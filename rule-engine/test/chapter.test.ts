@@ -272,3 +272,44 @@ test('不同解法支持：不按固定规则文本判定——换成另一条�
   assert.equal(ch.dangerousCompletion, false);
   assert.equal(ch.presentation.phase, 'cloud');
 });
+
+test('提示修订：实验三说明事件触发占条件额度、安全裁定提示实验解锁，错误文案与界面词块一致', () => {
+  const fl = runFinalLie();
+  const engine = fl.engine;
+
+  engine.backtrack(fl.seatOwner.snapshot.snapshotId);
+  let ch = deriveChapterState(engine);
+  assert.equal(ch.stageId, 'reflection');
+  assert.ok(ch.hints[1].text.includes('任一倒影'));
+  assert.ok(ch.hints[1].text.includes('持续生效（无事件）'));
+  assert.ok(ch.hints[2].text.includes('条件额度'));
+  assert.ok(ch.hints[2].text.includes('最多可再加 1 个条件'));
+  assert.ok(ch.hints[2].text.includes('倒影对应杯的席位为空'));
+
+  engine.backtrack(fl.danger6.snapshot.snapshotId);
+  ch = deriveChapterState(engine);
+  assert.equal(ch.stageId, 'dangerSeated');
+  assert.ok(ch.hints[1].text.includes('实验解锁：不存在者'));
+  assert.ok(ch.hints[2].text.includes('实验解锁：不存在者'));
+  assert.ok(ch.hints[2].text.includes('裁定开放：灰规 L/N'));
+
+  const overLimit = playerRule(
+    'T.limit.reflection',
+    '每当钟响起，若杯子无主且有宾客身份，显示操作者。',
+    { kind: 'type', type: 'Cup', identity: 'Guest' },
+    action('Display', { target: { kind: 'const', id: 'operator.player' } }),
+    {
+      trigger: { event: 'BellRung' },
+      conditions: [
+        { kind: 'Property', target: { kind: 'self' }, property: 'ownerless', op: '=', value: true },
+        { kind: 'Property', target: { kind: 'self' }, property: 'identity', op: 'contains', value: 'Guest' },
+      ],
+    },
+  );
+  const issues = validateDraft([overLimit], { world: engine.getCurrent().world, unlocks: [] });
+  const limit = issues.find((i) => i.code === 'CONDITION_LIMIT');
+  assert.ok(limit, '应触发条件额度错误');
+  assert.ok(limit.message.includes('事件触发时最多可再加 1 个条件'));
+  assert.ok(limit.message.includes('当前 2 个条件'));
+  assert.ok(limit.message.includes('持续生效（无事件）'));
+});

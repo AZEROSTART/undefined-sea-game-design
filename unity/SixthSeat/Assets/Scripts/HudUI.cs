@@ -78,13 +78,22 @@ namespace MixiangUnity
         private float _leftContentWidth = 250f;
         private bool _inLeftScroll;
         private Rect _leftViewport;
+        private readonly Dictionary<string, float> _leftTabHeights = new Dictionary<string, float>(StringComparer.Ordinal);
+        private float _leftContentHeight;
+        private float _leftMaxScroll;
+        private const float RightErrorAreaHeight = 56f;
+        /// <summary>左侧当前页签的实测内容高度（逻辑像素），供滚动/布局回归探针核对。</summary>
+        public float LeftContentHeight => _leftContentHeight;
+        /// <summary>左侧当前滚动位置与最大可滚动距离（逻辑像素），供“过滚不发白”回归核对。</summary>
+        public float LeftScrollY => _leftScroll.y;
+        public float LeftMaxScrollY => _leftMaxScroll;
 
         private Font _font;
         private bool _stylesReady;
         private Texture2D _white;
         private GUIStyle _panel, _slot, _topBar, _dockBar, _bottomBar, _bottomText, _bottomError, _title, _h2, _h2small, _label, _small,
             _tiny, _big, _value, _caption, _button, _buttonActive, _smallButton, _smallActive, _arrow, _score, _scoreDone, _badge,
-            _tag, _preview, _log, _okText, _warnText, _errorWrap, _slotTitle, _goalLabel, _dockText, _dockTextGold,
+            _tag, _preview, _log, _okText, _warnText, _errorWrap, _errorBox, _slotTitle, _goalLabel, _dockText, _dockTextGold,
             _wrapBig, _wrapText, _wrapSmall, _wrapGold, _wrapError, _wrapGreen, _chip, _chipGold, _chipGreen, _chipRed;
 
         private float _scale = 1f;
@@ -367,6 +376,15 @@ namespace MixiangUnity
             _leftExpanded = false;
             UiActionCount += 1;
             LastUiAction = "close:left";
+        }
+
+        /// <summary>把左侧滚动位置设到指定逻辑像素（越界值应由每帧 clamp 收回有效范围；验收模拟拖动过滚）。</summary>
+        public void PerformScrollLeftTo(float y)
+        {
+            _leftScroll.x = 0f;
+            _leftScroll.y = y;
+            UiActionCount += 1;
+            LastUiAction = "scroll:left:" + Mathf.RoundToInt(y);
         }
 
         public void PerformStoryHintNext()
@@ -701,7 +719,7 @@ namespace MixiangUnity
             var tagTex = SolidTexture(new Color(0.32f, 0.16f, 0.03f, 0.94f));
 
             _panel = MakeStyle(13, ColText, panelTex, TextAnchor.UpperLeft, false, FontStyle.Normal, new RectOffset(8, 8, 6, 6));
-            _slot = MakeStyle(12, ColText, slotTex, TextAnchor.UpperLeft, false, FontStyle.Normal, new RectOffset(6, 6, 3, 3));
+            _slot = MakeStyle(12, ColText, slotTex, TextAnchor.UpperLeft, false, FontStyle.Normal, new RectOffset(6, 6, 2, 2));
             _slot.margin = new RectOffset(0, 0, 2, 2);
             _topBar = MakeStyle(14, ColText, topTex, TextAnchor.MiddleLeft, false, FontStyle.Normal, new RectOffset(0, 0, 0, 0));
             _dockBar = MakeStyle(12, ColText, dockTex, TextAnchor.MiddleLeft, false, FontStyle.Normal, new RectOffset(8, 8, 4, 4));
@@ -715,17 +733,29 @@ namespace MixiangUnity
             _log = MakeStyle(11, new Color(0.78f, 0.85f, 0.92f, 1f), null, TextAnchor.UpperLeft, true);
             _big = MakeStyle(17, ColGold, null, TextAnchor.MiddleLeft, false, FontStyle.Bold);
             _value = MakeStyle(12, ColText, null);
+            _value.fixedHeight = 18f;
+            _value.margin = new RectOffset(0, 0, 0, 0);
             _caption = MakeStyle(11, ColDim, null, TextAnchor.MiddleRight);
+            _caption.fixedHeight = 18f;
+            _caption.margin = new RectOffset(0, 0, 0, 0);
             _score = MakeStyle(19, ColGold, null, TextAnchor.MiddleLeft, false, FontStyle.Bold, new RectOffset(0, 0, 0, 0));
             _scoreDone = MakeStyle(19, ColGreen, null, TextAnchor.MiddleLeft, false, FontStyle.Bold, new RectOffset(0, 0, 0, 0));
             _badge = MakeStyle(12, ColCyan, null, TextAnchor.MiddleCenter, false, FontStyle.Bold);
             _preview = MakeStyle(11, new Color(0.82f, 0.88f, 0.95f, 1f), null, TextAnchor.UpperLeft, true);
             _slotTitle = MakeStyle(13, ColGold, null, TextAnchor.MiddleLeft, false, FontStyle.Bold);
+            _slotTitle.fixedHeight = 18f;
+            _slotTitle.margin = new RectOffset(0, 0, 0, 0);
             _okText = MakeStyle(12, ColGreen, null);
+            _okText.fixedHeight = 18f;
+            _okText.margin = new RectOffset(2, 2, 0, 0);
             _warnText = MakeStyle(12, ColGold, null);
+            _warnText.fixedHeight = 18f;
+            _warnText.margin = new RectOffset(2, 2, 0, 0);
             _bottomText = MakeStyle(13, ColText, null, TextAnchor.MiddleLeft, false, FontStyle.Normal, new RectOffset(14, 14, 0, 0));
             _bottomError = MakeStyle(13, ColRed, null, TextAnchor.MiddleLeft, false, FontStyle.Normal, new RectOffset(14, 14, 0, 0));
             _errorWrap = MakeStyle(12, ColRed, null, TextAnchor.UpperLeft, true);
+            _errorBox = MakeStyle(11, ColRed, null, TextAnchor.UpperLeft, true, FontStyle.Normal, new RectOffset(2, 2, 1, 1));
+            _errorBox.margin = new RectOffset(0, 0, 0, 0);
             _tag = MakeStyle(13, ColOrange, tagTex, TextAnchor.MiddleCenter, false, FontStyle.Bold, new RectOffset(8, 8, 2, 2));
             _tag.alignment = TextAnchor.MiddleCenter;
             _goalLabel = MakeStyle(12, ColText, null, TextAnchor.MiddleLeft, false, FontStyle.Normal, new RectOffset(0, 0, 0, 0));
@@ -749,6 +779,8 @@ namespace MixiangUnity
             _smallButton = MakeButton(new Color(0.09f, 0.2f, 0.32f, 0.95f), new Color(0.14f, 0.3f, 0.46f, 0.98f), new Color(0.06f, 0.14f, 0.24f, 1f), ColText, 12);
             _smallActive = MakeButton(new Color(0.32f, 0.25f, 0.08f, 0.98f), new Color(0.42f, 0.33f, 0.11f, 1f), new Color(0.28f, 0.21f, 0.06f, 1f), ColGold, 12);
             _arrow = MakeButton(new Color(0.11f, 0.24f, 0.38f, 0.95f), new Color(0.18f, 0.36f, 0.54f, 1f), new Color(0.07f, 0.16f, 0.27f, 1f), ColText, 12);
+            _arrow.fixedHeight = 18f;
+            _arrow.margin = new RectOffset(1, 1, 0, 0);
             _stylesReady = true;
         }
 
@@ -913,11 +945,16 @@ namespace MixiangUnity
 
             _leftViewport = new Rect(_leftRect.x + 8f, _leftRect.y + 62f, _leftRect.width - 16f, _leftRect.height - 68f);
             var scrollContentWidth = Mathf.Max(120f, _leftViewport.width - 20f);
-            const float scrollContentHeight = 2200f;
             _leftContentWidth = scrollContentWidth;
+            // 按当前页签的实测内容高度设置滚动内容区，不再固定 2200f；每帧把滚动位置夹回有效范围，避免拖过头后内容滚出视区发白。
+            if (!_leftTabHeights.TryGetValue(_leftTab, out var cachedHeight) || cachedHeight <= 0f) cachedHeight = 2200f;
+            var contentHeight = Mathf.Max(_leftViewport.height, cachedHeight);
+            _leftScroll.x = 0f;
+            _leftScroll.y = Mathf.Clamp(_leftScroll.y, 0f, Mathf.Max(0f, contentHeight - _leftViewport.height));
             _inLeftScroll = true;
-            _leftScroll = GUI.BeginScrollView(_leftViewport, _leftScroll, new Rect(0f, 0f, scrollContentWidth + 20f, scrollContentHeight), false, true);
-            GUILayout.BeginArea(new Rect(0f, 0f, scrollContentWidth, scrollContentHeight));
+            _leftScroll = GUI.BeginScrollView(_leftViewport, _leftScroll, new Rect(0f, 0f, scrollContentWidth + 20f, contentHeight), false, true);
+            GUILayout.BeginArea(new Rect(0f, 0f, scrollContentWidth, contentHeight));
+            GUILayout.BeginVertical();
             switch (_leftTab)
             {
                 case "story": DrawStoryContent(); break;
@@ -926,9 +963,23 @@ namespace MixiangUnity
                 case "timeline": DrawTimelineContent(); break;
                 default: DrawDiagnosticsContent(); break;
             }
+            GUILayout.EndVertical();
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                var measured = GUILayoutUtility.GetLastRect();
+                if (measured.height > 1f)
+                {
+                    var actualHeight = Mathf.Max(_leftViewport.height, measured.height + 10f);
+                    _leftTabHeights[_leftTab] = actualHeight;
+                    _leftContentHeight = actualHeight;
+                    _leftMaxScroll = Mathf.Max(0f, actualHeight - _leftViewport.height);
+                }
+            }
             GUILayout.EndArea();
             GUI.EndScrollView();
             _inLeftScroll = false;
+            _leftScroll.x = 0f;
+            _leftScroll.y = Mathf.Clamp(_leftScroll.y, 0f, _leftMaxScroll);
 
             if (Event.current != null && Event.current.type == EventType.Repaint)
             {
@@ -1290,9 +1341,11 @@ namespace MixiangUnity
             RememberControl("rules.silentOpen", _rightRect);
             GUILayout.Label("不产生输入钟响，只触发回合开始与规则连锁", _tiny, GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();
+            // 固定高度的错误提示区：无论是否报错都占同样高度，避免错误出现/消失导致下方四槽按钮整体位移误点。
+            var errorRect = GUILayoutUtility.GetRect(0f, RightErrorAreaHeight, GUILayout.ExpandWidth(true));
             if (!string.IsNullOrEmpty(_controller.LastError))
             {
-                GUILayout.Label("[!] " + CleanDisplayText(_controller.LastError), _errorWrap);
+                GUI.Label(errorRect, "[!] " + CleanDisplayText(_controller.LastError), _errorBox);
             }
             for (var i = 0; i < RuleCatalog.SlotCount; i++) DrawSlotCard(i);
             GUILayout.EndVertical();
@@ -1316,7 +1369,7 @@ namespace MixiangUnity
             if (draft == null)
             {
                 GUILayout.Label("空槽（不生效）", _small, GUILayout.ExpandWidth(true));
-                if (GUILayout.Button("添加规则", _smallButton, GUILayout.Width(76f), GUILayout.Height(20f)))
+                if (GUILayout.Button("添加规则", _smallButton, GUILayout.Width(76f), GUILayout.Height(18f)))
                 {
                     PerformAddBaselineSlot(slotIndex);
                     UiButtonClicks += 1;
@@ -1327,7 +1380,7 @@ namespace MixiangUnity
             {
                 var dirty = _controller.IsDraftDirty(slotIndex);
                 GUILayout.Label(dirty ? "草稿已改 · 运行后生效" : "与当前生效规则一致", dirty ? _warnText : _okText, GUILayout.ExpandWidth(true));
-                if (GUILayout.Button("清空", _smallButton, GUILayout.Width(48f), GUILayout.Height(20f)))
+                if (GUILayout.Button("清空", _smallButton, GUILayout.Width(48f), GUILayout.Height(18f)))
                 {
                     PerformClearSlot(slotIndex);
                     UiButtonClicks += 1;
@@ -1355,14 +1408,14 @@ namespace MixiangUnity
             var current = RuleCatalog.GetField(draft, field);
             GUILayout.BeginHorizontal();
             GUILayout.Label(caption, _caption, GUILayout.Width(38f));
-            if (GUILayout.Button("◀", _arrow, GUILayout.Width(24f), GUILayout.Height(20f)))
+            if (GUILayout.Button("◀", _arrow, GUILayout.Width(24f), GUILayout.Height(18f)))
             {
                 PerformCycleSlotField(slotIndex, field, -1);
                 UiFieldClicks += 1;
             }
             RememberControl($"slot{slotIndex + 1}.{field}.left", _rightRect);
             GUILayout.Label(options[current].Label, _value, GUILayout.ExpandWidth(true));
-            if (GUILayout.Button("▶", _arrow, GUILayout.Width(24f), GUILayout.Height(20f)))
+            if (GUILayout.Button("▶", _arrow, GUILayout.Width(24f), GUILayout.Height(18f)))
             {
                 PerformCycleSlotField(slotIndex, field, 1);
                 UiFieldClicks += 1;

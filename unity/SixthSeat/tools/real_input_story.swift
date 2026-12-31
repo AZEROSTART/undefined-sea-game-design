@@ -442,7 +442,7 @@ shot("real-story-10-notebook-no-spoilers.png")
 let summary: [String: Any] = [
     "tool": "CGEvent(.cghidEventTap) real mouse/keyboard on rebuilt macOS Player + read-only -mixiang-state-probe",
     "time": nowString(),
-    "app": appPath,
+    "app": "<build>/SixthSeat.app",
     "window": ["x": window.x, "y": window.y, "w": window.w, "h": window.h, "id": window.id],
     "axTrusted": AXIsProcessTrusted(),
     "passed": steps.filter { ($0["ok"] as? Bool) == true }.count,
