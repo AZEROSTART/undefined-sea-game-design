@@ -44,6 +44,18 @@ public sealed class EvidenceOutcome
     public string? Message { get; init; }
 }
 
+public sealed class PreviewOutcome
+{
+    public bool Ok { get; init; }
+    public string Phase { get; init; } = "simulation";
+    public List<ValidationIssue> Issues { get; init; } = [];
+    public string? Code { get; init; }
+    public string? Message { get; init; }
+    public Snapshot? BaseSnapshot { get; init; }
+    public Snapshot? PreviewSnapshot { get; init; }
+    public bool SilentOpen { get; init; }
+}
+
 public sealed class RuleEngine
 {
     public Dictionary<string, Snapshot> Timeline { get; } = new(StringComparer.Ordinal);
@@ -251,6 +263,75 @@ public sealed class RuleEngine
         return OpenRound(rules, silentOpen: true, activateGray, grantUnlocks);
     }
 
+    /// <summary>
+    /// 无副作用预演：与 Ring/SilentOpen 共用草稿校验与真实模拟器，但不写时间线、不移动当前快照、
+    /// 不改异常槽/分支/发现；返回一个未注册的 preview 快照供 UI 展示差异。
+    /// </summary>
+    public PreviewOutcome Preview(RuleDef?[] rules, bool silentOpen = false, IReadOnlyList<string>? activateGray = null, IReadOnlyList<string>? grantUnlocks = null)
+    {
+        var baseSnap = GetCurrent();
+        var issues = new List<ValidationIssue>();
+        var activateList = (activateGray ?? []).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var grantList = (grantUnlocks ?? []).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        foreach (var gid in activateList)
+        {
+            if (!_grayRules.ContainsKey(gid)) issues.Add(new ValidationIssue { Code = "UNKNOWN_GRAY_RULE", Message = $"未知灰色规则：{gid}" });
+        }
+        foreach (var u in grantList)
+        {
+            if (!KnownUnlocks.Contains(u)) issues.Add(new ValidationIssue { Code = "UNKNOWN_UNLOCK", Message = $"未知解锁令牌：{u}" });
+        }
+        var rawDraft = new JsonArray();
+        if (rules is not null)
+        {
+            foreach (var r in rules) rawDraft.Add(r is null ? null : r.Raw.DeepClone());
+        }
+        var effectiveUnlocks = baseSnap.Unlocks.Concat(grantList).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        issues.AddRange(DraftValidator.ValidateDraft(rawDraft, baseSnap.World, effectiveUnlocks));
+        if (issues.Count > 0)
+        {
+            return new PreviewOutcome { Ok = false, Phase = "validation", Issues = issues, BaseSnapshot = baseSnap, SilentOpen = silentOpen, Code = issues[0].Code, Message = issues[0].Message };
+        }
+        var padded = PadRules(rules);
+        var activeGrayRules = baseSnap.ActiveGrayRules.Concat(activateList).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var unlocks = baseSnap.Unlocks.Concat(grantList).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var keptRuleIds = ComputeKeptRuleIds(baseSnap, padded, activeGrayRules);
+        var initialLocks = baseSnap.TriggerLocks.Where(key => keptRuleIds.Contains(key.Split('|')[0])).ToList();
+        var evidenceAtInput = CloneEvidence(_evidenceSlot);
+        try
+        {
+            var result = Simulate(baseSnap, padded, activeGrayRules, unlocks, initialLocks,
+                silentOpen ? "silentOpen" : "ring", null, null, evidenceAtInput, keptRuleIds);
+            var synthetic = new Snapshot
+            {
+                SnapshotId = $"preview:{baseSnap.SnapshotId}",
+                ParentId = baseSnap.SnapshotId,
+                BranchId = "preview",
+                Round = result.Round,
+                World = result.World,
+                ActivePlayerRules = padded,
+                ActiveGrayRules = result.ActiveGrayRules,
+                TriggerLocks = result.TriggerLocks,
+                EvidenceAtInput = evidenceAtInput,
+                Unlocks = unlocks,
+                Seed = Seed,
+                Version = Version,
+                Goal = result.Goal,
+                ResultHash = result.ResultHash,
+                EventLog = result.EventLog,
+                Trace = result.Trace,
+                Children = [],
+                InputCommand = silentOpen ? "silentOpen" : "ring",
+                InputTargetId = null,
+            };
+            return new PreviewOutcome { Ok = true, Phase = "ok", BaseSnapshot = baseSnap, PreviewSnapshot = synthetic, SilentOpen = silentOpen };
+        }
+        catch (SimulationAbortException ex)
+        {
+            return new PreviewOutcome { Ok = false, Phase = "simulation", Code = ex.Code, Message = ex.Message, BaseSnapshot = baseSnap, SilentOpen = silentOpen };
+        }
+    }
+
     /// <summary>回溯到时间线已有快照：只改当前指针，不删除旧分支、不新增快照。</summary>
     public Snapshot Backtrack(string snapshotId)
     {
@@ -340,6 +421,8 @@ public sealed class RuleEngine
             ResultHash = result.ResultHash,
             EventLog = result.EventLog,
             Trace = result.Trace,
+            InputCommand = silentOpen ? "silentOpen" : "ring",
+            InputTargetId = null,
         };
         Timeline[snapshotId] = snapshot;
         baseSnap.Children.Add(snapshotId);
@@ -418,6 +501,8 @@ public sealed class RuleEngine
             ResultHash = result.ResultHash,
             EventLog = result.EventLog,
             Trace = result.Trace,
+            InputCommand = "manualLeave",
+            InputTargetId = guestId,
         };
         Timeline[snapshotId] = snapshot;
         baseSnap.Children.Add(snapshotId);
@@ -474,6 +559,8 @@ public sealed class RuleEngine
             ResultHash = result.ResultHash,
             EventLog = result.EventLog,
             Trace = result.Trace,
+            InputCommand = "focus",
+            InputTargetId = targetId,
         };
         Timeline[snapshotId] = snapshot;
         baseSnap.Children.Add(snapshotId);
@@ -761,6 +848,8 @@ public sealed class RuleEngine
                     EventId = popped.Serial,
                     Type = popped.Type,
                     SourceRuleId = popped.SourceRuleId,
+                    SubjectId = popped.SubjectId,
+                    TargetId = popped.TargetId,
                 });
                 if (popped.Type == "BellRung" && popped.SubjectId is not null
                     && working.Objects.TryGetValue(popped.SubjectId, out var bell)
@@ -1002,6 +1091,8 @@ public sealed class RuleEngine
                     EventId = ev.Serial,
                     Type = ev.Type,
                     SourceRuleId = ev.SourceRuleId,
+                    SubjectId = ev.SubjectId,
+                    TargetId = ev.TargetId,
                 });
             }
 
@@ -1021,6 +1112,7 @@ public sealed class RuleEngine
                 Fires = fires,
                 Misses = misses,
                 EventsDispatched = batch,
+                Diff = applied.Diff.ToList(),
                 GoalBefore = goalBeforeFull,
                 Goal = goal,
             });
@@ -1865,6 +1957,7 @@ public sealed class RuleEngine
             {
                 if (oldValue) return;
                 obj.Identities = ExprEvaluator.SortedUnique([.. obj.Identities, entry.Identity]);
+                result.Diff.Add($"identity:+{entry.ObjectId}:{entry.Identity}");
                 if (entry.Identity == "Guest" && obj.Type is not ("Guest" or "Operator"))
                 {
                     AddAnomaly(working, new JsonObject
@@ -1883,6 +1976,7 @@ public sealed class RuleEngine
             {
                 if (!oldValue) return;
                 obj.Identities = obj.Identities.Where(i => i != entry.Identity).ToList();
+                result.Diff.Add($"identity:-{entry.ObjectId}:{entry.Identity}");
                 if (entry.Identity == "Guest") RemoveRaiseRecordsByGuest(working, entry.ObjectId);
             }
             if (entry.Adds.Count > 0 && entry.Removes.Count > 0)
@@ -2133,6 +2227,7 @@ public sealed class RuleEngine
                 continue;
             }
             working.Relations.SeatedAt.Remove(guestId);
+            result.Diff.Add($"seat:{guestId}@none");
             AcceptSources(list.Select(p => p.Source));
             RemoveRaiseRecordsByGuest(working, guestId);
             var sign = list.Any(p => p.SignLegalLeave);
@@ -2189,6 +2284,7 @@ public sealed class RuleEngine
                 continue;
             }
             working.Relations.SeatedAt[guestId] = seatId;
+            result.Diff.Add($"seat:{guestId}@{seatId}");
             AcceptSources(sources);
             RemoveRaiseRecordsByGuest(working, guestId);
             working.RoundStats.LegalLeaves.RemoveAll(r => r.SeatId == seatId);

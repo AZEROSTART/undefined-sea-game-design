@@ -108,6 +108,8 @@ public sealed class EventLogEntry
     public int EventId { get; init; }
     public required string Type { get; init; }
     public required string SourceRuleId { get; init; }
+    public string? SubjectId { get; init; }
+    public string? TargetId { get; init; }
 }
 
 public sealed class TraceFire
@@ -141,6 +143,7 @@ public sealed class StepTrace
     public List<TraceFire> Fires { get; init; } = [];
     public List<TraceMiss> Misses { get; init; } = [];
     public List<EventInstance> EventsDispatched { get; init; } = [];
+    public List<string> Diff { get; init; } = [];
     public GoalState GoalBefore { get; init; } = new();
     public GoalState Goal { get; init; } = new();
 }
@@ -174,6 +177,10 @@ public sealed class Snapshot
     public List<EventLogEntry> EventLog { get; init; } = [];
     public List<StepTrace> Trace { get; init; } = [];
     public List<string> Children { get; init; } = [];
+    /// <summary>产生该快照的输入类型：ring / silentOpen / focus / manualLeave；S0 为 null。</summary>
+    public string? InputCommand { get; init; }
+    /// <summary>focus 输入的注视目标（移开视线时为 null）；其它输入为 null。</summary>
+    public string? InputTargetId { get; init; }
 }
 
 public static class WorldQueries
