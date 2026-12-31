@@ -92,7 +92,7 @@ FAILED=$(grep -c '^FAIL  ' "$LOG" || true)
   echo "=== MIXIANG_DEMO_RECORDING_SUMMARY_BEGIN ==="
   echo "recording=docs/audio/mixiang-demo-real-input.mp4"
   echo "poster=docs/audio/mixiang-demo-real-input-poster.png"
-  echo "screens=docs/screenshots/real-story-01..10-*.png"
+  echo "screens=docs/screenshots/real-story-*.png (13 screenshots incl. opening/danger/escape cinematic frames)"
   echo "evidence=docs/reports/real-input-story-evidence.json"
   echo "log=docs/reports/real-input-story.log"
   echo "analysis=docs/reports/demo-recording-ffmpeg-analysis.txt"

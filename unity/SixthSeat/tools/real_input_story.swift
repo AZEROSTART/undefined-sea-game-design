@@ -367,7 +367,23 @@ func slotLabel(_ slot: Int) -> String {
 // ---------- 1. S0 ----------
 record("real-s0-initial", p0["stageId"] as? String == "prologue" && (p0["completion"] as? Int) == 0 && (p0["discoveredCount"] as? Int) == 0 && (p0["rulesExpanded"] as? Bool) == false && (p0["leftPanelExpanded"] as? Bool) == false,
        "snap=\(p0["snapshotId"] ?? "") stage=\(p0["stageId"] ?? "") comp=\(p0["completion"] ?? "")")
-shot("real-story-01-s0.png")
+
+// ---------- 1a. 开场演出：S0 自动播放 5.6s、期间 HUD 隐藏且只有环境声；结束后恢复可操作 ----------
+let aBeforeOpening = audioInfo(p0)
+let pOpenStart = waitProbe(4.0, "opening cinematic started", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    return film == "Opening" && (p["uiEnabled"] as? Bool) == false
+})
+record("real-cinematic-opening-auto-starts-hud-hidden", pOpenStart != nil, "film=\((pOpenStart?["cinematic"] as? [String: Any])?["playing"] ?? "?") uiEnabled=\(pOpenStart?["uiEnabled"] ?? "?")")
+usleep(2_600_000)
+shot("real-story-01a-opening-cinematic.png")
+let pOpenEnd = waitProbe(6.0, "opening cinematic ends restores hud", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    return film == "None" && (p["uiEnabled"] as? Bool) == true
+})
+let aOpenEnd = audioInfo(pOpenEnd)
+record("real-cinematic-opening-plays-through-restores-hud-ambient-only", pOpenEnd != nil && aInt(aOpenEnd, "accepted") == aInt(aBeforeOpening, "accepted") && aInt(aOpenEnd, "bellAccepted") == aInt(aBeforeOpening, "bellAccepted") && aInt(aOpenEnd, "endingAccepted") == aInt(aBeforeOpening, "endingAccepted") && aInt(aOpenEnd, "callbacks") > aInt(aBeforeOpening, "callbacks") && aStr(aOpenEnd, "ending") == "",
+       "film=None uiEnabled=true acceptedDelta=\(aInt(aOpenEnd, "accepted") - aInt(aBeforeOpening, "accepted")) bellDelta=\(aInt(aOpenEnd, "bellAccepted") - aInt(aBeforeOpening, "bellAccepted")) endingDelta=\(aInt(aOpenEnd, "endingAccepted") - aInt(aBeforeOpening, "endingAccepted")) callbacks=\(aInt(aOpenEnd, "callbacks"))")
 
 // ---------- 1b. 实机音频：普通游玩已挂载音频模块，真实输出回调在跑；真实键盘音量/静音 ----------
 let pAudioReady = waitProbe(5.0, "audio callback active", { p in
@@ -405,6 +421,7 @@ let pUnmuted = waitProbe(1.5, "real key M unmute gain restored", { let a = audio
 let aUnmuted = audioInfo(pUnmuted)
 record("real-key-m-unmute-restores-effective-gain", pUnmuted != nil && !aBool(aUnmuted, "muted") && abs(aDouble(aUnmuted, "effectiveGain") - volBefore) < 0.011, "muted=\(aBool(aUnmuted, "muted")) gain=\(aDouble(aUnmuted, "effectiveGain")) volume=\(aDouble(aUnmuted, "volume"))")
 usleep(300_000)
+shot("real-story-01-s0.png")
 
 // ---------- 2. 真实点击 3D 玻璃钟 → 5/6 ----------
 let aBeforeBell1 = audioInfo(readProbe())
@@ -496,11 +513,23 @@ guard clickBell() else { finish(1) }
 let pDanger6 = waitProbe(4.0, "snap.0008", { snapshotIs($0, "snap.0008", 6, "dangerSeated") })
 let dangerFlags = pDanger6.map { ($0["dangerousCompletion"] as? Bool) == true && ($0["storyEnding"] as? Bool) == false && ($0["safeEscapeAchieved"] as? Bool) == false && ($0["discoveredCount"] as? Int) == 0 } ?? false
 record("real-click-bell-danger-6of6-distinct-from-safe-ending", pDanger6 != nil && dangerFlags, "snap=\(pDanger6?["snapshotId"] ?? "?") dangerous=\(pDanger6?["dangerousCompletion"] ?? "?") ending=\(pDanger6?["storyEnding"] ?? "?") discovered=\(pDanger6?["discoveredCount"] ?? "?")")
-usleep(1_250_000)
+let pDangerSync = waitProbe(3.0, "danger cinematic and audio sting synced at start", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    let a = audioInfo(p)
+    return film == "Danger" && aStr(a, "ending") == "danger" && (p["uiEnabled"] as? Bool) == false
+})
+let aDanger = audioInfo(pDangerSync)
+record("real-click-bell-danger-6of6-cinematic-and-sting-start-synced", pDangerSync != nil, "film=Danger ending=\(aStr(aDanger, "ending")) endingAccepted=\(aInt(aDanger, "endingAccepted")) accepted=\(aInt(aDanger, "accepted")) uiEnabled=false")
+usleep(2_350_000)
+shot("real-story-05a-danger-cinematic.png")
+let pDangerRestored = waitProbe(6.0, "danger cinematic ends restores hud", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    return film == "None" && (p["uiEnabled"] as? Bool) == true && (p["snapshotId"] as? String) == "snap.0008" && (p["completion"] as? Int) == 6
+})
+let aDangerRestored = audioInfo(pDangerRestored)
+record("real-cinematic-danger-plays-through-restores-hud", pDangerRestored != nil, "film=None uiEnabled=true snap=\(pDangerRestored?["snapshotId"] ?? "?") accepted=\(aInt(aDangerRestored, "accepted")) errors=\(aInt(aDangerRestored, "errors"))")
+usleep(250_000)
 shot("real-story-05-danger-6of6.png")
-let pDangerAudio = waitProbe(2.0, "danger ending audio active", { aStr(audioInfo($0), "ending") == "danger" })
-let aDanger = audioInfo(pDangerAudio)
-record("real-click-bell-danger-6of6-audio-ending-danger", pDangerAudio != nil, "ending=\(aStr(aDanger, "ending")) accepted=\(aInt(aDanger, "accepted")) anomaly=\(aBool(aDanger, "anomaly"))")
 record("real-click-dock-notebook-danger", clickControl("toggle.notebook", waitFor: { _, q in (q["leftTab"] as? String) == "notebook" }), "fresh hints=\(readProbe()?["freshHints"] ?? "") discovered=\(readProbe()?["discovered"] ?? "")")
 usleep(300_000)
 shot("real-story-06-danger-notebook-zero-routes.png")
@@ -531,10 +560,21 @@ shot("real-story-07-preview-safe-ruling.png")
 guard clickBell() else { finish(1) }
 let pSafe = waitProbe(4.5, "snap.0009", { snapshotIs($0, "snap.0009", 6, "ending") && ($0["storyEnding"] as? Bool) == true && ($0["endingAchieved"] as? Bool) == true && ($0["safeEscapeCurrent"] as? Bool) == true })
 record("real-click-bell-safe-ending-6of6", pSafe != nil && ((pSafe?["dangerousCompletion"] as? Bool) == false), "snap=\(pSafe?["snapshotId"] ?? "?") comp=\(pSafe?["completion"] ?? "?") stage=\(pSafe?["stageId"] ?? "?") ending=\(pSafe?["storyEnding"] ?? "?")")
-let pSafeAudio = waitProbe(2.5, "safe ending audio active", { aStr(audioInfo($0), "ending") == "safe" })
-let aSafe = audioInfo(pSafeAudio)
-record("real-click-bell-safe-ending-6of6-audio-ending-safe", pSafeAudio != nil, "ending=\(aStr(aSafe, "ending")) accepted=\(aInt(aSafe, "accepted"))")
-usleep(1_350_000)
+let pSafeSync = waitProbe(3.0, "escape cinematic and audio sting synced at start", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    let a = audioInfo(p)
+    return film == "Escape" && aStr(a, "ending") == "safe" && (p["uiEnabled"] as? Bool) == false
+})
+let aSafe = audioInfo(pSafeSync)
+record("real-click-bell-safe-ending-6of6-cinematic-and-sting-start-synced", pSafeSync != nil, "film=Escape ending=\(aStr(aSafe, "ending")) endingAccepted=\(aInt(aSafe, "endingAccepted")) accepted=\(aInt(aSafe, "accepted")) uiEnabled=false")
+usleep(2_600_000)
+shot("real-story-08a-escape-cinematic.png")
+let pSafeRestored = waitProbe(7.0, "escape cinematic ends restores hud", { p in
+    let film = (p["cinematic"] as? [String: Any])?["playing"] as? String ?? ""
+    return film == "None" && (p["uiEnabled"] as? Bool) == true && (p["snapshotId"] as? String) == "snap.0009" && (p["completion"] as? Int) == 6 && (p["storyEnding"] as? Bool) == true
+})
+record("real-cinematic-escape-plays-through-restores-hud", pSafeRestored != nil, "film=None uiEnabled=true snap=\(pSafeRestored?["snapshotId"] ?? "?") comp=\(pSafeRestored?["completion"] ?? "?") storyEnding=\(pSafeRestored?["storyEnding"] ?? "?")")
+usleep(300_000)
 if (readProbe()?["storyExpanded"] as? Bool) != true {
     _ = clickControl("toggle.story", waitFor: { _, q in (q["leftTab"] as? String) == "story" })
 }

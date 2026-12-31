@@ -147,6 +147,18 @@ namespace MixiangUnity
                     .Append(",\"streamFrames\":").Append(tap != null ? tap.StreamFrames : 0)
                     .Append(",\"lastControl\":\"").Append(Esc(audio.LastControlMessage)).Append("\"}");
             }
+            sb.Append(",\"uiEnabled\":").Append(ui.enabled ? "true" : "false");
+            sb.Append(",\"cinematic\":");
+            var film = _boot.GetComponent<StoryCinematics>();
+            if (film == null)
+            {
+                sb.Append("null");
+            }
+            else
+            {
+                sb.Append("{\"playing\":\"").Append(Esc(film.Playing.ToString())).Append("\",\"elapsed\":").Append(Num(film.Elapsed))
+                    .Append(",\"duration\":").Append(Num(film.Duration)).Append("}");
+            }
             sb.Append(",\"hintLocked\":[");
             var locked = new List<string>();
             foreach (var id in Mixiang.Rules.Discoveries.RouteIds) if (ui.HintLockNoted(id)) locked.Add("\"" + id + "\"");

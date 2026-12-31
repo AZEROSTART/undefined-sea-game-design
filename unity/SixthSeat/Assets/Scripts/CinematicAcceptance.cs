@@ -32,12 +32,16 @@ namespace MixiangUnity
             var film = boot.GetComponent<StoryCinematics>();
             var c = boot.Controller;
             var view = boot.View;
+            var audio = boot.Audio;
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var badge = view.Glb.ObjectsByEngineId["badge.06"].transform;
             var initial = badge.localRotation;
+            int endingAcceptedBeforeDanger = 0, endingAcceptedBeforeEscape = 0;
+            var acceptedAtOpeningStart = audio != null ? audio.AcceptedVoiceCount : 0;
 
             void Check(string name, bool ok) => report.Check(name, ok,
-                $"{c.Current.SnapshotId} {c.Current.Goal.Completion}/6 {c.Chapter.StageId} film={film.Playing} hash={c.Current.ResultHash.Substring(0,12)}");
+                $"{c.Current.SnapshotId} {c.Current.Goal.Completion}/6 {c.Chapter.StageId} film={film.Playing} hash={c.Current.ResultHash.Substring(0,12)}" +
+                $"{ (audio != null ? $" audioEnding={audio.EndingActive ?? "-"} endingAccepted={audio.EndingAcceptedCount} bellAccepted={audio.BellAcceptedCount}" : " audio=null") }");
             void Ring() => Check("commit", c.SubmitRing());
             bool Restored() => boot.Ui.enabled && film.Playing == Film.None && view.ActiveCamera.enabled &&
                 !view.Keepers.ExternalAttentionActive && badge.localRotation == initial && Camera.allCamerasCount == 1;
@@ -71,6 +75,13 @@ namespace MixiangUnity
                 Directory.CreateDirectory(folder);
                 yield return end;
                 Check("start-" + expected, film.Playing == expected && !boot.Ui.enabled && !camera.enabled);
+                if (expected == Film.Opening)
+                    Check("opening-audio-ambient-only-no-bell-no-ending", audio != null && audio.AcceptedVoiceCount == acceptedAtOpeningStart && audio.BellAcceptedCount == 0
+                        && audio.EndingAcceptedCount == 0 && audio.EndingActive == null && audio.Tap != null && audio.Tap.CallbackCount > 0);
+                else if (expected == Film.Danger)
+                    Check("danger-audio-sting-synced-with-film-start", audio != null && audio.EndingActive == "danger" && audio.EndingAcceptedCount == endingAcceptedBeforeDanger + 1 && audio.AcceptedVoiceCount > 0);
+                else if (expected == Film.Escape)
+                    Check("escape-audio-sting-synced-with-film-start", audio != null && audio.EndingActive == "safe" && audio.EndingAcceptedCount == endingAcceptedBeforeEscape + 1 && audio.AcceptedVoiceCount > 0);
                 float seconds = film.Duration;
                 while (film.Playing == expected && count < fps * 8)
                 {
@@ -114,6 +125,7 @@ namespace MixiangUnity
             Check("seated-preview-only", preview.WouldBeDangerous && c.Current.Goal.Completion == 5 && Restored());
             c.SetSelected("cup.06");
             yield return new WaitForSeconds(6);
+            endingAcceptedBeforeDanger = audio != null ? audio.EndingAcceptedCount : 0;
             Ring();
             Check("danger", c.Chapter.DangerousCompletion && !c.Chapter.StoryEnding);
             yield return Record(Film.Danger);
@@ -124,6 +136,7 @@ namespace MixiangUnity
             preview = c.Preview();
             yield return null;
             Check("escape-preview-only", preview.WouldBeEnding && !c.Chapter.StoryEnding && Restored());
+            endingAcceptedBeforeEscape = audio != null ? audio.EndingAcceptedCount : 0;
             Ring();
             Check("legal-leave", c.Chapter.StoryEnding && c.Chapter.LegalSafeLeave && !c.Chapter.OperatorSeated);
             yield return Record(Film.Escape);
@@ -134,37 +147,54 @@ namespace MixiangUnity
             yield return null;
             Check("free", c.Chapter.EndingAchieved && !c.Chapter.StoryEnding && Restored());
             c.JumpToSnapshot(seated.SnapshotId);
+            var endingAccBeforeReenterDanger = audio != null ? audio.EndingAcceptedCount : 0;
             Ring();
             yield return null;
             Check("reenter-danger", film.Playing == Film.Danger);
+            Check("danger-reenter-audio-sting-synced", audio != null && audio.EndingActive == "danger" && audio.EndingAcceptedCount == endingAccBeforeReenterDanger + 1);
+            var endingAccBeforeSkip = audio != null ? audio.EndingAcceptedCount : 0;
             yield return Keypress(Key.Escape);
             Check("escape-key", Restored() && c.Chapter.DangerousCompletion && view.ActiveCameraName == "Survey");
+            Check("escape-skip-keeps-ending-audio-state", audio != null && audio.EndingActive == "danger" && audio.EndingAcceptedCount == endingAccBeforeSkip && audio.AudioErrorCount == 0);
             c.JumpToSnapshot(seated.SnapshotId);
             Ring();
             yield return null;
+            var cancelledUndoBefore = audio != null ? audio.EndingCancelledByUndoCount : 0;
+            var stoppedUndoBefore = audio != null ? audio.StoppedVoicesByUndoCount : 0;
             yield return Keypress(Key.Z);
             Check("undo-mid-shot", c.Current.SnapshotId == seated.SnapshotId && Restored());
+            Check("undo-mid-shot-audio-stops-ending-synced", audio != null && film.Playing == Film.None && audio.EndingActive == null
+                && audio.EndingCancelledByUndoCount > cancelledUndoBefore && audio.StoppedVoicesByUndoCount > stoppedUndoBefore);
+            var endingAccAtJump = audio != null ? audio.EndingAcceptedCount : 0;
             c.JumpToSnapshot(danger.SnapshotId);
             yield return null;
             Check("jump-no-replay", Restored());
+            Check("jump-no-replay-audio-no-ending-sting", audio != null && audio.EndingActive == null && audio.EndingAcceptedCount == endingAccAtJump);
             Rule(c,1,SubjSeatedGuest,CondIsRetainedCupOwner,ActBecomeNonexistent);
             c.SetNonexistentUnlock(true);
             c.SetGrayLN(true);
+            var endingAccBeforeReenterEscape = audio != null ? audio.EndingAcceptedCount : 0;
             Ring();
             yield return null;
             Check("reenter-escape", film.Playing == Film.Escape);
+            Check("escape-reenter-audio-sting-synced", audio != null && audio.EndingActive == "safe" && audio.EndingAcceptedCount == endingAccBeforeReenterEscape + 1);
             boot.Ui.PerformContinueExploring();
             Check("continue-mid-shot", c.Chapter.EndingAchieved && Restored());
+            Check("continue-mid-shot-audio-no-errors", audio != null && audio.AudioErrorCount == 0 && audio.UnknownCueCount == 0);
             c.JumpToSnapshot(seated.SnapshotId);
             Ring();
             yield return null;
+            var bellBeforeSpace = audio != null ? audio.BellAcceptedCount : 0;
             yield return Keypress(Key.Space);
             Check("space-no-extra-ring", Restored() && c.Current.Round == 8);
+            Check("space-skip-no-extra-bell-sound", audio != null && audio.BellAcceptedCount == bellBeforeSpace);
             c.JumpToSnapshot(seated.SnapshotId);
             Ring();
             yield return null;
+            var restartStoppedBefore = audio != null ? audio.StoppedVoicesByRestartCount : 0;
             yield return Keypress(Key.Backspace);
             Check("restart-mid-shot", c.Current.Round == 0 && Restored());
+            Check("restart-mid-shot-audio-stops-ending-synced", audio != null && audio.EndingActive == null && !audio.AnomalyActive && audio.StoppedVoicesByRestartCount > restartStoppedBefore);
             Rule(c,1,SubjAnySeat,CondSeatEmpty,ActBecomeGuest);
             Rule(c,2,SubjGuestUnseatedSeat,CondNone,ActSeatAtSelf);
             Rule(c,3,SubjAnyCup,CondCupCorrespondsSeat,ActBelongSeatedGuest);
@@ -173,6 +203,7 @@ namespace MixiangUnity
             yield return null;
             Check("sandbox-six", c.Chapter.SandboxComplete && !c.Chapter.StoryEnding && !c.Chapter.DangerousCompletion &&
                 c.Cues.Has(CueKinds.SandboxCompleted) && Restored());
+            Check("sandbox-audio-plays-without-cinematic-film", audio != null && film.Playing == Film.None && audio.EndingActive == "sandbox");
             yield return end;
             SaveFrame(Path.Combine(output, "Sandbox.jpg"));
             InputSystem.RemoveDevice(keyboard);
