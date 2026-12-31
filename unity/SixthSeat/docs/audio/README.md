@@ -4,8 +4,8 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `mixiang-demo-real-input.mp4` | **带声音实机录屏**（67.6s，H.264 1724×1188 + AAC 160k 48kHz 立体声，约 9.5 MB）：Swift `CGEvent` 真实鼠标/键盘在重建 macOS Player 上走完主线（S0 → 敲钟 5/6 → 保留异常 → 预演静默 → 实验一/二/三/证认 → 危险 6/6 → 安全结局 6/6 → 继续探索 → 重开/撤销），并包含 `[`/`]` 音量与 `M` 静音真实按键。画面为窗口实拍（`screencapture -v -l`），声音为同一局 Player 最终混合输出连续写出（`-mixiang-audio-record`），由 ffmpeg 以同一起点信号对齐合成。真实输入 60/0；详见 `docs/reports/demo-recording-summary.txt`、`demo-recording-ffmpeg-analysis.txt`、`real-input-story-evidence.json` |
-| `mixiang-demo-real-input-poster.png` | 上述录屏 5s 处的封面帧（5/6 已保留异常、诊断页与四槽规则同屏） |
+| `mixiang-demo-real-input.mp4` | **带声音实机录屏**（82.50s，H.264 1724×1188 + AAC 160k 48kHz 立体声，约 13.5 MB）：Swift `CGEvent` 真实鼠标/键盘在整合构建的 macOS Player 上走完主线（开场演出 5.6s → S0 → 敲钟 5/6 → 保留异常 → 预演静默 → 实验一/二/三/证认 → 危险 6/6 演出 5s → 安全结局 6/6 演出 6s → 继续探索 → 重开/撤销），并包含 `[`/`]` 音量与 `M` 静音真实按键。画面为窗口实拍（`screencapture -v -l`），声音为同一局 Player 最终混合输出连续写出（`-mixiang-audio-record`），由 ffmpeg 以同一起点信号对齐合成。真实输入 67/0；详见 `docs/reports/demo-recording-summary.txt`、`demo-recording-ffmpeg-analysis.txt`、`real-input-story-evidence.json` |
+| `mixiang-demo-real-input-poster.png` | 上述录屏 5s 处的封面帧（开场演出末段） |
 | `mixiang-audio-preview.m4a` | 25.16s 短试听，AAC 160k / 48kHz 立体声（推荐直接播放） |
 | `mixiang-audio-preview.wav` | 同一内容的无损 PCM s16le 母本，约 4.8 MB |
 | `mixiang-audio-preview-waveform.png` | ffmpeg `showwavespic` 生成的 1400×360 双声道波形图 |

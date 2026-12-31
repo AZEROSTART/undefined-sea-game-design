@@ -1,0 +1,14 @@
+=== MIXIANG_DEMO_RECORDING_SUMMARY_BEGIN ===
+recording=docs/audio/mixiang-demo-real-input.mp4
+poster=docs/audio/mixiang-demo-real-input-poster.png
+screens=docs/screenshots/real-story-*.png (13 screenshots incl. opening/danger/escape cinematic frames)
+evidence=docs/reports/real-input-story-evidence.json
+log=docs/reports/real-input-story.log
+analysis=docs/reports/demo-recording-ffmpeg-analysis.txt
+video.durationSeconds=82.500000
+video.bytes=13553529
+realInput.passed=67
+realInput.failed=0
+raw.video=Logs/real-demo/real-input-raw.mov (not committed)
+raw.audio=Logs/real-demo/real-input-audio.wav (not committed)
+=== MIXIANG_DEMO_RECORDING_SUMMARY_END ===

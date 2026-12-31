@@ -1,0 +1,51 @@
+=== MIXIANG_DEMO_RECORDING_ANALYSIS_BEGIN ===
+source.video=window capture (screencapture -v -l windowId) of the rebuilt macOS Player, 1500x900 logical
+source.audio=Player post-mix output tap (AudioListener.OnAudioFilterRead passthrough, 48kHz stereo, default volume 0.8)
+mux=ffmpeg libx264 yuv420p CRF24 + AAC 160k, audio stream started by marker file when window recording began
+--- probe: docs/audio/mixiang-demo-real-input.mp4
+index=0
+codec_name=h264
+codec_type=video
+width=1724
+height=1188
+r_frame_rate=120/1
+index=1
+codec_name=aac
+codec_type=audio
+sample_rate=48000
+channels=2
+r_frame_rate=0/0
+duration=82.500000
+size=13553529
+bit_rate=1314281
+--- audio ebur128 + true peak (mp4 AAC track)
+  Integrated loudness:
+    I:         -27.1 LUFS
+    Threshold: -37.0 LUFS
+  Loudness range:
+    LRA:         7.8 LU
+    Threshold: -47.0 LUFS
+  True peak:
+    Peak:       -7.3 dBFS
+    Peak:       -7.3 dBFS
+--- audio astats (mp4 AAC track)
+[Parsed_astats_0 @ 0xaaac40a80] DC offset: 0.003100
+[Parsed_astats_0 @ 0xaaac40a80] Peak level dB: -7.339638
+[Parsed_astats_0 @ 0xaaac40a80] RMS level dB: -28.254682
+[Parsed_astats_0 @ 0xaaac40a80] Flat factor: 0.000000
+[Parsed_astats_0 @ 0xaaac40a80] Peak count: 2
+[Parsed_astats_0 @ 0xaaac40a80] Abs Peak count: 1
+[Parsed_astats_0 @ 0xaaac40a80] DC offset: 0.003126
+[Parsed_astats_0 @ 0xaaac40a80] Peak level dB: -7.329899
+[Parsed_astats_0 @ 0xaaac40a80] RMS level dB: -28.240147
+[Parsed_astats_0 @ 0xaaac40a80] Flat factor: 0.000000
+[Parsed_astats_0 @ 0xaaac40a80] Peak count: 2
+[Parsed_astats_0 @ 0xaaac40a80] Abs Peak count: 1
+[Parsed_astats_0 @ 0xaaac40a80] DC offset: 0.003126
+[Parsed_astats_0 @ 0xaaac40a80] Peak level dB: -7.329899
+[Parsed_astats_0 @ 0xaaac40a80] RMS level dB: -28.247409
+[Parsed_astats_0 @ 0xaaac40a80] Flat factor: 0.000000
+--- audio silencedetect -55dB (mp4 AAC track; mute test yields short near-silent gap)
+--- real-input evidence summary (docs/reports/real-input-story-evidence.json)
+recording.video=true recording.audioWav=true
+=== MIXIANG_DEMO_RECORDING_ANALYSIS_END ===
