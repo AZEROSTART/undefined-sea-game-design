@@ -18,6 +18,7 @@ namespace MixiangUnity
         public GlbLoadResult Glb { get; private set; }
         public ManifestData Manifest { get; private set; }
         public GameController Controller { get; private set; }
+        public KeeperMotion Keepers { get; private set; }
         public CupViewAnimator Animator { get; private set; }
         public string ActiveCameraName { get; private set; } = "Hero";
         public Camera ActiveCamera { get; private set; }
@@ -62,6 +63,7 @@ namespace MixiangUnity
                 _bellBaseScale = bell.transform.localScale.x;
             }
             Animator = new CupViewAnimator(manifest);
+            Keepers = new KeeperMotion(Glb, manifest);
             Cup06RestWorld = GltfToUnity.Position(manifest.ById["cup.06"].Rest);
             Loaded = true;
         }
@@ -205,12 +207,14 @@ namespace MixiangUnity
             if (t.Animate && t.Next != null)
             {
                 Animator.ApplySubmit(t.Prev, t.Next, t.Trace, now);
+                Keepers.Transition(t, now);
                 _bellPulses = PoseMath.BellEventTimes(t.Trace, now + 0.04);
                 _activeBellStart = null;
             }
             else
             {
                 Animator.ResetFromWorld(t.Next, now);
+                Keepers.Reset(t.Next, now);
                 _bellPulses.Clear();
                 _activeBellStart = null;
                 ResetBellPose();
@@ -221,6 +225,7 @@ namespace MixiangUnity
         {
             if (!Loaded) return;
             Animator.ResetFromWorld(snapshot, Time.timeAsDouble);
+            Keepers.Reset(snapshot, Time.timeAsDouble);
             _bellPulses.Clear();
             _activeBellStart = null;
             ResetBellPose();
@@ -292,6 +297,8 @@ namespace MixiangUnity
                 node.transform.localRotation = GltfToUnity.Quaternion(st.Quaternion);
             }
 
+            Keepers.Sample(now, Controller?.SelectedId, Controller?.Current.World.FocusId,
+                sample.TryGetValue("cup.06", out var sixth) && sixth.Anomaly && sixth.HoverWeight > .04);
             UpdateBell(now);
             UpdateIndicators(now, sample);
         }

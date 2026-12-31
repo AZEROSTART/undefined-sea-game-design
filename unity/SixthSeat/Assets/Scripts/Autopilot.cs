@@ -131,11 +131,11 @@ namespace MixiangUnity
                 $"snap={bellSnap.SnapshotId} round={bellSnap.Round} completion={bellSnap.Goal.Completion} hash={bellSnap.ResultHash.Substring(0, 12)} repeat={referenceBellHash.Substring(0, 12)} raise={string.Join(",", raise1)}");
             report.Check("first-ring-no-anomaly-before-open-is-false", bellSnap.Goal.SeatStatus.TryGetValue("seat.06", out var seat06St) && !seat06St.Resolved && seat06St.Reason == "EmptySeatNoLegalLeave",
                 $"seat.06 resolved={seat06St?.Resolved} reason={seat06St?.Reason}");
-            // 动画中段（0.30s）采样真实 transform：前五杯应错峰举杯，第六杯尚未升空。
-            yield return Wait(0.30);
+            // 伸手握柄后采样真实 transform，第一杯已升、第五杯仍在碟上。
+            yield return Wait(0.65);
             report.Check("raise-animation-staggered-in-player", CupLift(view, assets, "cup.01") > 0.005f && CupLift(view, assets, "cup.05") < 1e-4f,
-                $"t+0.30s cup01Lift={CupLift(view, assets, "cup.01"):F4} cup05Lift={CupLift(view, assets, "cup.05"):F4}");
-            yield return Wait(1.25);
+                $"t+0.65s cup01Lift={CupLift(view, assets, "cup.01"):F4} cup05Lift={CupLift(view, assets, "cup.05"):F4}");
+            yield return Wait(0.90);
             var lifts = PoseMath.CupIds.Select(id => CupLift(view, assets, id)).ToArray();
             var firstFiveLifted = lifts.Take(5).All(v => Math.Abs(v - 0.385f) < 0.002f);
             var cup06Hover = lifts[5];
