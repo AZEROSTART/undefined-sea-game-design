@@ -156,7 +156,7 @@ unity/SixthSeat/
 | Editor 控制实测（集成分支新 HUD + 黑雾，Input System 真实输入） | `python3 tools/verify_editor_control.py`（Input System 真实指针/键盘；Glass Box 编译恢复，1500×900 / 1280×800 / 1024×768 三尺寸 × 双机位六杯+钟、规则 A 两响 5/6→6/6、撤销/重开、展开折叠、透明区不吞点击、截图） | **479 / 0**，36 张真实尺寸截图（3 尺寸 × 12 张），Editor 清理退出 | `docs/editor-control/run-summary.json`、`docs/editor-control/screenshots/`、`docs/editor-control/evidence/` |
 | 图形 Editor Play（507ca37 发布基线历史证据，旧版人物） | `RunEditorPlaythrough`（非批处理 GUI） | **PASS 60 / 0**，11 张 Game 视图截图（691×344） | `docs/reports/editor-play-report.txt`、`docs/screenshots/editor-play-*.png` |
 | 真实系统级输入回归（507ca37 发布基线历史证据，旧版人物） | Swift `CGEvent` `.cghidEventTap` + `screencapture` 驱动发布构建 | 1500×900 全流程与 1280×800 / 1024×768 双机位 `cup.05` 点选/重开均通过 | `docs/reports/real-input-regression.md`、`docs/screenshots/real-*.png` |
-| **剧情全量验收（本分支）** | `tools/verify_story.sh` → 播放器 `-mixiang-story-acceptance -mixiang-story-scope all`（1500×900） | **PASS 108 / 0**（主线 10 快照、A–D/H1–H3/X1–X2/W、反例、预演、回溯分叉、确定性回放；30 张 `story-*.png`） | `docs/reports/player-story-acceptance-1500x900.txt`、`docs/reports/story-acceptance-summary.md` |
+| **剧情全量验收（本分支）** | `tools/verify_story.sh` → 播放器 `-mixiang-story-acceptance -mixiang-story-scope all`（1500×900） | **PASS 108 / 0**（主线 10 快照、A–D/H1–H3/X1–X2/W、反例、预演、回溯分叉、确定性回放；12 张 1500×900 `story-*.png`，另两尺寸各 9 张） | `docs/reports/player-story-acceptance-1500x900.txt`、`docs/reports/story-acceptance-summary.md` |
 | **三尺寸主线验收（本分支）** | 播放器 `-mixiang-story-acceptance -mixiang-story-scope mainline`（1280×800 / 1024×768） | 各 **PASS 47 / 0**；四槽填满+例外行 `overflow=false`、52 个控件全在面板内 | `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`、`docs/screenshots/story-1280x800-*.png` / `story-1024x768-*.png` |
 | **真实系统级输入主线（本分支）** | `tools/real_input_story.sh`（Swift CGEvent `.cghidEventTap` + `screencapture` + 只读探针） | **PASS 47 / 0**（真实鼠标点 3D 钟、底坞、滚动面板按钮、四槽 52 控件；真实键盘 `Backspace/Space/Z`） | `docs/reports/real-input-story-evidence.json`、`real-input-story.log`、`docs/screenshots/real-story-01..10-*.png` |
 | 既有播放器回归复跑（最终构建） | `-mixiang-autoplay` 1500×900 / 1280×800 / 1024×768；`-mixiang-keeper-acceptance`（含双轨帧） | **60/0、49/0、49/0；45/0** | `docs/reports/player-autoplay-*-story-rerun.txt`、`keeper-acceptance-story-rerun.txt` |
@@ -259,7 +259,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 | ![](docs/screenshots/story-replay-01-timeline-fork.png) 时间线回溯与分叉 `branch:snap.0011`，旧分支保留 | ![](docs/screenshots/real-story-09-free-continue.png) 继续探索：新轮 5/6 的 `free` 阶段保留结局记录 |
 | ![](docs/screenshots/story-1024x768-mainline-06-safe-ending.png) 1024×768 安全结局（左侧文字正常换行、四槽不溢出） | ![](docs/screenshots/real-story-10-notebook-no-spoilers.png) S0 手记不剧透（标题/观察/含义/二层线索均未显示） |
 
-其余 `story-*.png`（30 张）、`story-1280x800-*.png` / `story-1024x768-*.png`（各 9 张）见 `docs/screenshots/`；索引与逐项说明见 `docs/reports/story-acceptance-summary.md`。
+1500×900 共 12 张（`story-s0-*`、`story-mainline-*`、`story-replay-*`、`story-route-*`）；`story-1280x800-*.png` / `story-1024x768-*.png` 各 9 张；合计 30 张 `story-*.png` 见 `docs/screenshots/`。索引与逐项说明见 `docs/reports/story-acceptance-summary.md`。
 
 ## 6. 局限与未验证项（如实说明）
 
@@ -296,7 +296,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - `docs/reports/player-story-acceptance-1280x800.txt`、`player-story-acceptance-1024x768.txt`：三尺寸主线验收各 **47/0**。
 - `docs/reports/real-input-story-evidence.json`、`real-input-story.log`：Swift CGEvent 真实系统级输入主线 **47/0** 的结构化证据与完整日志（截图 `docs/screenshots/real-story-01..10-*.png`）。
 - `docs/reports/player-autoplay-*-story-rerun.txt`、`keeper-acceptance-story-rerun.txt`：既有自动巡检（60/0、49/0、49/0）与五人动作验收（45/0）在最终构建上的回归复跑。
-- `docs/screenshots/story-*.png`：播放器剧情验收截图（1500×900 30 张、1280×800 9 张、1024×768 9 张）。
+- `docs/screenshots/story-*.png`：播放器剧情验收截图（1500×900 12 张、1280×800 9 张、1024×768 9 张，共 30 张）。
 - `docs/reports/ui-fog-integration-report.md`：本次集成分支（`f94c2e9` + `adf8549` UI 增量）的改动边界、Editor 三尺寸 479/0、Player 构建与自动巡检结果、新界面+黑雾截图索引与播放器位置。
 - `docs/reports/editor-selftest-report.txt`：62 项无画面集成自检（含 `replay-verifier-ok diffs=0 checked=24774`、`fixture-bell-5of6-result-hash`、`fixture-combo-a-result-hashes`）。
 - `docs/reports/editor-render-report.txt`：13 项编辑器 URP 离屏出图验证（S0 / 5/6 异常 / 组合 A 5/6 / 6/6 / Survey）。

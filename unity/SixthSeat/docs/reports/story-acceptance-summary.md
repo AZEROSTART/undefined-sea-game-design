@@ -63,7 +63,7 @@
 
 | 验证 | 入口 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| 1500×900 完整剧情 + 十条路线 + 反例 + 回放 | `-mixiang-story-acceptance -mixiang-story-scope all`（播放器） | **PASS 108 / 0** | `player-story-acceptance-1500x900.txt`；`docs/screenshots/story-*.png`（30 张） |
+| 1500×900 完整剧情 + 十条路线 + 反例 + 回放 | `-mixiang-story-acceptance -mixiang-story-scope all`（播放器） | **PASS 108 / 0** | `player-story-acceptance-1500x900.txt`；`docs/screenshots/story-*.png`（1500×900 12 张，另两尺寸各 9 张） |
 | 1280×800 主线 + 四槽/五页签布局 | `-mixiang-story-acceptance -mixiang-story-scope mainline`（播放器） | **PASS 47 / 0** | `player-story-acceptance-1280x800.txt`；`story-1280x800-*.png`（9 张） |
 | 1024×768 主线 + 四槽/五页签布局 | 同上 | **PASS 47 / 0** | `player-story-acceptance-1024x768.txt`；`story-1024x768-*.png`（9 张） |
 | 真实系统级 CGEvent 主线（1500×900） | `sh tools/real_input_story.sh`（Swift `.cghidEventTap` 真实鼠标/键盘 + `screencapture` + 只读探针） | **PASS 47 / 0** | `real-input-story-evidence.json`、`real-input-story.log`、`real-story-01..10-*.png` |
