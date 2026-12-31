@@ -64,6 +64,10 @@ namespace MixiangUnity
                 {
                     Application.targetFrameRate = 60;
                     QualitySettings.vSyncCount = 1;
+                    gameObject.AddComponent<StoryCinematics>().Bind(this);
+                    var capture = AutopilotRunner.ArgValue(args, "-mixiang-cinematic-check");
+                    if (!Application.isEditor && !string.IsNullOrEmpty(capture))
+                        StartCoroutine(CinematicAcceptance.Run(this, capture, AutopilotRunner.HasFlag(args, "-mixiang-contact") ? 5 : 30));
                     var probePath = AutopilotRunner.ArgValue(args, "-mixiang-state-probe");
                     if (!string.IsNullOrEmpty(probePath))
                     {
