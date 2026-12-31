@@ -1,0 +1,252 @@
+{
+  "app": "<build>/SixthSeat.app",
+  "axTrusted": true,
+  "failed": 0,
+  "passed": 47,
+  "steps": [
+    {
+      "detail": "bounds=(762.0,438.0,750.0x482.0) id=40641 axTrusted=true",
+      "name": "window-found-and-raised",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0000 stage=prologue comp=0",
+      "name": "real-s0-initial",
+      "ok": true
+    },
+    {
+      "detail": "1191814 bytes",
+      "name": "screenshot:real-story-01-s0.png",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0001 comp=5 stage=retain",
+      "name": "real-click-3d-bell-first-ring-5of6-retain",
+      "ok": true
+    },
+    {
+      "detail": "1536665 bytes",
+      "name": "screenshot:real-story-02-retain-5of6.png",
+      "ok": true
+    },
+    {
+      "detail": "leftTab=diagnostics",
+      "name": "real-click-dock-diagnostics",
+      "ok": true
+    },
+    {
+      "detail": "evidence=cup.06 stage=nearest",
+      "name": "real-click-retain-evidence",
+      "ok": true
+    },
+    {
+      "detail": "rulesExpanded=1",
+      "name": "real-click-dock-rules-expanded",
+      "ok": true
+    },
+    {
+      "detail": "label=任一杯子 → 属于 最近的宾客。",
+      "name": "real-clicks-build-nearest-slot2",
+      "ok": true
+    },
+    {
+      "detail": "leftTab=preview",
+      "name": "real-click-dock-preview",
+      "ok": true
+    },
+    {
+      "detail": "preview={\n    baseCompletion = 5;\n    baseSnapshotId = \"snap.0001\";\n    ok = 1;\n    previewCompletion = 5;\n    silentOpen = 0;\n    stageId = seatMaster;\n    wouldBeDangerous = 0;\n    wouldBeEnding = 0;\n    wouldBeSix = 0;\n} snap=snap.0001",
+      "name": "real-click-preview-ring-no-side-effect",
+      "ok": true
+    },
+    {
+      "detail": "1305969 bytes",
+      "name": "screenshot:real-story-03-preview-nearest.png",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0002 stage=seatMaster",
+      "name": "real-click-bell-nearest-5of6-seatMaster",
+      "ok": true
+    },
+    {
+      "detail": "labels=若主体没有主人（无主）：任一杯子 → 属于 对应的席位。 | 任一杯子 → 跟随 对应席位的席主。 | 若主体对应席位为空：任一杯子 → 跟随 输入源。",
+      "name": "real-clicks-build-seat-master-three-slots",
+      "ok": true
+    },
+    {
+      "detail": "controls=52 overflow=false",
+      "name": "real-input-rules-panel-four-slots-fits",
+      "ok": true
+    },
+    {
+      "detail": "1163533 bytes",
+      "name": "screenshot:real-story-04-four-slots-seat-master.png",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0003 stage=reflection",
+      "name": "real-click-bell-seat-master-5of6-reflection",
+      "ok": true
+    },
+    {
+      "detail": "label=若主体与某杯对应（绑定 cup）且所绑定杯的对应席为空：任一倒影 → 显示 所绑定杯的跟随目标。",
+      "name": "real-clicks-build-reflection-slot2",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0004 stage=proof",
+      "name": "real-click-bell-reflection-5of6-proof-stage",
+      "ok": true
+    },
+    {
+      "detail": "label=若保留证据类型为无主：任一杯子 → 属于 其倒影映照的对象。",
+      "name": "real-clicks-build-proof-slot2",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0005 stage=registration",
+      "name": "real-click-bell-proof-5of6-registration-stage",
+      "ok": true
+    },
+    {
+      "detail": "cleared=(\n        {\n        action = 0;\n        cond1 = 0;\n ",
+      "name": "real-click-clear-slot2",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0006 stage=danger",
+      "name": "real-click-bell-registration-5of6-danger-stage",
+      "ok": true
+    },
+    {
+      "detail": "label=若主体身份含宾客：操作者 → 入席 自己杯子对应的席位。",
+      "name": "real-clicks-build-danger-slot2",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0007 stage=dangerSeated",
+      "name": "real-click-bell-danger-5of6-seated",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0008 dangerous=1 ending=0 discovered=0",
+      "name": "real-click-bell-danger-6of6-distinct-from-safe-ending",
+      "ok": true
+    },
+    {
+      "detail": "1262565 bytes",
+      "name": "screenshot:real-story-05-danger-6of6.png",
+      "ok": true
+    },
+    {
+      "detail": "fresh hints= discovered=",
+      "name": "real-click-dock-notebook-danger",
+      "ok": true
+    },
+    {
+      "detail": "1376430 bytes",
+      "name": "screenshot:real-story-06-danger-notebook-zero-routes.png",
+      "ok": true
+    },
+    {
+      "detail": "leftTab=diagnostics",
+      "name": "real-click-dock-diagnostics-again",
+      "ok": true
+    },
+    {
+      "detail": "unlock=1",
+      "name": "real-click-unlock-nonexistent",
+      "ok": true
+    },
+    {
+      "detail": "grayLN=1",
+      "name": "real-click-toggle-grayLN",
+      "ok": true
+    },
+    {
+      "detail": "label=若主体是保留杯的主人：已入席的宾客 → 成为 不存在者。 error=",
+      "name": "real-clicks-build-ruling-slot2",
+      "ok": true
+    },
+    {
+      "detail": "leftTab=preview",
+      "name": "real-click-dock-preview-again",
+      "ok": true
+    },
+    {
+      "detail": "preview={\n    baseCompletion = 6;\n    baseSnapshotId = \"snap.0008\";\n    ok = 1;\n    previewCompletion = 6;\n    silentOpen = 0;\n    stageId = ending;\n    wouldBeDangerous = 0;\n    wouldBeEnding = 1;\n    wouldBeSix = 1;\n} snap=snap.0008",
+      "name": "real-click-preview-ruling-would-end-safe-current-unchanged",
+      "ok": true
+    },
+    {
+      "detail": "1330543 bytes",
+      "name": "screenshot:real-story-07-preview-safe-ruling.png",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0009 comp=6 stage=ending ending=1",
+      "name": "real-click-bell-safe-ending-6of6",
+      "ok": true
+    },
+    {
+      "detail": "1329081 bytes",
+      "name": "screenshot:real-story-08-safe-ending.png",
+      "ok": true
+    },
+    {
+      "detail": "action=continue",
+      "name": "real-click-continue-exploring",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0010 comp=5 stage=free endingAchieved=1 safeCurrent=0",
+      "name": "real-click-continue-open-round-free-stage-keeps-ending-record",
+      "ok": true
+    },
+    {
+      "detail": "1326137 bytes",
+      "name": "screenshot:real-story-09-free-continue.png",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0000 comp=0 stage=prologue",
+      "name": "real-key-backspace-restart-to-s0",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0001 comp=5 stage=retain",
+      "name": "real-key-space-rings-baseline-5of6",
+      "ok": true
+    },
+    {
+      "detail": "snap=snap.0000 comp=0",
+      "name": "real-key-z-undo-back-to-s0",
+      "ok": true
+    },
+    {
+      "detail": "leftTab=notebook",
+      "name": "real-click-notebook-at-s0",
+      "ok": true
+    },
+    {
+      "detail": "hintLocked=[\"A\"] hints={\n    A = 1;\n    B = 1;\n    C = 1;\n    D = 1;\n    H1 = 1;\n    H2 = 1;\n    H3 = 1;\n    W = 1;\n    X1 = 1;\n    X2 = 1;\n}",
+      "name": "real-click-locked-hint-shows-no-spoiler-note",
+      "ok": true
+    },
+    {
+      "detail": "1396765 bytes",
+      "name": "screenshot:real-story-10-notebook-no-spoilers.png",
+      "ok": true
+    }
+  ],
+  "time": "2026-12-31T11:58:24Z",
+  "tool": "CGEvent(.cghidEventTap) real mouse/keyboard on rebuilt macOS Player + read-only -mixiang-state-probe",
+  "window": {
+    "h": 482,
+    "id": 40641,
+    "w": 750,
+    "x": 762,
+    "y": 438
+  }
+}

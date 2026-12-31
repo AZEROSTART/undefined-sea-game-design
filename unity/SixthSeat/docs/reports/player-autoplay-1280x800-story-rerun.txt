@@ -1,0 +1,126 @@
+﻿=== MIXIANG_UNITY_AUTOPLAY_BEGIN ===
+INFO  unityVersion=6000.7.1f1 platform=OSXPlayer isEditor=False isBatchMode=False backend=Player
+INFO  screen=1280x800 graphicsDevice=Apple M5 (Metal)
+INFO  renderPipeline=UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset PC_RPAsset
+INFO  streamingDir=Assets/StreamingAssets/Mixiang
+SELFTEST  PASS  assets-load  [manifestNodes=31 engineIds=25 (6 saucers have no engineId) initialObjects=32 fixtureVersion=1 seed=20261229]
+SELFTEST  PASS  replay-verifier-ok  [diffs=0 checked=24774]
+SELFTEST  PASS  replay-verifier-checked-24774  [checked=24774 comboA=1843 initialWorld=292]
+SELFTEST  PASS  fixture-bell-5of6-result-hash  [hash=740341b3f4bc completion=5]
+SELFTEST  PASS  fixture-combo-a-result-hashes  [first=ca0424ff975c/5 second=035e3c6ff4b5/6]
+SELFTEST  PASS  glb-cameras-hero-survey  [Hero,Survey]
+SELFTEST  PASS  glb-mesh-nodes-31  [meshNodes=31]
+SELFTEST  PASS  glb-materials-42  [materials=42]
+SELFTEST  PASS  glb-triangles-284352  [triangles=284352 vertices=151753]
+SELFTEST  PASS  glb-engine-ids  [mappedIds=25]
+SELFTEST  PASS  glb-crystal-transparent  [surface=1 alpha=0.380]
+SELFTEST  PASS  glb-smoked-quartz-transparent  [surface=1 alpha=0.530]
+SELFTEST  PASS  glb-shader-is-urp-lit  [Universal Render Pipeline/Lit]
+SELFTEST  PASS  glb-table-bounds-match-manifest  [loadedMin=(-2.66, -0.50, -2.66) loadedMax=(2.66, 0.01, 2.66) manifestMin=(-2.66, -0.50, -2.66) manifestMax=(2.66, 0.01, 2.66)]
+SELFTEST  PASS  glb-table-go-transform  [pos=(0.00, 1.56, 0.00) active=True]
+SELFTEST  PASS  camera-Hero-looks-at-table  [pos=(0.00,6.10,-14.00) dot=0.9937]
+SELFTEST  PASS  camera-Hero-fov  [yfovDeg=24.86]
+SELFTEST  PASS  camera-Survey-looks-at-table  [pos=(1.00,16.00,-5.00) dot=0.9996]
+SELFTEST  PASS  camera-Survey-fov  [yfovDeg=30.96]
+SELFTEST  PASS  quaternion-mirror-conjugation  [err=2.67E-008 gltfRot=(0.4595,-0.3288,0.4251) mirrored=(0.4595,-0.3288,-0.4251) unity=(0.4595,-0.3288,-0.4251) qn=(0.0833,0.0165,0.1931,0.9775)]
+SELFTEST  PASS  combo-a-draft-matches-fixture-structure  [baseline + A.R1 + A.R2 + A.R3]
+SELFTEST  PASS  combo-a-draft-validator-zero-issues  [issues=0]
+SELFTEST  PASS  rule-draft-roundtrip
+SELFTEST  INFO  combo-a slot labels: 槽1 每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。 | 槽2 若该席位没有入席者：任一席位 → 成为 宾客。 | 槽3 具有宾客身份且未入席的席位 → 入席 自己。 | 槽4 若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。
+SELFTEST  PASS  s0-hash-matches-fixture  [hash=c3477da0a930 round=0 completion=0 slots:1基线+3空]
+SELFTEST  PASS  focus-six-cups-real-observe-events  [cup.06 focusId=cup.06]
+SELFTEST  PASS  clear-focus-creates-snapshot  [snapshot=snap.0007 focus=null]
+SELFTEST  PASS  ring-baseline-accepted  [prev=snap.0000]
+SELFTEST  PASS  first-ring-5of6-from-engine  [round=1 completion=5 snapshot=snap.0001]
+SELFTEST  PASS  first-ring-hash-deterministic-across-runs  [playableHash=03bb9d5896fc repeat=03bb9d5896fc fixtureIdHash=740341b3f4bc]
+SELFTEST  PASS  first-ring-raise-events-5-cups  [raise=cup.01,cup.02,cup.03,cup.04,cup.05]
+SELFTEST  PASS  sixth-cup-anomaly-after-first-ring  [anomaly=True owner=null seat06Reason=EmptySeatNoLegalLeave]
+SELFTEST  PASS  retain-sixth-cup-evidence  [code=ok]
+SELFTEST  PASS  clear-evidence
+SELFTEST  PASS  undo-returns-to-s0  [now=snap.0000 completion=0 slots=空,空,空,空]
+SELFTEST  PASS  re-ring-after-undo-branches  [snapshot=snap.0002 branch=branch:snap.0002 completion=5]
+SELFTEST  PASS  restart-resets-s0-and-baseline-draft  [timeline=1]
+SELFTEST  PASS  invalid-nonexistent-draft-rejected-atomically  [codes=PERMISSION_DENIED]
+SELFTEST  PASS  condition-limit-draft-rejected  [codes=CONDITION_LIMIT]
+SELFTEST  PASS  combo-a-controller-draft-valid  [issues=0]
+SELFTEST  PASS  combo-a-first-ring-5of6  [ok=True round=1 completion=5 snapshot=snap.0001]
+SELFTEST  PASS  combo-a-first-ring-hash-deterministic  [hash=386fd55ae8e4 reference=386fd55ae8e4]
+SELFTEST  PASS  combo-a-first-ring-state-facts  [seat06Guest=True seatedSelf=True cup06Owner=seat.06 raises=5 records=5 anomaly=False]
+SELFTEST  PASS  combo-a-second-ring-6of6  [ok=True round=2 completion=6 snapshot=snap.0002]
+SELFTEST  PASS  combo-a-second-ring-hash-deterministic  [hash=ebbda346a159 reference=ebbda346a159]
+SELFTEST  PASS  combo-a-second-ring-six-raises-incl-cup06  [raise=cup.01,cup.02,cup.03,cup.04,cup.05,cup.06 allRaised=True seat06Via=Fulfillment]
+SELFTEST  PASS  combo-a-undo-back-to-5of6  [now=snap.0001 completion=5]
+SELFTEST  PASS  combo-a-undo-reloads-active-rules-into-slots
+SELFTEST  INFO  combo-a hashes: first=386fd55ae8e400199d2cec7529e740b099d7c60480e461e25d326d3f52e7f646 second=ebbda346a15991d2f2e6255cffac3458c10cbce8520bb22af6f317611bbdca16
+SELFTEST  PASS  initial-cup06-on-saucer-untilted  [pos=(0.000,1.605,2.020) glbDefaultY=1.99]
+SELFTEST  PASS  initial-other-cups-retain-manifest-rotation
+SELFTEST  PASS  animator-early-stagger-later-cups-not-started  [at t+0.05s cup01Lift=0.00081 cup05Lift=0.00000（cup.05 延迟 0.36s 由举杯事件顺序决定）]
+SELFTEST  PASS  animator-stagger-follows-raise-event-order  [cup.01 lift=0.174 cup.05 lift=0.000]
+SELFTEST  PASS  animator-first-ring-five-cups-lifted-0.385  [cup01=0.3850 cup05=0.3850 cup06Hover=1.000]
+SELFTEST  PASS  animator-cup06-anomaly-hover-and-bob  [cup06 y-rest=0.3696 anomaly=True]
+SELFTEST  PASS  animator-combo-a-first-ring-cup06-lands-owned  [y=1.6050 hover=0.000]
+SELFTEST  PASS  animator-combo-a-second-ring-cup06-raised-0.385  [cup06 y-rest=0.3850 raised=True]
+SELFTEST  PASS  animator-reset-discards-animations  [generation 4->5]
+SELFTEST  PASS  bell-event-times-from-trace  [pulses=1]
+SELFTEST  PASS  pick-saucer-ignored-and-guest-blocks  [target=cup.01 blocker=guest:人物]
+SELFTEST  PASS  pick-bell-through-glass-then-cycle-to-cup  [bell.01->cup.03->bell.01]
+SELFTEST  PASS  pick-blocked-by-guest
+SELFTEST  PASS  pick-only-saucer-is-none
+SELFTEST  PASS  bell-gate-cooldown-and-cancel  [inFlightReason=in-flight cooldownReason=double-click]
+PASS  selftest-in-process  [passed=62 failed=0]
+PASS  urp-pipeline-active  [UniversalRenderPipelineAsset]
+PASS  assets-loaded-in-runtime  [meshes=31 cameras=2 materials=42]
+PASS  two-cameras-hero-survey  [active=Hero heroFov=24.9 surveyFov=31.0]
+PASS  glb-materials-use-urp-lit  [Universal Render Pipeline/Lit]
+PASS  scene-renderers-visible-after-camera-render  [visibleRenderers=32 cameraPos=(0.00, 6.10, -14.00) fwd=(0.00, -0.29, 0.96) graphics=Metal]
+INFO  layout=screen1280x800 scale=0.889 leftPanel=(0.0,0.0,0.0x0.0) rightPanel=(0.0,0.0,0.0x0.0)
+INFO  controls.s0=camera.Hero=1258,23 camera.Survey=1364,23 clearFocus=405,834 focus=314,834 restart=565,834 toggle.diagnostics=984,834 toggle.notebook=701,834 toggle.preview=764,834 toggle.rules=906,834 toggle.story=638,834 toggle.timeline=825,834 undo=488,834
+PASS  s0-initial-snapshot  [snap=snap.0000 round=0 completion=0 hash=c3477da0a930]
+PASS  s0-cup06-landed-on-saucer-in-render  [cup06=(0.00, 1.61, -2.02) (glb default y=1.99 → rest y=1.605) cup01.y=1.6050]
+PASS  s0-no-anomaly-indicator
+PASS  s0-frame-rendered-not-blank  [初态 S0：12663/17303 画布采样像素非背景（1280x800，逻辑区域 x[324,1000)）]
+PASS  focus-cup06-frame-rendered  [注视 cup.06：12358/16874 画布采样像素非背景（1280x800，逻辑区域 x[338,1000)）]
+PASS  cups-pick-select-focus-all-hero  [cup.06 clicked@(647,309) → snap.0006 focusId=cup.06]
+INFO  camera=Hero screen=1280x800 panelL=(10.0,66.0,320.0x746.0) panelR=(0.0,0.0,0.0x0.0) cups=cup.01@(396,365) cup.02@(454,435) cup.03@(635,460) cup.04@(819,438) cup.05@(886,368) cup.06@(647,309)
+PASS  ui-hit-area-visible-intercepts-and-transparent-passes-hero  [collapsedDefault=True formerColumnsPass=True/True rightPanel=(1026.8,66.0,403.2x336.0) insideBlocks=True belowPoint=(1039,420) inPanelColumn=True belowPasses=True topBlocks=True dockBlocks=True logical=1440x900]
+PASS  clear-focus-in-player-hero  [snap=snap.0007 focus=null]
+PASS  cups-pick-select-focus-all-survey  [cup.06 clicked@(605,225) → snap.0013 focusId=cup.06]
+INFO  camera=Survey screen=1280x800 panelL=(0.0,0.0,0.0x0.0) panelR=(0.0,0.0,0.0x0.0) cups=cup.01@(449,377) cup.02@(515,543) cup.03@(672,583) cup.04@(807,495) cup.05@(809,316) cup.06@(605,225)
+PASS  ui-hit-area-visible-intercepts-and-transparent-passes-survey  [collapsedDefault=True formerColumnsPass=True/True rightPanel=(1026.8,66.0,403.2x336.0) insideBlocks=True belowPoint=(1039,420) inPanelColumn=True belowPasses=True topBlocks=True dockBlocks=True logical=1440x900]
+PASS  clear-focus-in-player-survey  [snap=snap.0014 focus=null]
+PASS  survey-glass-bell-click-real-path  [at=(517,466) action=ring target=bell.01]
+PASS  survey-first-bell-5of6  [snap=snap.0015 completion=5 raise=5]
+PASS  survey-first-bell-anomaly-rendered  [cup06Lift=0.3720 anomalyOn=True]
+PASS  survey-bell-5of6-frame-rendered  [Survey 机位首响 5/6：14442/17303 画布采样像素非背景（1280x800，逻辑区域 x[324,1000)）]
+PASS  restart-s0-ready-for-bell  [slots=草稿,空,空,空]
+PASS  click-glass-bell-raycast-pick  [at=(502,659) status=pick action=ring target=bell.01 candidates=1]
+PASS  first-bell-ring-event-driven-5of6  [snap=snap.0001 round=1 completion=5 hash=03bb9d5896fc repeat=03bb9d5896fc raise=cup.01,cup.02,cup.03,cup.04,cup.05]
+PASS  first-ring-no-anomaly-before-open-is-false  [seat.06 resolved=False reason=EmptySeatNoLegalLeave]
+PASS  raise-animation-staggered-in-player  [t+0.65s cup01Lift=0.1521 cup05Lift=0.0000]
+PASS  settled-after-first-ring-cups-raised-cup06-anomaly  [lifts=[0.385,0.385,0.385,0.385,0.385,0.291] anomalyOn=True tagProjected=True]
+PASS  first-ring-5of6-frame-rendered  [5/6 第六杯悬空：12785/17303 画布采样像素非背景（1280x800，逻辑区域 x[324,1000)）]
+PASS  player-retain-and-clear-evidence  [retained=cup.06:悬空 cleared=True]
+PASS  undo-resets-to-s0-cup06-back-on-saucer  [snap=snap.0000 cup06Pos=(0.00, 1.61, -2.02) cup01Lift=0.0000 anomalyOn=False]
+PASS  undo-s0-frame-rendered  [撤销回 S0：12607/17303 画布采样像素非背景（1280x800，逻辑区域 x[324,1000)）]
+PASS  re-ring-after-undo-branches-from-s0  [snap=snap.0002 parent=snap.0000 branch=branch:snap.0002 completion=5]
+PASS  undo-again-back-to-s0
+PASS  four-slot-combo-a-assembled-valid  [issues=0 labels=槽1:每当钟响起：已入席的宾客 → 举起 与其席位对应且属于自己的杯子。 | 槽2:若该席位没有入席者：任一席位 → 成为 宾客。 | 槽3:具有宾客身份且未入席的席位 → 入席 自己。 | 槽4:若杯子与席位对应（绑定 seat）：任一杯子 → 属于 入席该席位的宾客。]
+INFO  controls.comboA=camera.Hero=1258,23 camera.Survey=1364,23 clearFocus=405,834 focus=314,834 restart=565,834 rules.close=1394,82 rules.silentOpen=1073,130 slot1.Action.left=1092,289 slot1.Action.right=1404,289 slot1.Cond1.left=1092,223 slot1.Cond1.right=1404,223 slot1.Cond2.left=1092,245 slot1.Cond2.right=1404,245 slot1.Exception.left=1092,267 slot1.Exception.right=1404,267 slot1.Subject.left=1092,179 slot1.Subject.right=1404,179 slot1.Trigger.left=1092,201 slot1.Trigger.right=1404,201 slot1.clear=1392,155 slot2.Action.left=1092,452 slot2.Action.right=1404,452 slot2.Cond1.left=1092,386 slot2.Cond1.right=1404,386 slot2.Cond2.left=1092,408 slot2.Cond2.right=1404,408 slot2.Exception.left=1092,430 slot2.Exception.right=1404,430 slot2.Subject.left=1092,342 slot2.Subject.right=1404,342 slot2.Trigger.left=1092,364 slot2.Trigger.right=1404,364 slot2.clear=1392,318 slot3.Action.left=1092,615 slot3.Action.right=1404,615 slot3.Cond1.left=1092,549 slot3.Cond1.right=1404,549 slot3.Cond2.left=1092,571 slot3.Cond2.right=1404,571 slot3.Exception.left=1092,593 slot3.Exception.right=1404,593 slot3.Subject.left=1092,505 slot3.Subject.right=1404,505 slot3.Trigger.left=1092,527 slot3.Trigger.right=1404,527 slot3.clear=1392,481 slot4.Action.left=1092,778 slot4.Action.right=1404,778 slot4.Cond1.left=1092,712 slot4.Cond1.right=1404,712 slot4.Cond2.left=1092,734 slot4.Cond2.right=1404,734 slot4.Exception.left=1092,756 slot4.Exception.right=1404,756 slot4.Subject.left=1092,668 slot4.Subject.right=1404,668 slot4.Trigger.left=1092,690 slot4.Trigger.right=1404,690 slot4.clear=1392,644 toggle.diagnostics=984,834 toggle.notebook=701,834 toggle.preview=764,834 toggle.rules=906,834 toggle.story=638,834 toggle.timeline=825,834 undo=488,834
+PASS  four-slot-combo-a-frame-rendered  [拼好四槽：12846/17732 画布采样像素非背景（1280x800，逻辑区域 x[324,1019)）]
+PASS  combo-a-first-ring-5of6-and-hash  [snap=snap.0001 round=1 completion=5 hash=386fd55ae8e4 reference=386fd55ae8e4 raise=cup.01,cup.02,cup.03,cup.04,cup.05]
+PASS  combo-a-first-ring-state-facts-in-player  [seat06 guest=True seatedSelf=True cup06Owner=seat.06 raiseRecords=5]
+PASS  combo-a-first-ring-cup06-on-saucer-not-anomaly  [cup06Lift=0.0000 anomalyOn=False]
+PASS  combo-a-first-5of6-frame-rendered  [组合 A 首响 5/6：12898/17446 画布采样像素非背景（1280x800，逻辑区域 x[338,1019)）]
+PASS  combo-a-second-ring-6of6-and-hash  [snap=snap.0002 round=2 completion=6 hash=ebbda346a159 raise=cup.01,cup.02,cup.03,cup.04,cup.05,cup.06 seat06Via=Fulfillment]
+PASS  combo-a-second-ring-cup06-raised-in-render  [cup06Lift=0.3850 anomalyOn=False]
+PASS  combo-a-second-6of6-frame-rendered  [组合 A 再响 6/6：12970/17446 画布采样像素非背景（1280x800，逻辑区域 x[338,1019)）]
+PASS  camera-survey-active
+PASS  survey-camera-frame-rendered  [Survey 机位 6/6：14475/17446 画布采样像素非背景（1280x800，逻辑区域 x[338,1019)）]
+PASS  undo-one-step-back-to-combo-a-5of6  [snap=snap.0001 completion=5 cup06Lift=0.0000 slotsReloaded=True]
+PASS  undo-combo-a-frame-rendered  [撤销回 5/6：12991/17446 画布采样像素非背景（1280x800，逻辑区域 x[338,1019)）]
+PASS  restart-back-to-s0-from-combo-a  [slots=草稿,空,空,空]
+PASS  restart-s0-frame-rendered  [重开回 S0：12818/17446 画布采样像素非背景（1280x800，逻辑区域 x[338,1019)）]
+PASS  bell-double-click-gate-in-player  [firstPick=True secondPick=True rejectedDelta=1 round=1 completion=5 timeline=2]
+INFO  clicks: bellAccepted=6 bellRejected=1 uiButtons=0 uiFields=0 canvasPointers=19 uiActions=70 lastAction=restart pickCalls=19 ringSubmits=6 focusSubmits=14 undo=3 restart=4
+MIXIANG_UNITY_AUTOPLAY_RESULT PASS passed=49 failed=0
+=== MIXIANG_UNITY_AUTOPLAY_END ===

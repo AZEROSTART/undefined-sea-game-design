@@ -1,0 +1,56 @@
+﻿=== MIXIANG_UNITY_STORY_ACCEPTANCE_BEGIN ===
+INFO  unityVersion=6000.7.1f1 platform=OSXPlayer isEditor=False backend=Player screen=1024x768 graphicsDevice=Apple M5 (Metal)
+INFO  scope=mainline entry=HudUI.Perform*/ProcessCanvasPointer(same actions as real buttons & canvas click)
+PASS  s0-stage-prologue-and-zero  [snap=snap.0000 completion=0 stage=prologue title=空白工牌与第六席]
+PASS  s0-discoveries-zero-and-no-spoilers  [discovered=0 hints=A:1 B:1 C:1 D:1 H1:1 H2:1 H3:1 X1:1 X2:1 W:1]
+PASS  s0-toggles-off-and-panels-collapsed  [grayLN=False unlock=False left=False right=False]
+PASS  s0-no-hidden-hint-lock-note-before-click
+PASS  s0-notebook-opens-and-unrevealed-hint-shows-lock-note  [panel=(10,66,288x746) locked=True]
+PASS  screenshot:story-1024x768-s0-notebook-no-spoilers.png  [725267 bytes <shots>/story-1024x768-s0-notebook-no-spoilers.png]
+PASS  s0-story-panel-narrative-goal-and-3-hint-levels  [storyExpanded=True panel=(10,66,288x746)]
+PASS  screenshot:story-1024x768-s0-story-prologue.png  [753893 bytes <shots>/story-1024x768-s0-story-prologue.png]
+PASS  mainline-01-baseline-bell-5of6-via-canvas  [ok=True snap=snap.0001 round=1 completion=5 detail=at=(379,633) status=pick target=bell.01 action=ring blockedByUi=False]
+PASS  mainline-02-chapter-retain-no-discovery  [stage=retain title=悬空的第六杯 discovered=0]
+PASS  mainline-03-audio-cues-bell-and-raises  [cues=bell.rung:bell.01x1,cup.raised:cup.01x1,cup.raised:cup.02x1,cup.raised:cup.03x1,cup.raised:cup.04x1,cup.raised:cup.05x1,all.seated.raisedx1,round.committed:snap.0001x1,chapter.stage.changed:retainx1]
+PASS  mainline-04-five-keeper-actions-driven-by-real-snapshot  [before=[1:R0.00 2:R0.00 3:R0.00 4:R0.00 5:R0.00] during=[1:R0.13 2:R0.01 3:R0.00 4:R0.00 5:R0.00]]
+PASS  mainline-05-cup06-anomaly-on-saucer-hover  [anomaly=True owner=]
+PASS  screenshot:story-1024x768-mainline-01-retain-5of6-anomaly.png  [778408 bytes <shots>/story-1024x768-mainline-01-retain-5of6-anomaly.png]
+PASS  mainline-06-diagnostics-panel-controls-visible-and-inside-panel  [panel=(10,66,288x746) retain=True gray=True unlock=True]
+PASS  mainline-07-retain-evidence-real-engine  [evidence=cup.06:Ownerless:悬空]
+PASS  mainline-08-chapter-nearest-evidence-retained  [stage=nearest evidence=True]
+PASS  mainline-09-nearest-rule-built-via-arrows-valid  [issues=0 label=任一杯子 → 属于 最近的宾客。]
+PASS  mainline-10-preview-nearest-no-side-effect  [ok=True preview=5/6 now=snap.0001 timeline=2 stage=nearest]
+PASS  mainline-11-preview-lists-field-diffs-and-no-discovery-written  [lines=6 first=轮次：第 1 轮 → 第 2 轮]
+PASS  screenshot:story-1024x768-mainline-02-preview-nearest.png  [653425 bytes <shots>/story-1024x768-mainline-02-preview-nearest.png]
+PASS  mainline-12-nearest-ring-5of6-tie-tag  [snap=snap.0002 round=2 completion=5 stage=seatMaster tie=True follow=False]
+PASS  mainline-13-seat-master-three-rules-valid  [issues=0]
+PASS  rules-layout-four-filled-slots-no-overflow-1024x768-seat-master-four-slots  [overflow=False panel=(830,66,360x732) dockTop=820 slotControls=52 allInside=True visible=66 logical=1200x900]
+INFO  controls.rules.1024x768-seat-master-four-slots=slot1.Action.left=895,289 slot1.Action.right=1164,289 slot1.Cond1.left=895,223 slot1.Cond1.right=1164,223 slot1.Cond2.left=895,245 slot1.Cond2.right=1164,245 slot1.Exception.left=895,267 slot1.Exception.right=1164,267 slot1.Subject.left=895,179 slot1.Subject.right=1164,179 slot1.Trigger.left=895,201 slot1.Trigger.right=1164,201 slot1.clear=1152,155 slot2.Action.left=895,452 slot2.Action.right=1164,452 slot2.Cond1.left=895,386 slot2.Cond1.right=1164,386 slot2.Cond2.left=895,408 slot2.Cond2.right=1164,408 slot2.Exception.left=895,430 slot2.Exception.right=1164,430 slot2.Subject.left=895,342 slot2.Subject.right=1164,342 slot2.Trigger.left=895,364 slot2.Trigger.right=1164,364 slot2.clear=1152,318 slot3.Action.left=895,615 slot3.Action.right=1164,615 slot3.Cond1.left=895,549 slot3.Cond1.right=1164,549 slot3.Cond2.left=895,571 slot3.Cond2.right=1164,571 slot3.Exception.left=895,593 slot3.Exception.right=1164,593 slot3.Subject.left=895,505 slot3.Subject.right=1164,505 slot3.Trigger.left=895,527 slot3.Trigger.right=1164,527 slot3.clear=1152,481 slot4.Action.left=895,778 slot4.Action.right=1164,778 slot4.Cond1.left=895,712 slot4.Cond1.right=1164,712 slot4.Cond2.left=895,734 slot4.Cond2.right=1164,734 slot4.Exception.left=895,756 slot4.Exception.right=1164,756 slot4.Subject.left=895,668 slot4.Subject.right=1164,668 slot4.Trigger.left=895,690 slot4.Trigger.right=1164,690 slot4.clear=1152,644
+INFO  controls.dock.1024x768-seat-master-four-slots=toggle.diagnostics=864,834 toggle.notebook=581,834 toggle.preview=644,834 toggle.rules=786,834 toggle.story=518,834 toggle.timeline=705,834
+PASS  mainline-14-seat-master-ring-5of6-follow-tag  [snap=snap.0003 stage=reflection tie=True follow=True follow06=operator.player]
+PASS  mainline-15-reflection-rule-valid  [issues=0 label=若主体与某杯对应（绑定 cup）且所绑定杯的对应席为空：任一倒影 → 显示 所绑定杯的跟随目标。]
+PASS  mainline-16-reflection-ring-5of6-reflection-tag-and-reflects-operator  [snap=snap.0004 stage=proof reflection=True reflects06=operator.player]
+PASS  mainline-17-proof-rule-valid  [issues=0 label=若保留证据类型为无主：任一杯子 → 属于 其倒影映照的对象。]
+PASS  mainline-18-proof-ring-5of6-ledger-operator-gray-g  [snap=snap.0005 stage=registration proof=True grayG=True owner06=operator.player]
+PASS  mainline-19-registration-ring-5of6-operator-guest-unseated  [snap=snap.0006 stage=danger guest=True seated=False]
+PASS  mainline-20-danger-rule-valid  [issues=0]
+PASS  mainline-21-danger-first-ring-seated-5of6  [snap=snap.0007 stage=dangerSeated opSeat=seat.06 completion=5]
+PASS  mainline-22-danger-second-ring-6of6-not-safe  [snap=snap.0008 completion=6 stage=dangerSeated title=危险已完成 6/6 dangerous=True ending=False discoveries=0]
+PASS  mainline-23-danger-cue-and-warning-text  [warnings=当前是沙盒 6/6：操作者被登记入席，属于危险完成，不是剧情安全结局。]
+PASS  screenshot:story-1024x768-mainline-03-danger-6of6-notebook-zero-discoveries.png  [639981 bytes <shots>/story-1024x768-mainline-03-danger-6of6-notebook-zero-discoveries.png]
+PASS  screenshot:story-1024x768-mainline-04-danger-6of6-story.png  [681444 bytes <shots>/story-1024x768-mainline-04-danger-6of6-story.png]
+PASS  mainline-24-toggles-armed-before-ruling  [unlock=True grayLN=True snapshotGray=[gray.G]]
+PASS  mainline-25-ruling-rule-valid-with-unlock  [issues=0]
+PASS  mainline-26-preview-ruling-would-end-safe-without-writing  [ok=True preview=6 ending=True now=snap.0008 stage=dangerSeated timeline=9]
+PASS  screenshot:story-1024x768-mainline-05-preview-safe-ruling.png  [678128 bytes <shots>/story-1024x768-mainline-05-preview-safe-ruling.png]
+PASS  mainline-27-ruling-ring-safe-ending-6of6  [snap=snap.0009 completion=6 stage=ending title=安全结局 · 第六席空着，你自由了 leave=operator.player@seat.06:gray.L safe=True/True disc=0]
+PASS  mainline-28-safe-ending-cue-story-or-hint-panel-auto-open-and-seat06-legal-leave  [storyExpanded=False notebookExpanded=True freshHints=X2 cues=cup.raised:cup.01x1,cup.raised:cup.02x1,cup.raised:cup.03x1,cup.raised:cup.04x1,cup.raised:cup.05x1,cup.raised:cup.06x1,all.seated.raisedx1,seat.legal.leave:seat.06x1,round.committed:snap.0009x1,hint.unlocked:X2x1,chapter.stage.changed:endingx1,ending.safe:endingx1]
+PASS  screenshot:story-1024x768-mainline-06-safe-ending.png  [679866 bytes <shots>/story-1024x768-mainline-06-safe-ending.png]
+PASS  mainline-29-continue-exploring-cue-and-keeps-record
+PASS  mainline-30-continue-open-round-returns-to-5of6-free-stage-keeps-ending-record  [snap=snap.0010 completion=5 stage=free title=安全结局已达成 · 继续实验 endingAchieved=True safeCurrent=False]
+PASS  screenshot:story-1024x768-mainline-07-free-continue.png  [677479 bytes <shots>/story-1024x768-mainline-07-free-continue.png]
+PASS  mainline-31-undo-restores-endings-current  [snap=snap.0009 stage=ending ending=True]
+INFO  mainline.snapshotHashes=snap.0001|1|5|03bb9d5896fc9594b1a2c69240f831e2f43a8177c564a89c15366cf09dae11ba|retain|0|- ; snap.0002|2|5|b7a5988ed8dca641056b125b8254133fbf45a8bcffb2433343320d56d231ed00|seatMaster|0|cup.06 ; snap.0003|3|5|9af1cdac440455ebadd3342e9dd241d34d9726f56cf51a83ade1d1bad468777d|reflection|0|cup.06 ; snap.0004|4|5|afcd87c832122fc5836c5e1a63b4b04b62a019e49265f1f4178ae7d9ce088a88|proof|0|cup.06 ; snap.0005|5|5|268b9963b7c5b5dccd6d4e6ece577eee8bce055e691e628c8ef57d7fa8cbe8cf|registration|0|cup.06 ; snap.0006|6|5|6abe77bd85eae1eb9e890721566f5a3e3da3b806025a3096497b64e638ea418a|danger|0|cup.06 ; snap.0007|7|5|e2b862d696a9c822ae5668c3b73c54be803711e99a5b1a9e4134524136ee0763|dangerSeated|0|cup.06 ; snap.0008|8|6|3f3d910975cb7e17452513b4516c50101aad276a4e1deb66debe65bd738cdf73|dangerSeated|0|cup.06 ; snap.0009|9|6|03f995615f31826f556e235d9656bc0ab845ed22ed016f0a3d83f8f188bb9481|ending|0|cup.06 ; snap.0010|10|5|b90250f8e89d8660b5144716b92f52d3ac9548f7d1d2cfb4eabbd1e5dbc48c57|free|0|cup.06
+INFO  mainline.cues=timeline.restart:snap.0000x1,bell.rung:bell.01x10,cup.raised:cup.01x10,cup.raised:cup.02x10,cup.raised:cup.03x10,cup.raised:cup.04x10,cup.raised:cup.05x10,all.seated.raisedx10,round.committed:snap.0001x1,chapter.stage.changed:retainx1,evidence.retained:cup.06x1,chapter.stage.changed:nearestx1,preview.run:ringx2,round.committed:snap.0002x1,chapter.stage.changed:seatMasterx1,round.committed:snap.0003x1,chapter.stage.changed:reflectionx1,round.committed:snap.0004x1,hint.unlocked:H1x1,chapter.stage.changed:proofx1,round.committed:snap.0005x1,hint.unlocked:Wx1,chapter.stage.changed:registrationx1,round.committed:snap.0006x1,hint.unlocked:Bx1,chapter.stage.changed:dangerx1,round.committed:snap.0007x1,chapter.stage.changed:dangerSeatedx1,cup.raised:cup.06x2,round.committed:snap.0008x1,completion.dangerous:dangerx1,seat.legal.leave:seat.06x1,round.committed:snap.0009x1,hint.unlocked:X2x1,chapter.stage.changed:endingx2,ending.safe:endingx1,chapter.continue:endingx1,round.committed:snap.0010x1,chapter.stage.changed:freex1,timeline.undo:snap.0009x1
+MIXIANG_UNITY_STORY_ACCEPTANCE_RESULT PASS passed=47 failed=0
+=== MIXIANG_UNITY_STORY_ACCEPTANCE_END ===
