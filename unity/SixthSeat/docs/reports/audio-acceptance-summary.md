@@ -1,0 +1,23 @@
+# 《谜向》第六席 · 独立程序合成音频模块验收摘要（`feat/story-audio`）
+
+- 基线：`4f485e5`；仓库外独立工作树，独立分支 `feat/story-audio`（未合并，未改动其他工作树、工程或 bot 目录）。
+- 改动范围：新增 `Assets/Scripts/Audio/`（`MixiangAudioSynth` / `MixiangAudioDirector` / `MixiangAudioTap` / `MixiangAudioAnalysis` / `MixiangAudioAcceptance`）、`tools/verify_audio.sh`、`docs/audio/*` 与本报告/播放器报告；`Bootstrap.cs` 仅在正常游玩与 `-mixiang-audio-acceptance` 时挂载音频；`Packages/manifest.json` / `packages-lock.json` 仅启用内置 `com.unity.modules.audio`。**未改**美术、灯光、材质、Shader、场景资产、HUD、`WorldView`、`PoseMath`、`GameController`、`PresentationEvents`、`RuleCatalog`、`StoryContent`、`Mixiang.Rules.dll`。
+- 事件复用方式：只 `Cues.OnCue += HandleCue` 观察；不改 cue、不消费、不移除其他订阅者、不写引擎/手记/时间线；异常只计数并吞掉，不抛回玩法层。
+- 音色：23 条运行时确定性程序合成 `AudioClip`（不读取任何外部音频资源）；环境声 12s、悬空层 6s 均为严格周期无缝循环，首尾无接缝。
+- 控制：`M` 静音切换、`[` / `]` 音量 ±0.1（默认 0.8，PlayerPrefs 持久化）；`SetMuted` / `SetVolume` / `ToggleMute` / `StepVolume` / `ResetSettings` API。静音或音量 0 时实测最终输出为全零（RMS 达 -180dBFS 下限）。
+- 防重复叠音：玻璃钟单声部 0.22s 防叠窗 + 25ms 淡出切声部；8 连发只接受 1、抑制 7，全程 `maxConcurrentBellVoices=1`；每杯每轮举杯去重、碰杯/结局按轮去重；结局独占单声部；重复 `Bind` 幂等（18 声部、1 个 Listener、1 个订阅）；同一 `Sequence` 重投递丢弃。
+- 预演无污染：`preview.run` / `preview.failed` 只累加忽略计数，不建声部、不改冷却/悬空/结局/环境；S0 预演与“从 snap.0007 预演将达成安全结局”两次采集均与稳态环境声一致（RMS 偏差 < 16%），接受声部数增量为 0，结局声部未触发，时间线/快照不变。
+- 撤销 / 回溯 / 重开：同一入口先停全部瞬态与结局声部、清空冷却，再播提示音；悬空层立即按 `Controller.Current` 对齐。实测危险结局播放到 0.65s 时撤销：`EndingActive=null`、`EndingCancelledByUndoCount=1`、9 个瞬态声部停止；从 5/6 撤销回 S0 后 0.28s 悬空层淡出、稳态回到基础环境声；回溯到 snap.0006 后悬空层与目标快照一致且不重放结局；重开回 S0 后结局/悬空/瞬态清零、冷却清空（重开后立刻敲钟仍被接受），在钟/五杯/碰杯仍响时重开停止 9 个声部。
+- 真实主线事件→音色：用真实 `GameController` / `RuleCatalog` / `Mixiang.Rules` 走到危险 6/6、安全 6/6 与继续探索/回溯/重开；真实 `bell.rung`×1 + `cup.raised`×5 + `all.seated.raised`×1 在 5/6 首响处全部被观察并映射；安全结局 `ending.safe` + `seat.legal.leave` 映射到 D 大三和弦结局轨。
+- 实测结果（本机 macOS arm64 Player，真实最终混合输出采集）：
+  - 编辑器既有自检：**PASS 62 / 0**；
+  - 音频播放器验收：**PASS 47 / 0**（`docs/reports/player-audio-acceptance.txt`）；
+  - 既有播放器剧情主线回归：**PASS 47 / 0**（`-mixiang-story-scope mainline`，`docs/reports/audio-story-mainline-regression.txt`）；
+  - 基础环境声 RMS ≈ -30.9 dBFS / 峰值 ≈ -20.0 dBFS / 质心 ≈ 131Hz，`clipped=0`；
+  - 钟+五杯+碰杯段 RMS ≈ -27.9 dBFS / 峰值 ≈ -10.5 dBFS / 起音延迟 0.001s；
+  - 悬空层叠加段 RMS ≈ -29.2 dBFS、250–1000Hz 能量为环境声约 2.3 倍、质心 ≈ 235Hz；
+  - 危险结局 RMS ≈ -25.3 dBFS / 峰值 ≈ -8.0 dBFS / 250Hz 以下占比 ≈ 83% / 质心 ≈ 203Hz；安全结局 RMS ≈ -23.3 dBFS / 峰值 ≈ -10.5 dBFS / 质心 ≈ 322Hz / 250–4000Hz 能量为危险约 2.0 倍；全部 `clipped=0`；
+  - ffmpeg 独立复测短试听：25.16s，AAC 160k 48kHz 立体声，Integrated ≈ **-24.7 LUFS**，True peak ≈ **-7.9 dBFS**（`docs/reports/audio-ffmpeg-analysis.txt`）。
+- 短试听交付：`docs/audio/mixiang-audio-preview.m4a`（同目录附 `.wav` 与 `-waveform.png`；分段说明见 `docs/audio/README.md`）。
+- 复现：`sh unity/SixthSeat/tools/verify_audio.sh`（自检 → 本工作树构建 → 真实 Player 音频验收 → ffmpeg 独立复测与打包；日志/中间输出隔离在 `Logs/audio-verify/`，超时只结束脚本自己启动的 Player PID）。
+- 未覆盖/边界：波形取自 `AudioListener.OnAudioFilterRead` 的最终混合总线而非声学录音；未验证其他平台、Editor Play 混音、3D 空间音效与 AudioMixer 分层；未重跑完整 108 项剧情全量、三尺寸自动巡检与真实 CGEvent（这些路径未改）；未改 HUD，因此 `M`/`[`/`]` 无屏上提示。

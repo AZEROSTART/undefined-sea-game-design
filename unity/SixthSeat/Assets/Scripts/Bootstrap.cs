@@ -13,15 +13,18 @@ namespace MixiangUnity
         public GameController Controller { get; private set; }
         public WorldView View { get; private set; }
         public HudUI Ui { get; private set; }
+        public MixiangAudioDirector Audio { get; private set; }
         public bool AutopilotFinished { get; set; }
 
         private void Start()
         {
             var args = Environment.GetCommandLineArgs();
-            var storyAcceptance = AutopilotRunner.HasFlag(args, "-mixiang-story-acceptance");
-            var keeperAcceptance = !storyAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-keeper-acceptance");
-            var autoplay = !storyAcceptance && !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
+            var audioAcceptance = AutopilotRunner.HasFlag(args, "-mixiang-audio-acceptance");
+            var storyAcceptance = !audioAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-story-acceptance");
+            var keeperAcceptance = !audioAcceptance && !storyAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-keeper-acceptance");
+            var autoplay = !audioAcceptance && !storyAcceptance && !keeperAcceptance && AutopilotRunner.HasFlag(args, "-mixiang-autoplay");
             var reportPath = AutopilotRunner.ArgValue(args, "-mixiang-report");
+            var audioOutDir = AutopilotRunner.ArgValue(args, "-mixiang-audio-out");
             var shotsDir = AutopilotRunner.ArgValue(args, "-mixiang-shots");
             var shotPrefix = AutopilotRunner.ArgValue(args, "-mixiang-shot-prefix", "");
             var framesDir = AutopilotRunner.ArgValue(args, "-mixiang-frames");
@@ -37,8 +40,21 @@ namespace MixiangUnity
                 Controller.OnRestart += View.HandleRestart;
                 Ui.Bind(Controller, View);
                 View.HandleRestart(Controller.Current);
+                // 独立音频模块：仅在正常游玩与音频验收时挂载；旧剧情/人物/巡检验收保持无音频，避免改变其输出。
+                if (audioAcceptance || (!storyAcceptance && !keeperAcceptance && !autoplay))
+                {
+                    Audio = gameObject.AddComponent<MixiangAudioDirector>();
+                    Audio.Bind(Controller);
+                }
 
-                if (storyAcceptance)
+                if (audioAcceptance)
+                {
+                    Ui.InputEnabled = false;
+                    Application.targetFrameRate = 60;
+                    QualitySettings.vSyncCount = 1;
+                    StartCoroutine(MixiangAudioAcceptanceRunner.Run(this, assets, args, reportPath, audioOutDir));
+                }
+                else if (storyAcceptance)
                 {
                     Ui.InputEnabled = false;
                     Application.targetFrameRate = 60;
@@ -79,7 +95,7 @@ namespace MixiangUnity
                 {
                     try
                     {
-                        var tag = storyAcceptance ? "STORY_ACCEPTANCE" : keeperAcceptance ? "KEEPER_ACCEPTANCE" : "AUTOPLAY";
+                        var tag = audioAcceptance ? "AUDIO_ACCEPTANCE" : storyAcceptance ? "STORY_ACCEPTANCE" : keeperAcceptance ? "KEEPER_ACCEPTANCE" : "AUTOPLAY";
                         var text = "=== MIXIANG_UNITY_" + tag + "_BEGIN ===\nFAIL  bootstrap  [" + ex.GetType().Name + ": " + ex.Message + "]\n"
                             + "MIXIANG_UNITY_" + tag + "_RESULT FAIL passed=0 failed=1\n=== MIXIANG_UNITY_" + tag + "_END ===\n";
                         File.WriteAllText(reportPath, text);

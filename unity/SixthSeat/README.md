@@ -83,6 +83,7 @@ sh unity/SixthSeat/tools/verify_story.sh
 
 - **完整剧情逻辑流程（本分支 `feat/unity-sixth-seat-story`）**：`GameController` + `StoryContent` + `Discoveries`（C# 核心）+ `HudUI` 组成完整可玩流程；`StoryAcceptance.cs` 在重建的 macOS Player 中验证 1500×900 全量 **130/0**（主线 10 快照、十条路线、12 项反例、预演/回溯/分叉/继续探索/确定性回放、音效事件，以及提示/报错/撤销/空规则/过滚 13 项修订回归）、1280×800 与 1024×768 主线各 **49/0**；Swift CGEvent 真实系统级输入主线 **47/0**（10 张窗口截图）。详见 `docs/reports/story-acceptance-summary.md`。
 - **音效演出事件接口**：`PresentationEvents.cs` 定义 `PresentationCue`、`CueKinds`（`bell.rung`/`cup.raised`/`all.seated.raised`/`observe.started`/`seat.legal.leave`/`evidence.retained`/`preview.run`/`chapter.stage.changed`/`discovery.unlocked`/`hint.unlocked`/`ending.safe`/`completion.dangerous`/`completion.sandbox`/`timeline.*` 等）与 `PresentationCueLog`；`GameController.Cues.OnCue` 广播真实事件顺序，不依赖音频资源，供外部表现层接入。
+- **独立程序合成音频模块（`feat/story-audio`）**：`Assets/Scripts/Audio/` 只订阅 `Cues.OnCue` 观察真实事件、不消费不改 cue；23 条音色全部运行时程序合成（12s 无缝暗黑环境声、6s 悬空层、玻璃钟、五杯错峰举杯与碰杯、回溯/重开、危险低音簇/安全 D 大三和弦结局等），提供静音/音量（API + `M`、`[`、`]`）、防重复叠音、预演静默无污染、撤销/回溯/重开立即停瞬态并对齐悬空层。未改美术、HUD、演出或既有事件接口；真实播放器最终混合波形实测 **47/0**，短试听 `docs/audio/mixiang-audio-preview.m4a`。详见 §9。
 - **黑雾布光（f94c2e9 美术增量，未改动）**：`WorldView.BuildCameras` 后安装 `NocturneLighting`，为 Hero/Survey 双机位开启深度纹理、TAA 与后处理；`Resources/NocturneCrystal.mat`、`NocturneEmission.mat` 与 `NocturneMist.shader` 提供瓷杯暖光、发光/玻璃材质与分层冷雾；场景含三盏方向光、随杯移动的暖色点光、Bloom Volume 和全屏 `Sea mist` 深度雾三角。模型、材质、Shader、灯光参数均保持 `f94c2e9` 原样，未为 UI 集成调整美术。
 - **暗黑版资产接入**：运行时最小 GLB 2.0 解析器（`GlbRuntimeLoader.cs`，无第三方 glTF 包），读取 `sixth.glb` 的 31 个网格节点、**284,352 个三角面**（151,753 顶点、141 个子网格/绘制批次）、**42 个材质**与 `Hero`/`Survey` 两台透视相机；glTF 右手坐标镜像到 Unity 左手坐标（`x,y,-z`、四元数 `-x,-y,z,w`、镜像后保持原三角形绕序）。31 个节点名、26 个引擎 ID、杯子/钟/相机位置与旋转均与旧版节点契约一致。
 - **URP 渲染**：`PC_RPAsset` + `PC_Renderer`；42 个材质按 glTF PBR 因子在运行时生成 `Universal Render Pipeline/Lit` 材质；两个 BLEND 材质——`Crystal`（桌面/玻璃钟/工牌，alpha 0.38）与暗黑版新增 `Smoked quartz`（第二席面罩，alpha 0.53）——均按既有透明语义（透明队列 3000、ZWrite Off、Cull Off、SrcAlpha/OneMinusSrcAlpha）；其余 40 个为不透明材质。
@@ -117,6 +118,12 @@ unity/SixthSeat/
 │   │   ├── GameController.cs           # 真实 RuleEngine 封装：四槽/预演/敲钟/静默开轮/注视/保留异常/撤销/回溯分叉/重开/章节/手记/开关/事件
 │   │   ├── StoryContent.cs             # 与 chapter.ts 对齐的阶段叙事/目标/三层提示 + Chapter.Derive 视图
 │   │   ├── PresentationEvents.cs       # 音效演出事件接口（PresentationCue / CueKinds / PresentationCueLog）
+│   │   ├── Audio/                      # 独立程序合成音频模块（feat/story-audio）
+│   │   │   ├── MixiangAudioSynth.cs    # 23 条原创程序合成音色（无外部音频资源）
+│   │   │   ├── MixiangAudioDirector.cs # 只观察 Cues.OnCue：声部/冷却/防叠音/静音音量/撤销重开对齐
+│   │   │   ├── MixiangAudioTap.cs      # AudioListener 上的只读 OnAudioFilterRead 最终混合输出抽头 + WAV 写出
+│   │   │   ├── MixiangAudioAnalysis.cs # 验收用波形/频谱/响度统计
+│   │   │   └── MixiangAudioAcceptance.cs # 播放器 -mixiang-audio-acceptance 验收（47 项）
 │   │   ├── RuleCatalog.cs              # 结构化白名单词条（16 主体/6 触发/22 条件/21 动作/3 例外）与槽位草稿
 │   │   ├── StateProbe.cs               # -mixiang-state-probe 只读状态/控件坐标探针（真实系统输入驱动用）
 │   │   ├── StoryAcceptance.cs          # 播放器剧情/十条路线/反例/三尺寸/回放验收
@@ -135,9 +142,10 @@ unity/SixthSeat/
 │   └── StreamingAssets/Mixiang/        # nocturne sixth.glb、nodes.json（源 art/first-level/nocturne/runtime）、冻结夹具 replay-suite.json（哈希校验）
 ├── Packages/                           # manifest.json + packages-lock.json
 ├── ProjectSettings/                    # Unity 6000.7.1f1 工程设置（activeInputHandler=2 同时启用旧输入与 Input System）
-├── docs/reports/                       # 最终验证报告、剧情验收、真实系统输入证据与旧回归复跑
+├── docs/reports/                       # 最终验证报告、剧情验收、真实系统输入证据、音频验收与旧回归复跑
 ├── docs/screenshots/                   # 播放器/编辑器/Editor Play/真实输入/剧情 story-* 与 real-story-* 截图
-├── tools/                              # 资产同步 / 核心 DLL 可重复构建 / 播放器构建 / verify_all / verify_story / play_story / real_input_story
+├── docs/audio/                         # 音频模块短试听（m4a/wav）、波形图与试听说明
+├── tools/                              # 资产同步 / 核心 DLL 可重复构建 / 播放器构建 / verify_all / verify_story / play_story / real_input_story / verify_audio
 └── README.md
 ```
 
@@ -270,7 +278,7 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - **多尺寸边界（本轮 UI）**：默认两个开发面板收起后，1500×900、1280×800、1024×768 三尺寸在 Hero/Survey 双机位下六杯与玻璃钟中心均可直接点击（实测选中/敲钟成功），透明区域不再吞点击。展开规则四槽或诊断面板属于按需覆盖，会遮挡其实际矩形下方的场景（例如 1024×768 展开四槽时盖住部分右侧人物），收起即恢复；三尺寸下面板与操作坞/底栏无重叠、槽位按钮均可达。其他尺寸（手机竖屏、超宽屏）或 GUI Editor 窗口自由缩放未验证。
 - **本轮复跑范围（`feat/story-hint-fixes`）**：已重跑 `RunSelfTest`（62/0）、重建本机 Player（0 error / 0 warning）、`verify_story.sh`（剧情 1500×900 130/0、1280×800/1024×768 各 49/0、真实 CGEvent 主线 47/0）；前序分支还跑过既有 `-mixiang-autoplay` 三尺寸（60/0、49/0、49/0）与 `-mixiang-keeper-acceptance`（45/0，含双轨帧），本轮未重跑。**未重跑**：`tools/verify_editor_control.py`（旧 Editor Play + Pipeline Input System 控制脚本未适配新五页签/例外行/手记自动展开）、图形 Editor Play `RunEditorPlaythrough`、`RunEditorRenderVerify`；`docs/editor-control/`、`editor-*.png`、`editor-play-*.png`、旧 `real-*.png` 与 `editor-play-report.txt` 保留为历史证据。鼠标滚轮事件本身未自动化；五页签内容高度与过滚夹回已由 `PerformScrollLeftTo` 回归覆盖，新页面真实输入由独立 Player 的 CGEvent 主线与播放器验收入口覆盖。
 - **GLB 解析边界**：`GlbRuntimeLoader` 只支持 `sixth.glb` 使用的子集（POSITION/NORMAL/uint16 索引、PBR 因子材质、透视相机；不支持贴图、蒙皮、动画、morph、扩展、KHR 材质）。
-- **视觉/音频（本分支更新）**：`f94c2e9` 黑雾布光（深度雾、瓷杯暖光、发光/玻璃、Bloom）保持原样；本分支补齐了 9 步章节叙事/分层提示、10 条路线手记、异常证据与证明链展示、灰规/解锁开关、静默开轮、预演、时间线回溯/分叉、继续探索与音效演出事件接口。尚未实现云上/黑雾双相 `Phase` 连续混合（只展示 `Chapter.Derive` 相位百分比与原因）、云海天空、局部雾卡、第六椅双版本、真实音频资源/音量分层/空间音效、开场与结局导演动画、手动离席按钮（引擎与核心支持，UI 未暴露）。
+- **视觉/音频（本分支更新）**：`f94c2e9` 黑雾布光（深度雾、瓷杯暖光、发光/玻璃、Bloom）保持原样；本分支补齐了 9 步章节叙事/分层提示、10 条路线手记、异常证据与证明链展示、灰规/解锁开关、静默开轮、预演、时间线回溯/分叉、继续探索与音效演出事件接口。`feat/story-audio` 已接入独立程序合成音频模块（见 §9），仍未提供 3D 声源/空间音效、混音台分层或外部录音资源；尚未实现云上/黑雾双相 `Phase` 连续混合（只展示 `Chapter.Derive` 相位百分比与原因）、云海天空、局部雾卡、第六椅双版本、开场与结局导演动画、手动离席按钮（引擎与核心支持，UI 未暴露）。
 - **四槽词条（本分支更新）**：`RuleCatalog` 为受限白名单（16 主体、6 触发、22 条件、21 动作、3 例外），覆盖第一关主线、A–D、H1–H3、X1–X2、W 及其等价写法所需的积木；不等价于浏览器版全部自由组合/任意布尔条件组合；目录外的规则无法在 Unity UI 拼出，目录内非法草稿仍由真实 `DraftValidator` 原子拒绝并显示校验信息。
 - **哈希口径**：播放器用 `u.slotN` 稳定 ID 与目录中文标签，`ResultHash` 与夹具中使用 `F.base`/`A.Rn` ID 的哈希不同；自检已用夹具原始操作规则在 Unity 进程内直接复现夹具哈希，并用独立第二次运行验证播放器路径哈希确定性（真实输入组合 A 6/6 哈希 `ebbda346a159…` 与 Editor 离屏/自动巡检一致）。
 - **编辑器/核心源码**：核心源码按 C# 10+ 语法编译到 `netstandard2.1` 托管插件（需 .NET SDK 10 重建，推荐用 `tools/build_core_dll.sh` 获得跨路径可重复、无本机路径的产物）；Unity 脚本只消费核心，不在 Unity 内编译核心源码。`EvidenceInput` 的 `required/init` 成员在 Unity C# 9 中改用反射填充后调用真实 `Engine.RetainEvidence`。
@@ -308,3 +316,59 @@ UNITY=/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
 - `docs/reports/real-input-regression.md`：507ca37 发布基线真实系统级 CGEvent 输入回归记录、条款证据与修复验证（旧版人物历史证据），截图见 `docs/screenshots/real-*.png`。
 - `docs/reports/nocturne-unity-integration-report.md`：本次暗黑版 nocturne（5b0f53b）接入 Unity 默认的改动、哈希、双机位/杯钟/四槽/撤销复测、独立 Player 构建与 Editor 控制实测汇总。
 - `docs/editor-control/run-summary.json` 与 `docs/editor-control/evidence/`：本轮 UI 操作逻辑下 Editor 控制 **479 项**实测（含三尺寸双机位六杯、钟、规则 A 两响、撤销重开、展开折叠与命中区探针）的脱敏结构化证据与 36 张截图。
+
+- `docs/reports/player-audio-acceptance.txt`：`feat/story-audio` 播放器音频验收 **47/0**（真实主线事件→音色映射、静音/音量、防重复叠音、预演无污染、撤销/回溯/重开、真实输出 WAV 波形/频谱断言）。
+- `docs/reports/audio-ffmpeg-analysis.txt`：用 ffmpeg 独立复测 Player 输出 WAV 的编码/采样率/时长、EBU R128 响度（约 -24.7 LUFS）与真峰值（约 -7.9 dBFS）。
+- `docs/reports/audio-story-mainline-regression.txt`：`feat/story-audio` 最终构建上既有播放器剧情主线（1280×800，`-mixiang-story-scope mainline`）回归 **47/0**。
+- `docs/audio/mixiang-audio-preview.m4a`（同目录附 `.wav` 与 `*-waveform.png`）：从 Player 最终混合输出截取的 25.16s 短试听；说明见 `docs/audio/README.md`，汇总见 `docs/reports/audio-acceptance-summary.md`。
+
+## 9. 独立程序合成音频模块（`feat/story-audio`）
+
+### 9.1 改动边界与观察方式
+
+- 新增 `Assets/Scripts/Audio/` 五个文件（合成器、导演、输出抽头、验收分析、播放器验收）与 `tools/verify_audio.sh`；`Bootstrap.cs` 只在正常游玩/`-mixiang-audio-acceptance` 时创建并 `Bind(Controller)`，旧剧情/人物/巡检验收模式不挂载音频；`Packages/manifest.json` 仅启用内置 `com.unity.modules.audio`。
+- **未改动** `GameController.cs`、`PresentationEvents.cs`、`HudUI.cs`、`WorldView.cs`、`PoseMath.cs`、`RuleCatalog.cs`、`StoryContent.cs`、`NocturneLighting*`、任何美术/材质/Shader/场景资产或 `Mixiang.Rules.dll`；未新增 HUD 控件、未改既有演出接口。
+- `MixiangAudioDirector.Bind` 仅 `Cues.OnCue += HandleCue`（只观察、不修改 `PresentationCue`、不移除其他订阅者、不写引擎/手记/时间线）；异常被音频侧吞掉并计数，不向玩法层抛出。验收实测 `Cues.Count/Recent` 与引擎状态在音频全流程后保持不变。
+- 23 条音色全部由 `MixiangAudioSynth` 按确定性公式在内存生成 `AudioClip`：无外部 WAV/OGG、无 Resources/StreamingAssets 音频文件。环境声 `empty-banquet-ambient`（12s 立体声无缝循环，全部正弦频率对齐 1/12Hz、噪声循环稳态滤波）与悬空层 `suspended-sixth-cup`（6s 无缝循环）首尾无接缝；能量主要落在 140–600Hz，笔记本内置扬声器可听。
+
+### 9.2 真实事件 → 音色映射
+
+| 真实 cue（`PresentationCueLog`） | 音频行为 |
+| --- | --- |
+| （始终）基础环境声 / 当前 `cup.06` 无主悬空（读 `PoseMath.DescribeWorldCup`） | `empty-banquet-ambient` 12s 循环淡入；悬空层 `suspended-sixth-cup` 6s 循环 0.35s 淡入/0.28s 淡出，进入时叠一声 `suspended-swell` |
+| `bell.rung` | 单声部玻璃钟 `glass-bell`（3.3s，A5 非谐泛音+早反射）；0.22s 内重复/同快照连锁多响合并，防叠音 |
+| `cup.raised` | `porcelain-raise` 按六杯顺序 0.09s 错峰（6 声部池）；同一轮同一杯去重；杯号不同音高微差 |
+| `all.seated.raised` | `toast-all-seated` 玻璃碰杯 + D 大三和弦垫底（2.1s） |
+| `ending.safe` / `completion.dangerous` / `completion.sandbox` | 单声部结局轨：`ending-safe-d-major`（5.8s，D 大三和弦+上行玻璃风铃）/ `ending-danger-cluster`（5.2s，D–Eb–Ab 低音簇+小二度玻璃裂响）/ `ending-sandbox-unresolved`（3.5s，挂留五度） |
+| `timeline.undo` / `timeline.jump` / `timeline.restart` | **先立即停掉所有瞬态与结局声部**、清空防叠冷却，再分别播 `timeline-undo`（下行玻璃回卷）/ `timeline-jump`（两音回溯）/ `timeline-restart`（低闷响+下行两音）；悬空层立刻按目标快照对齐 |
+| `preview.run` / `preview.failed` | **静默**：只累加 `IgnoredPreviewCueCount`，不建声部、不改冷却/悬空/结局/环境状态 |
+| `chapter.stage.changed`（非 ending） | 克制的 `stage-swell` 低垫音；`ending` 阶段由结局轨承担，避免叠响 |
+| `observe.started` / `evidence.retained` / `evidence.cleared` / `discovery.unlocked` / `hint.unlocked` / `chapter.continue` / `gray.activated` / `unlock.granted` / `seat.legal.leave` / `validation.rejected` / `simulation.aborted` | 分别对应轻量提示音（`observe-tick`、`evidence-retain`、`evidence-clear`、`discovery-chime`、`hint-tick`、`continue-breath`、`rule-chime`、`legal-leave-air`、`draft-deny`、`simulation-warn`），均有时间/轮次门限防连点叠音 |
+| `round.committed` | 只记录，不发声（不额外叠提示音） |
+
+### 9.3 静音 / 音量与防呆
+
+- 默认 `Muted=false`、`Volume=0.8`；正常游玩中 `M` 切换静音，`[` / `]` 每次 ±0.1，并持久化到 `PlayerPrefs`（`mixiang.audio.muted` / `mixiang.audio.volume`）。代码接口：`SetMuted(bool, persist)`、`ToggleMute`、`SetVolume(float, persist)`、`StepVolume`、`ResetSettings`。静音/音量=0 时所有声部输出增益为 0，实测 Player 输出为数字零（RMS -180dBFS 下限），取消静音/恢复音量立即还原；不停止/重排时间线，后续声音不会补播。
+- **防重复叠音**：玻璃钟单声部（0.22s 防叠窗口 + 25ms 淡出切声部，实测 `maxConcurrentBellVoices=1`；8 连发只接受 1、抑制 7）；每杯每轮举杯去重（8 连发只接受 1、抑制 7）；碰杯/结局按轮次去重；结局轨独占单声部；`Bind` 幂等（重复 Bind 不新增 Source/Listener/订阅，`SourceCount` 仍 18、Listener 1、订阅 1）；同一 `Sequence` 重投递直接丢弃。
+- **预演无污染**：预演只 `IgnoredPreviewCueCount++`，`AcceptedVoiceCount` 不变、无新声部、悬空/结局/时间线/章节均不变；实测 S0 预演与“从 snap.0007 预演到安全结局”的采集 RMS/峰值与前后稳态环境声一致（误差 < 16%），无钟/举杯/结局声。
+- **撤销 / 回溯 / 重开正确**：`Undo`/`JumpToSnapshot`/`Restart` 同一入口 `StopAllTransientVoices()` + `ResetTransientState()`；正在播放的危险结局 0.65s 时撤销 → `EndingActive=null`、`EndingCancelledByUndoCount=1`、9 个瞬态声部停止、立即切回 undo 声；从 5/6 撤销回 S0 → 悬空层立即失活并在 0.28s 内淡出，稳态回到基础环境声；回溯到 snap.0006 → 悬空层与目标快照一致；重开回到 S0 → 结局/悬空/瞬态清零、冷却清空（重开后立刻敲钟仍被接受），2s 内只剩环境声。
+
+### 9.4 实测（真实 Player 最终混合输出）
+
+`sh unity/SixthSeat/tools/verify_audio.sh` 在独立路径 `Logs/audio-verify/` 构建并运行 Player，通过挂在 `AudioListener` 同一物体上的 `MixiangAudioTap.OnAudioFilterRead`（只读、不改 data）采集**送往音频设备的最终混合 PCM**（48kHz 立体声），逐段写 WAV 并做波形/频谱/时长断言；再用 ffmpeg 独立解码复测：
+
+- 编辑器自检 **62/0**（既有规则/剧情/表现回归不变）；音频验收 **47/0**（`docs/reports/player-audio-acceptance.txt`）；既有播放器剧情主线回归 **47/0**（`-mixiang-story-scope mainline`，`docs/reports/audio-story-mainline-regression.txt`）。
+- 基础环境声：RMS ≈ **-30.9 dBFS**、峰值 ≈ **-20.0 dBFS**、无削波、DC ≈ 0、质心 ≈ 131Hz（低中频暗色，可在内置扬声器发声）。
+- 钟+五杯+碰杯：RMS ≈ -27.9 dBFS、峰值 ≈ -10.5 dBFS、起音相对触发延迟 0.001s（采集标记处）；250–4000Hz 频段能量为环境声的约 2.6 倍。
+- 悬空层：叠加后 RMS ≈ -29.2 dBFS、250–1000Hz 频段能量为环境声的约 2.3 倍、质心 ≈ 234Hz，与基础环境声可区分。
+- 危险结局：RMS ≈ -25.3 dBFS、峰值 ≈ -8.0 dBFS、250Hz 以下能量占比 ≈ 83%、质心 ≈ 203Hz；安全结局：RMS ≈ **-23.3 dBFS**、峰值 ≈ -10.5 dBFS、质心 ≈ **322Hz**、250–4000Hz 能量约为危险结局的 2.0 倍，二者听感/频谱明确区分，全部 `clipped=0`。
+- 静音：RMS/峰值均到 **-180dBFS**（全零）；Volume 0.4 相对 0.8 RMS 比 ≈ 0.47–0.53（目标 0.5）；Volume 0 全零。
+- ffmpeg 独立复测短试听：时长 **25.16s**、AAC 160k / 48kHz / 立体声；Integrated loudness ≈ **-24.7 LUFS**、True peak ≈ **-7.9 dBFS**（可听但克制，无过载）；详见 `docs/reports/audio-ffmpeg-analysis.txt`。
+- 短试听 `docs/audio/mixiang-audio-preview.m4a`（同目录附无损 `.wav` 与 1400×360 波形图）完全由上述 Player 真实输出片段按“环境声 → 钟/五杯/碰杯 → 悬空 → 回溯 → 撤销 → 危险结局 → 安全结局 → 重开”拼接，分段说明见 `docs/audio/README.md`。
+
+### 9.5 如实说明的边界
+
+- 波形来自 Player 的 `AudioListener.OnAudioFilterRead` 最终混合总线（引擎送往音频设备前的真实 PCM），不是扬声器声学录音/麦克风采集；未测量具体房间/设备频响。macOS 本机 Player 实测，Windows/Linux/移动端与 Editor Play 混音未验证。
+- 普通游玩模式新增 1 个 `AudioListener` 与 18 个 2D `AudioSource`，不涉及 3D 空间化、混响区、AudioMixer 分组或按章节连续改变的相位音景；`[`/`]`/`M` 快捷键未加屏上提示（按“勿改 HUD”要求）。
+- 旧剧情/人物/巡检验收模式不挂载音频（无 `AudioListener`），因此它们的既有报告/截图行为不变；`feat/story-audio` 只重跑了编辑器自检 62/0、音频 47/0 与剧情主线 47/0，未重跑完整 108 项剧情全量、真实 CGEvent 与自动巡检三尺寸（这些路径未改）。
+- 仅验证默认 1280×800 窗口下运行；无音频权限/无声卡环境会让播放器无回调（验收的 `tap.CallbackCount > 0` 会失败，以此暴露未真正出声）。
